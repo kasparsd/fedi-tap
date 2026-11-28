@@ -15,7 +15,7 @@ Goal: connecting asks for just the server (`example.com`), still accepts a full 
 - [x] `instances.json`, `suggest`, datalist in `SignInForm.svelte`
 - [x] Unit and e2e tests
 - [x] ActivityPub API first for a server named alone (checked against kaspars.net)
-- [ ] Owner: sign in at kaspars.net from the deployed page with just `kaspars.net`
+- [x] Owner signed in at kaspars.net from the deployed page (2026-11-28)
 - [x] Docs
 - [x] Generate the list from two sources instead of by hand
 - [ ] Owner: decide whether to refresh it on a schedule (a monthly workflow that opens a pull request)
