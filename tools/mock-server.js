@@ -48,7 +48,7 @@ const USERS = {
   },
   mismatch: {
     name: "Mismatch",
-    about: "Authorizes as Dana, not the typed profile: tests that the server decides.",
+    about: "Authorizes as Shorty, not the typed profile: tests that the server decides.",
     quirk: "mismatch",
   },
   // Mastodon-API accounts: no ActivityPub API, a token that never expires and no refresh token.
@@ -656,7 +656,7 @@ async function route(req, res) {
       if (USERS[entry.user].kind === "mastodon") {
         return send(res, 200, issueTokens(entry.user, entry.scope));
       }
-      const shown = USERS[entry.user].quirk === "mismatch" ? "dana" : entry.user;
+      const shown = USERS[entry.user].quirk === "mismatch" ? "shorty" : entry.user;
       return send(res, 200, { ...issueTokens(entry.user), activitypub_actor_id: actorId(shown) });
     }
     if (grant === "refresh_token") {

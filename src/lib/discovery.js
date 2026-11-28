@@ -104,6 +104,12 @@ export async function oauthEndpoints(origin, { named = {}, fallback = {} } = {})
   };
 }
 
+/** A server named by itself stands in for the profile: only a Mastodon-compatible API can go on from it. */
+export function findInstance(origin) {
+  const id = new URL(origin);
+  return { actor: null, id, profile: id, webfinger: undefined };
+}
+
 /**
  * Finds the profile for a handle or profile link. With `profileLinkOnly` a handle is refused. A
  * Problem with `offerProfileLink` means WebFinger found nothing.
@@ -118,7 +124,7 @@ export async function findActor(value, { profileLinkOnly = false } = {}) {
         "Check the account",
         profileLinkOnly
           ? "Enter a link that starts with https://."
-          : "Use @you@example.com or a profile link.",
+          : "Enter your server, like mastodon.social, or your full address, like @you@mastodon.social.",
         { actions: [] },
       );
     }

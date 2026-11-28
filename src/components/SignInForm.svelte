@@ -1,5 +1,6 @@
 <script>
   // `label` names the account field when no profile link is asked for.
+  import { suggest } from "../lib/instances.js";
   import { standalone } from "../lib/support.js";
   import {
     app,
@@ -13,7 +14,8 @@
   import Messages from "./Messages.svelte";
   import PasteButton from "./PasteButton.svelte";
 
-  let { label = "Connect account" } = $props();
+  let { label = "Your server" } = $props();
+  const suggestions = $derived(app.profileLinkMode ? [] : suggest(app.accountValue));
 </script>
 
 <!-- novalidate: an empty or malformed entry is answered by the page's own error card, not the browser's bubble. -->
@@ -36,7 +38,8 @@
           id="account-input"
           name="account"
           type={app.profileLinkMode ? "url" : "text"}
-          placeholder={app.profileLinkMode ? "https://" : "@you@example.com"}
+          placeholder={app.profileLinkMode ? "https://" : "mastodon.social"}
+          list={app.profileLinkMode ? undefined : "server-suggestions"}
           autocomplete="off"
           autocapitalize="none"
           autocorrect="off"
@@ -50,6 +53,9 @@
           value={app.accountValue}
           oninput={(event) => onAccountInput(event.currentTarget.value)}
         >
+        <datalist id="server-suggestions">
+          {#each suggestions as name (name)}<option value={name}></option>{/each}
+        </datalist>
         <PasteButton id="paste-account" locked={locked("auth")} onclick={pasteAccount} />
       </div>
       <button
@@ -62,6 +68,9 @@
         <BusyLabel key="continue" idle="Connect" busy="Looking up…" reserve={["Connecting…"]} />
       </button>
     </div>
+    {#if !app.profileLinkMode}
+      <p class="quiet" id="account-hint">Or your full address, like @you@mastodon.social.</p>
+    {/if}
     <Messages section="auth" />
     {#if standalone}<p class="quiet">Signed in separately from Safari.</p>{/if}
   </fieldset>

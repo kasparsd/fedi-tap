@@ -1,20 +1,33 @@
 import { freeColour, selectAccount } from "./accounts.js";
 import { backendFor, detect } from "./backend.js";
 import { SIGN_IN_KEY } from "./constants.js";
-import { findActor, findIntents } from "./discovery.js";
-import { oauthProblem, signInProblem } from "./problem.js";
+import { findActor, findInstance, findIntents } from "./discovery.js";
+import { oauthProblem, Problem, signInProblem } from "./problem.js";
 import { stamp } from "./refresh.js";
 import { saveStore, useStore } from "./store.js";
 import { base64url, randomString } from "./token.js";
-import { homeEndpoint, httpsUrl } from "./url.js";
+import { homeEndpoint, httpsUrl, instanceOrigin } from "./url.js";
 
 /**
  * Starts sign-in: finds the server and its kind, remembers what the callback needs in this tab and
- * sends the browser to the server's authorization page. `target` is a shared link to reopen afterwards. `reconnect` means the same account must sign in again.
+ * sends the browser to the server's authorization page. `target` is a shared link to reopen afterwards. `reconnect` means the same account must sign in again. `value` is a server (`mastodon.social`), an address (`@you@host`) or a profile link.
  */
 export async function authorize(value, { target, profileLinkOnly, reconnect } = {}) {
-  const found = await findActor(value, { profileLinkOnly });
-  const backend = await detect(found);
+  // A server named by itself needs no account: the server asks who is signing in.
+  const server = profileLinkOnly ? null : instanceOrigin(value);
+  const found = server ? findInstance(server) : await findActor(value, { profileLinkOnly });
+  const backend = await detect(found).catch((failure) => {
+    if (!server) throw failure;
+    throw new Problem(
+      "Can’t connect with just the server",
+      "This server needs your full address.",
+      {
+        steps: "Enter it as @you@host, or use a profile link.",
+        detail: failure.detail,
+        actions: [],
+      },
+    );
+  });
   const { endpoints, client } = await backend.prepare(found);
   const state = randomString();
   const code_verifier = randomString();
