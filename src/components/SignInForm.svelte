@@ -38,7 +38,7 @@
           id="account-input"
           name="account"
           type={app.profileLinkMode ? "url" : "text"}
-          placeholder={app.profileLinkMode ? "https://" : "mastodon.social"}
+          placeholder={app.profileLinkMode ? "https://" : "example.com"}
           list={app.profileLinkMode ? undefined : "server-suggestions"}
           autocomplete="off"
           autocapitalize="none"
@@ -69,7 +69,7 @@
       </button>
     </div>
     {#if !app.profileLinkMode}
-      <p class="quiet" id="account-hint">Or your full address, like @you@mastodon.social.</p>
+      <p class="quiet" id="account-hint">Or your full address, like @you@example.com.</p>
     {/if}
     <Messages section="auth" />
     {#if standalone}<p class="quiet">Signed in separately from Safari.</p>{/if}

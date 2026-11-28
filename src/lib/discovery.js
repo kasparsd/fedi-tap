@@ -124,7 +124,7 @@ export async function findActor(value, { profileLinkOnly = false } = {}) {
         "Check the account",
         profileLinkOnly
           ? "Enter a link that starts with https://."
-          : "Enter your server, like mastodon.social, or your full address, like @you@mastodon.social.",
+          : "Enter your server, like example.com, or your full address, like @you@example.com.",
         { actions: [] },
       );
     }
