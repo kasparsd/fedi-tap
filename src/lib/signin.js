@@ -24,7 +24,7 @@ export async function authorize(value, { target, profileLinkOnly, reconnect } = 
       {
         steps: "Enter it as @you@host, or use a profile link.",
         detail: failure.detail,
-        actions: [],
+        offerProfileLink: true,
       },
     );
   });
