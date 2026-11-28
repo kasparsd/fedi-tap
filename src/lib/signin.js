@@ -1,7 +1,7 @@
 import { freeColour, selectAccount } from "./accounts.js";
 import { backendFor, detect } from "./backend.js";
 import { SIGN_IN_KEY } from "./constants.js";
-import { findActor, findInstance, findIntents } from "./discovery.js";
+import { advertisesActivityPubApi, findActor, findInstance, findIntents } from "./discovery.js";
 import { oauthProblem, Problem, signInProblem } from "./problem.js";
 import { stamp } from "./refresh.js";
 import { saveStore, useStore } from "./store.js";
@@ -10,25 +10,28 @@ import { homeEndpoint, httpsUrl, instanceOrigin } from "./url.js";
 
 /**
  * Starts sign-in: finds the server and its kind, remembers what the callback needs in this tab and
- * sends the browser to the server's authorization page. `target` is a shared link to reopen afterwards. `reconnect` means the same account must sign in again. `value` is a server (`mastodon.social`), an address (`@you@host`) or a profile link.
+ * sends the browser to the server's authorization page. `target` is a shared link to reopen afterwards.
+ * `reconnect` means the same account must sign in again. `value` is a server (`example.com`), an address
+ * (`@you@host`) or a profile link.
  */
 export async function authorize(value, { target, profileLinkOnly, reconnect } = {}) {
   // A server named by itself needs no account: the server asks who is signing in.
   const server = profileLinkOnly ? null : instanceOrigin(value);
   const found = server ? findInstance(server) : await findActor(value, { profileLinkOnly });
+  // A server alone can only be a Mastodon-compatible API. A WordPress site with a Mastodon API plugin
+  // answers the probe too but can't register an app, and its ActivityPub API starts from an actor.
+  const needsAddress = (failure) =>
+    new Problem("Can’t connect with just the server", "This server needs your full address.", {
+      steps: "Enter it as @you@host, or use a profile link.",
+      detail: failure?.detail,
+      offerProfileLink: true,
+    });
   const backend = await detect(found).catch((failure) => {
-    if (!server) throw failure;
-    throw new Problem(
-      "Can’t connect with just the server",
-      "This server needs your full address.",
-      {
-        steps: "Enter it as @you@host, or use a profile link.",
-        detail: failure.detail,
-        offerProfileLink: true,
-      },
-    );
+    throw server ? needsAddress(failure) : failure;
   });
-  const { endpoints, client } = await backend.prepare(found);
+  const { endpoints, client } = await backend.prepare(found).catch(async (failure) => {
+    throw server && (await advertisesActivityPubApi(server)) ? needsAddress(failure) : failure;
+  });
   const state = randomString();
   const code_verifier = randomString();
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code_verifier));

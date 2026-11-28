@@ -104,6 +104,19 @@ export async function oauthEndpoints(origin, { named = {}, fallback = {} } = {})
   };
 }
 
+/**
+ * True when the server's OAuth metadata says it takes client metadata documents as client IDs, which
+ * the ActivityPub API asks for and Mastodon doesn't. Any failure is a no.
+ */
+export async function advertisesActivityPubApi(origin) {
+  try {
+    const url = new URL("/.well-known/oauth-authorization-server", origin);
+    return (await getJson(url))?.client_id_metadata_document_supported === true;
+  } catch {
+    return false;
+  }
+}
+
 /** A server named by itself stands in for the profile: only a Mastodon-compatible API can go on from it. */
 export function findInstance(origin) {
   const id = new URL(origin);
