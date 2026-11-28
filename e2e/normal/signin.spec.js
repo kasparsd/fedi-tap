@@ -4,6 +4,7 @@ import {
   expectSignedIn,
   expectView,
   mockUrl,
+  openLink,
   problem,
   profileLink,
   resetMock,
@@ -84,10 +85,57 @@ test.describe("signing in", () => {
     expect(page.url()).not.toMatch(/code=|state=/);
   });
 
-  test("an account that authorizes as someone else is refused", async ({ page }) => {
-    await signIn(page, "mismatch", { ready: "#error-text" });
-    await expect(problem(page, "auth")).toBeVisible();
-    await expectView(page, "signed-out");
+  test("the account the server authorizes is the one that is saved", async ({ page }) => {
+    await signIn(page, "mismatch");
+    await expectSignedIn(page);
+    await expectCurrent(page, "shorty");
+  });
+
+  test("a server name alone connects, with the server asking who signs in", async ({ page }) => {
+    await page.goto("/");
+    const origin = new URL(page.url()).origin;
+    await page.fill("#account-input", origin);
+    await Promise.all([page.waitForURL(/oauth\/authorize/), page.click("#continue")]);
+    await page.selectOption("select[name=user]", "mario");
+    await Promise.all([
+      page.waitForURL((url) => url.origin === origin && url.pathname === "/"),
+      page.click("button[value=approve]"),
+    ]);
+    await expectSignedIn(page);
+    await expectCurrent(page, "mario");
+  });
+
+  test("a server that has the ActivityPub API signs in through it, from its name alone", async ({
+    page,
+  }) => {
+    await page.goto("/_dev/");
+    await page.evaluate(() => fetch("/_dev/cimd", { method: "POST" }));
+    await page.goto("/");
+    const origin = new URL(page.url()).origin;
+    await page.fill("#account-input", origin);
+    await Promise.all([page.waitForURL(/oauth\/authorize/), page.click("#continue")]);
+    await page.selectOption("select[name=user]", "alice");
+    await Promise.all([
+      page.waitForURL((url) => url.origin === origin && url.pathname === "/"),
+      page.click("button[value=approve]"),
+    ]);
+    await expectSignedIn(page);
+    await expectCurrent(page, "alice");
+    await openLink(page, "/notes/1");
+  });
+
+  test("popular servers are suggested as you type", async ({ page }) => {
+    await page.goto("/");
+    await page.fill("#account-input", "mastodon.");
+    await expect(page.locator("#server-suggestions option").first()).toHaveAttribute(
+      "value",
+      "mastodon.social",
+    );
+    await page.fill("#account-input", "@me@fosst");
+    await expect(page.locator("#server-suggestions option")).toHaveAttribute(
+      "value",
+      "@me@fosstodon.org",
+    );
   });
 
   test("the Shortcut launch parameter is removed from the address", async ({ page }) => {

@@ -112,6 +112,10 @@ class AppState {
 
 export const app = new AppState();
 
+// The link each account last loaded, as that account's server returned it. Its ids belong to that
+// server, so it is never shared between accounts; switching back to one reuses it.
+const loadedFor = new Map();
+
 let liveSection = null;
 let liveMessage = "";
 let switchedAt = -SWITCH_GUARD;
@@ -465,13 +469,18 @@ export async function submitSignIn() {
 export function reauthenticate() {
   const account = app.current;
   if (!account) return;
-  void runTask("reauth", "", () => authorize(account.actor, { target: app.targetValue.trim() }), {
-    key: "reauth-sign-in",
-    busyLabel: "Looking up…",
-    cancellable: true,
-    title: "Couldn’t reconnect",
-    actions: [{ label: "Try again", run: reauthenticate }],
-  });
+  void runTask(
+    "reauth",
+    "",
+    () => authorize(account.actor, { target: app.targetValue.trim(), reconnect: true }),
+    {
+      key: "reauth-sign-in",
+      busyLabel: "Looking up…",
+      cancellable: true,
+      title: "Couldn’t reconnect",
+      actions: [{ label: "Try again", run: reauthenticate }],
+    },
+  );
 }
 
 // --- Accounts sheet ----------------------------------------------------------------------------------
@@ -534,8 +543,16 @@ export async function switchAccount(actorId) {
   await tick();
   byId("account-active")?.focus({ preventScroll: true });
   setMessage("actions", { status: `Switched to ${app.current.handle}.` });
-  if (app.current.needsReauth) resetPreview(true);
-  else if (app.targetValue) await findTarget({ keepNotice: true });
+  if (app.current.needsReauth) {
+    resetPreview(true);
+    return;
+  }
+  const loaded = loadedFor.get(app.current.actor);
+  if (loaded && loaded.href === app.targetValue.trim()) {
+    resetPreview(true);
+    app.resolved = loaded.object;
+    app.resolvedFor = loaded.href;
+  } else if (app.targetValue) await findTarget({ keepNotice: true });
 }
 
 export async function askRemove(actorId) {
@@ -579,6 +596,7 @@ export async function confirmRemove() {
         // The first circle takes over from a removed current account.
         const next = currentId(store) === actorId ? otherIds(store)[0] : currentId(store);
         delete store.accounts[actorId];
+        loadedFor.delete(actorId);
         store.selectedActorId = next ?? null;
         store.others = otherIds(store);
         saveStore(store);
@@ -648,6 +666,7 @@ export async function findTarget({ keepNotice = false } = {}) {
       }
       app.resolved = object;
       app.resolvedFor = target.href;
+      loadedFor.set(actorId, { href: target.href, object });
     },
     {
       key: "open",

@@ -33,6 +33,44 @@ describe("detect", () => {
     expect(fetch.calls[0].url.href).toBe(`${HOME}/api/v1/instance`);
   });
 
+  it("tries the ActivityPub API first for a server named without an account", async () => {
+    const fetch = fakeFetch({
+      [`GET ${HOME}/.well-known/oauth-authorization-server`]: {
+        client_id_metadata_document_supported: true,
+      },
+      [`GET ${HOME}/api/v1/instance`]: { version: "WordPress/7, EMA/1" },
+    });
+    vi.stubGlobal("fetch", fetch);
+    const backend = await detect({ id: new URL(HOME), actor: null, serverOnly: true });
+    expect(backend.type).toBe("activitypub");
+    expect(fetch.calls.map((call) => call.url.pathname)).toEqual([
+      "/.well-known/oauth-authorization-server",
+    ]);
+  });
+
+  it("goes on to a Mastodon API for a server named alone that has no ActivityPub API", async () => {
+    vi.stubGlobal(
+      "fetch",
+      fakeFetch({
+        [`GET ${HOME}/.well-known/oauth-authorization-server`]: { issuer: HOME },
+        [`GET ${HOME}/api/v1/instance`]: { version: "4.3.0" },
+      }),
+    );
+    const backend = await detect({ id: new URL(HOME), actor: null, serverOnly: true });
+    expect(backend.type).toBe("mastodon");
+  });
+
+  it("does not read the metadata when an account was given", async () => {
+    const fetch = fakeFetch({
+      [`GET ${HOME}/.well-known/oauth-authorization-server`]: {
+        client_id_metadata_document_supported: true,
+      },
+      [`GET ${HOME}/api/v1/instance`]: { version: "4.3.0" },
+    });
+    vi.stubGlobal("fetch", fetch);
+    expect((await detect({ id, actor: { outbox: `${HOME}/outbox` } })).type).toBe("mastodon");
+  });
+
   it("says the server isn't supported when neither answers", async () => {
     for (const answer of [undefined, { nothing: true }, reply(500, {})]) {
       vi.stubGlobal("fetch", fakeFetch({ [`GET ${HOME}/api/v1/instance`]: answer }));

@@ -33,3 +33,19 @@ export function parseHandle(value) {
   if (!domain) return null;
   return { handle: `${match[1]}@${domain.hostname}`, origin: domain.origin };
 }
+
+/**
+ * The HTTPS origin of a server named by itself: a bare domain (`mastodon.social`) or a link to its
+ * front page. Anything with a user or a path is not one.
+ */
+export function instanceOrigin(value) {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  const named = /^https:\/\//iu.test(text)
+    ? text
+    : /^[^@\s/?#:\\]+\.[^@\s/?#:\\]+$/u.test(text)
+      ? `https://${text}`
+      : "";
+  const url = httpsUrl(named);
+  return url && url.pathname === "/" && !url.search && !url.hash ? url.origin : null;
+}

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  advertisesActivityPubApi,
   findActor,
   findIntents,
   intentLink,
@@ -277,5 +278,34 @@ describe("oauthEndpoints", () => {
     expect(endpoints.token).toBe(foreign.token_endpoint);
     serve(null);
     expect((await oauthEndpoints(ORIGIN, { fallback: named })).endpoints).toMatchObject(named);
+  });
+});
+
+describe("advertisesActivityPubApi", () => {
+  const ORIGIN = "https://home.example";
+  const serve = (status, body) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url) => {
+        const response = new Response(JSON.stringify(body), { status });
+        Object.defineProperty(response, "url", { value: String(url) });
+        return response;
+      }),
+    );
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is true when the metadata takes client metadata documents", async () => {
+    serve(200, { client_id_metadata_document_supported: true });
+    expect(await advertisesActivityPubApi(ORIGIN)).toBe(true);
+  });
+
+  it("is false for metadata without it, a missing document or a failed request", async () => {
+    serve(200, { issuer: ORIGIN });
+    expect(await advertisesActivityPubApi(ORIGIN)).toBe(false);
+    serve(404, {});
+    expect(await advertisesActivityPubApi(ORIGIN)).toBe(false);
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("network")));
+    expect(await advertisesActivityPubApi(ORIGIN)).toBe(false);
   });
 });

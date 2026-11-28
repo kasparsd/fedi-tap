@@ -105,6 +105,25 @@ export async function oauthEndpoints(origin, { named = {}, fallback = {} } = {})
 }
 
 /**
+ * True when the server's OAuth metadata says it takes client metadata documents as client IDs, which
+ * the ActivityPub API asks for and Mastodon doesn't. Any failure is a no.
+ */
+export async function advertisesActivityPubApi(origin) {
+  try {
+    const url = new URL("/.well-known/oauth-authorization-server", origin);
+    return (await getJson(url))?.client_id_metadata_document_supported === true;
+  } catch {
+    return false;
+  }
+}
+
+/** A server named by itself stands in for the profile: the account is whoever signs in at the server. */
+export function findInstance(origin) {
+  const id = new URL(origin);
+  return { actor: null, id, profile: id, webfinger: undefined, serverOnly: true };
+}
+
+/**
  * Finds the profile for a handle or profile link. With `profileLinkOnly` a handle is refused. A
  * Problem with `offerProfileLink` means WebFinger found nothing.
  */
@@ -118,7 +137,7 @@ export async function findActor(value, { profileLinkOnly = false } = {}) {
         "Check the account",
         profileLinkOnly
           ? "Enter a link that starts with https://."
-          : "Use @you@example.com or a profile link.",
+          : "Enter your server, like example.com, or your full address, like @you@example.com.",
         { actions: [] },
       );
     }

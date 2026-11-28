@@ -1,5 +1,6 @@
 import { hasClientApi } from "./activitypub/discovery.js";
 import { activitypub } from "./activitypub/index.js";
+import { advertisesActivityPubApi } from "./discovery.js";
 import { probeInstance } from "./mastodon/discovery.js";
 import { mastodon } from "./mastodon/index.js";
 import { unsupportedServer } from "./problem.js";
@@ -21,9 +22,14 @@ const BACKENDS = { activitypub, mastodon };
 /** The backend an account signed in with, or undefined when the saved account has no known type. */
 export const backendFor = (account) => BACKENDS[account?.type];
 
-/** Which kind of server holds this profile: the ActivityPub API first, then a Mastodon API. */
-export async function detect({ actor, id }) {
+/**
+ * Which kind of server holds this profile: the ActivityPub API first, then a Mastodon API. A server
+ * named without an account has no actor to read, so its OAuth metadata says whether it has the API
+ * (a Mastodon API answering beside it, as a WordPress plugin may, does not decide).
+ */
+export async function detect({ actor, id, serverOnly }) {
   if (hasClientApi(actor)) return BACKENDS.activitypub;
+  if (serverOnly && (await advertisesActivityPubApi(id.origin))) return BACKENDS.activitypub;
   if (await probeInstance(id.origin)) return BACKENDS.mastodon;
   throw unsupportedServer("No ActivityPub API or Mastodon API answered.");
 }

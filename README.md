@@ -18,7 +18,7 @@ Share a link from any app, choose **Open in Fediverse**, and FediTap opens with 
 | <img src="docs/images/share-sheet.jpg" width="170" alt="Safari's share sheet on a blog post, with Open in Fediverse next to Copy"> | <img src="docs/images/connect.png" width="170" alt="FediTap opened with the shared link and a field to connect an account"> | <img src="docs/images/actions.png" width="170" alt="The post with its author and the Like, Repost, Reply and Follow buttons"> | <img src="docs/images/reply.png" width="170" alt="The reply sheet, naming the author and your account and saying replies are public"> | <img src="docs/images/done.png" width="170" alt="The post with Like turned to Liked, and a note saying it was liked as your account"> |
 
 1. In the share sheet of any app (Safari here), choose **Open in Fediverse**. To keep it in the top row, scroll the sheet to **Edit Actions** and add Open in Fediverse to Favorites.
-2. The first time, connect your account. FediTap keeps the link while you approve access on your own server, then opens it.
+2. The first time, connect your account: enter your server (such as `example.com`; popular ones are suggested) or your full address. FediTap keeps the link while you approve access on your own server, then opens it.
 3. The post appears with its author and four buttons, and nothing is sent until you press one.
 4. Reply opens a sheet that says who it is to, which account it is from and that replies are public.
 5. Each action confirms what happened and as which account.
@@ -61,7 +61,7 @@ Lemmy and Misskey use different APIs and are not supported. FediTap picks the ba
 - The only remote pictures the page loads are your connected accounts' own photos, from the servers that host them.
 - The shortcut sends only the shared link, in the page address, and never receives credentials.
 - Remote text is shown as plain text; HTML from servers is never rendered. A strict Content Security Policy forbids inline code and requires Trusted Types. The page draws nothing when another page frames it.
-- Sign-in uses OAuth with PKCE and checks that the account that signs in is the one you asked for. To end access completely, also revoke FediTap in your server's settings.
+- Sign-in uses OAuth with PKCE and saves whichever account your server signs in, and when you reconnect an account it checks that it is the same one. To end access completely, also revoke FediTap in your server's settings.
 
 ## Develop
 

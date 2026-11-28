@@ -1,20 +1,36 @@
 import { freeColour, selectAccount } from "./accounts.js";
 import { backendFor, detect } from "./backend.js";
 import { SIGN_IN_KEY } from "./constants.js";
-import { findActor, findIntents } from "./discovery.js";
-import { oauthProblem, signInProblem } from "./problem.js";
+import { findActor, findInstance, findIntents } from "./discovery.js";
+import { oauthProblem, Problem, signInProblem } from "./problem.js";
 import { stamp } from "./refresh.js";
 import { saveStore, useStore } from "./store.js";
 import { base64url, randomString } from "./token.js";
-import { homeEndpoint, httpsUrl } from "./url.js";
+import { homeEndpoint, httpsUrl, instanceOrigin } from "./url.js";
 
 /**
  * Starts sign-in: finds the server and its kind, remembers what the callback needs in this tab and
  * sends the browser to the server's authorization page. `target` is a shared link to reopen afterwards.
+ * `reconnect` means the same account must sign in again. `value` is a server (`example.com`), an address
+ * (`@you@host`) or a profile link.
  */
-export async function authorize(value, { target, profileLinkOnly } = {}) {
-  const found = await findActor(value, { profileLinkOnly });
-  const backend = await detect(found);
+export async function authorize(value, { target, profileLinkOnly, reconnect } = {}) {
+  // A server named by itself needs no account: the server asks who is signing in.
+  const server = profileLinkOnly ? null : instanceOrigin(value);
+  const found = server ? findInstance(server) : await findActor(value, { profileLinkOnly });
+  // Neither API answering from a server name alone: the person can still give an address.
+  const backend = await detect(found).catch((failure) => {
+    if (!server) throw failure;
+    throw new Problem(
+      "Can’t connect with just the server",
+      "Neither of its APIs answered without an account.",
+      {
+        steps: "Enter your full address, like @you@host, or use a profile link.",
+        detail: failure.detail,
+        offerProfileLink: true,
+      },
+    );
+  });
   const { endpoints, client } = await backend.prepare(found);
   const state = randomString();
   const code_verifier = randomString();
@@ -37,6 +53,7 @@ export async function authorize(value, { target, profileLinkOnly } = {}) {
       endpoints,
       target: httpsUrl(target)?.href,
       account: value,
+      reconnect: reconnect ? found.id.href : undefined,
     }),
   );
   location.assign(url.href);
@@ -99,6 +116,7 @@ export async function completeSignIn(params, onStarted) {
     tokenEndpoint,
     code: codes[0],
     code_verifier,
+    expectActor: typeof pending.reconnect === "string" ? pending.reconnect : undefined,
   });
   const intents = await findIntents(account.handle, origin);
   if (intents) {
