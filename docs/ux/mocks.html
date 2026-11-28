@@ -164,8 +164,8 @@ figcaption b { color: CanvasText; }
 <form><fieldset><legend>Connect account</legend>
 <label for="a3b-in">Your server</label>
 <div class="row"><div class="field"><input id="a3b-in" value="wp.example" aria-invalid="true" aria-describedby="a3b-in-e"><button type="button">Paste</button></div><button class="primary">Connect</button></div>
-<p id="a3b-in-e" role="alert"><strong>Can’t connect with just the server.</strong> This server needs your full address.</p><p class="quiet">Enter it as @you@host, or use a profile link.</p><button>Use profile link</button></fieldset></form>
-</main></div><figcaption><b>A3b Server alone isn’t enough.</b> Only Mastodon-compatible servers can go on from a server name, because they ask who is signing in on their own page. A server with the ActivityPub API (WordPress, for one) needs the full address or a profile link, so the message says so and offers the profile link.</figcaption></figure>
+<p id="a3b-in-e" role="alert"><strong>Can’t connect with just the server.</strong> Neither of its APIs answered without an account.</p><p class="quiet">Enter your full address, like @you@host, or use a profile link.</p><button>Use profile link</button></fieldset></form>
+</main></div><figcaption><b>A3b Server alone isn’t enough.</b> From a server name the page tries the ActivityPub API first, then a Mastodon API; both ask who is signing in on their own page. A server where neither answers (or that doesn’t name the account) needs the full address or a profile link, so the message says so and offers the profile link.</figcaption></figure>
 <figure id="A4"><p class="quiet">Home Screen app</p><div class="frame"><main>
 <header class="row"><a href="#" aria-label="FediTap"><abbr title="fedi">⁂</abbr>tap</a></header>
 <h1>Connect account</h1>

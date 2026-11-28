@@ -117,10 +117,10 @@ export async function advertisesActivityPubApi(origin) {
   }
 }
 
-/** A server named by itself stands in for the profile: only a Mastodon-compatible API can go on from it. */
+/** A server named by itself stands in for the profile: the account is whoever signs in at the server. */
 export function findInstance(origin) {
   const id = new URL(origin);
-  return { actor: null, id, profile: id, webfinger: undefined };
+  return { actor: null, id, profile: id, webfinger: undefined, serverOnly: true };
 }
 
 /**

@@ -6,18 +6,33 @@ import { clientIdentity, exchange, renewableCredentials } from "../token.js";
 import { httpsUrl, parseHandle } from "../url.js";
 import { actorSettings } from "./discovery.js";
 
-/** What the authorization request needs from this server, found from the profile. */
-export async function prepare({ actor, id, profile, webfinger }) {
-  actorSettings(actor, id.origin);
-  const { endpoints } = await oauthEndpoints(id.origin, {
-    named: {
-      authorize: actor.endpoints?.oauthAuthorizationEndpoint,
-      token: actor.endpoints?.oauthTokenEndpoint,
-    },
-  });
+/**
+ * What the authorization request needs from this server, found from the profile. A server named
+ * without an account has no actor: its addresses come from its OAuth metadata alone and the account is
+ * whoever the token response names.
+ */
+export async function prepare({ actor, id, profile, webfinger, serverOnly }) {
+  if (!serverOnly) actorSettings(actor, id.origin);
+  const { endpoints } = await oauthEndpoints(
+    id.origin,
+    serverOnly
+      ? {}
+      : {
+          named: {
+            authorize: actor.endpoints?.oauthAuthorizationEndpoint,
+            token: actor.endpoints?.oauthTokenEndpoint,
+          },
+        },
+  );
   const client = await clientIdentity();
   return {
-    endpoints: { ...endpoints, profile: profile.href, actor: id.href, webfinger: webfinger?.href },
+    endpoints: {
+      ...endpoints,
+      profile: profile.href,
+      actor: id.href,
+      webfinger: webfinger?.href,
+      ...(serverOnly && { serverOnly: true }),
+    },
     client: { ...client, scope: SCOPE },
   };
 }
@@ -40,24 +55,21 @@ export async function complete({
   expectActor,
 }) {
   const client = await clientIdentity();
-  const typed = await fetchActor(profile);
-  if (typed.id.href !== endpoints.actor) {
+  const typed = endpoints.serverOnly ? null : await fetchActor(profile);
+  if (typed && typed.id.href !== endpoints.actor) {
     throw signInProblem("The profile changed during sign-in.");
   }
   const result = await exchange(tokenEndpoint, { ...client, code, code_verifier });
   const named = result.activitypub_actor_id ?? result.me;
-  const signedAs = named === undefined ? typed.id : httpsUrl(named);
+  const signedAs = named == null ? typed?.id : httpsUrl(named);
+  if (!signedAs) throw signInProblem("Your server didn’t say who signed in.");
   // A reconnect needs the same account; adding one takes any account on this server.
-  if (
-    !signedAs ||
-    signedAs.origin !== origin ||
-    (expectActor !== undefined && signedAs.href !== expectActor)
-  ) {
+  if (signedAs.origin !== origin || (expectActor !== undefined && signedAs.href !== expectActor)) {
     throw new Problem("Wrong account", "Your server signed you in as a different account.", {
       detail: `Authorized: ${String(named).slice(0, 200)}`,
     });
   }
-  const same = signedAs.href === typed.id.href;
+  const same = signedAs.href === typed?.id.href;
   const { actor, id } = same ? typed : await fetchActor(signedAs);
   if (id.href !== signedAs.href) throw signInProblem("The profile changed during sign-in.");
   const fields = actorSettings(actor, origin);

@@ -223,7 +223,7 @@ const flakyIssued = new Set();
 const activities = [];
 const apps = new Map(); // client_id -> { secret, redirect, scopes }  (Mastodon-style registered apps)
 const posted = new Map(); // Idempotency-Key -> status
-const flags = { apiOff: false }; // toggled from /_dev/: hides OAuth endpoints like a server with the API disabled
+const flags = { apiOff: false, cimd: false }; // toggled from /_dev/: hides OAuth endpoints like a server with the API disabled
 
 const log = (...parts) => console.log(new Date().toISOString().slice(11, 19), ...parts);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -510,6 +510,7 @@ async function route(req, res) {
       store.clear();
     activities.length = 0;
     flags.apiOff = false;
+    flags.cimd = false;
     return send(res, 303, "", "text/plain", { Location: "/_dev/" });
   }
 
@@ -543,6 +544,13 @@ async function route(req, res) {
       actorObject(userMatch[1], { forLogin: Boolean(USERS[userMatch[1]]) }),
       `application/activity+json`,
     );
+  }
+
+  // Metadata that advertises client metadata documents, as the ActivityPub API does: a server named
+  // alone then signs in through the ActivityPub API, whoever the token response names.
+  if (path === "/_dev/cimd" && req.method === "POST") {
+    flags.cimd = !flags.cimd;
+    return send(res, 303, "", "text/plain", { Location: "/_dev/" });
   }
 
   if (path === "/_dev/api-off" && req.method === "POST") {
@@ -588,6 +596,7 @@ async function route(req, res) {
         "write:follows",
       ],
       authorization_response_iss_parameter_supported: true,
+      client_id_metadata_document_supported: flags.cimd,
       code_challenge_methods_supported: ["S256"],
       grant_types_supported: ["authorization_code", "refresh_token"],
     });

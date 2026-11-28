@@ -4,6 +4,7 @@ import {
   expectSignedIn,
   expectView,
   mockUrl,
+  openLink,
   problem,
   profileLink,
   resetMock,
@@ -102,6 +103,25 @@ test.describe("signing in", () => {
     ]);
     await expectSignedIn(page);
     await expectCurrent(page, "mario");
+  });
+
+  test("a server that has the ActivityPub API signs in through it, from its name alone", async ({
+    page,
+  }) => {
+    await page.goto("/_dev/");
+    await page.evaluate(() => fetch("/_dev/cimd", { method: "POST" }));
+    await page.goto("/");
+    const origin = new URL(page.url()).origin;
+    await page.fill("#account-input", origin);
+    await Promise.all([page.waitForURL(/oauth\/authorize/), page.click("#continue")]);
+    await page.selectOption("select[name=user]", "alice");
+    await Promise.all([
+      page.waitForURL((url) => url.origin === origin && url.pathname === "/"),
+      page.click("button[value=approve]"),
+    ]);
+    await expectSignedIn(page);
+    await expectCurrent(page, "alice");
+    await openLink(page, "/notes/1");
   });
 
   test("popular servers are suggested as you type", async ({ page }) => {
