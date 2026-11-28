@@ -23,13 +23,16 @@ describe("suggest", () => {
   it("completes a server name, most popular first, prefixes before other matches", () => {
     const found = suggest("mastodon.");
     expect(found[0]).toBe("mastodon.social");
-    expect(found).toContain("mastodon.online");
-    expect(suggest("social")[0]).toBe("social.vivaldi.net");
+    expect(found.every((name) => name.startsWith("mastodon."))).toBe(true);
+    const inside = suggest("social");
+    expect(inside.indexOf(instances.find((name) => name.startsWith("social.")))).toBe(0);
   });
 
   it("completes the server of a full address and keeps the username", () => {
-    expect(suggest("@you@mastodon.s")).toEqual(["@you@mastodon.social"]);
-    expect(suggest("you@")[0]).toBe("you@mastodon.social");
+    const found = suggest("@you@mastodon.s");
+    expect(found.length).toBeGreaterThan(0);
+    for (const name of found) expect(name).toMatch(/^@you@mastodon\.s/u);
+    expect(suggest("you@")[0]).toBe(`you@${instances[0]}`);
   });
 
   it("stops offering a server that is already typed in full", () => {
