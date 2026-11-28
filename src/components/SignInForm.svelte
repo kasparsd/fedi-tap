@@ -40,7 +40,7 @@
           type={app.profileLinkMode ? "url" : "text"}
           placeholder={app.profileLinkMode ? "https://" : "example.com"}
           list={app.profileLinkMode ? undefined : "server-suggestions"}
-          autocomplete="off"
+          autocomplete={app.profileLinkMode ? "url" : "username"}
           autocapitalize="none"
           autocorrect="off"
           enterkeyhint="go"
