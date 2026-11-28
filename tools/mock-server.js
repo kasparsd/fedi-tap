@@ -48,7 +48,7 @@ const USERS = {
   },
   mismatch: {
     name: "Mismatch",
-    about: "Authorizes as a different profile: tests identity check.",
+    about: "Authorizes as Dana, not the typed profile: tests that the server decides.",
     quirk: "mismatch",
   },
   // Mastodon-API accounts: no ActivityPub API, a token that never expires and no refresh token.

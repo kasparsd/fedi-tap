@@ -10,9 +10,9 @@ import { homeEndpoint, httpsUrl } from "./url.js";
 
 /**
  * Starts sign-in: finds the server and its kind, remembers what the callback needs in this tab and
- * sends the browser to the server's authorization page. `target` is a shared link to reopen afterwards.
+ * sends the browser to the server's authorization page. `target` is a shared link to reopen afterwards. `reconnect` means the same account must sign in again.
  */
-export async function authorize(value, { target, profileLinkOnly } = {}) {
+export async function authorize(value, { target, profileLinkOnly, reconnect } = {}) {
   const found = await findActor(value, { profileLinkOnly });
   const backend = await detect(found);
   const { endpoints, client } = await backend.prepare(found);
@@ -37,6 +37,7 @@ export async function authorize(value, { target, profileLinkOnly } = {}) {
       endpoints,
       target: httpsUrl(target)?.href,
       account: value,
+      reconnect: reconnect ? found.id.href : undefined,
     }),
   );
   location.assign(url.href);
@@ -99,6 +100,7 @@ export async function completeSignIn(params, onStarted) {
     tokenEndpoint,
     code: codes[0],
     code_verifier,
+    expectActor: typeof pending.reconnect === "string" ? pending.reconnect : undefined,
   });
   const intents = await findIntents(account.handle, origin);
   if (intents) {

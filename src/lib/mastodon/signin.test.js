@@ -232,13 +232,36 @@ describe("complete", () => {
     });
   });
 
-  it("refuses a sign-in as a different account", async () => {
+  it("saves another account of the same server when adding one", async () => {
     register();
     vi.stubGlobal(
       "fetch",
       signedIn({ access_token: "tok" }, { uri: `${HOME}/users/other`, username: "other" }),
     );
+    await expect(signin.complete(pending())).resolves.toMatchObject({
+      actor: `${HOME}/users/other`,
+      handle: "other@home.example",
+    });
+  });
+
+  it("refuses another account on a different server", async () => {
+    register();
+    vi.stubGlobal(
+      "fetch",
+      signedIn({ access_token: "tok" }, { uri: "https://evil.example/users/me", username: "me" }),
+    );
     await expect(signin.complete(pending())).rejects.toThrow(
+      "Your server signed you in as a different account.",
+    );
+  });
+
+  it("refuses a different account when reconnecting one", async () => {
+    register();
+    vi.stubGlobal(
+      "fetch",
+      signedIn({ access_token: "tok" }, { uri: `${HOME}/users/other`, username: "other" }),
+    );
+    await expect(signin.complete({ ...pending(), expectActor: actor })).rejects.toThrow(
       "Your server signed you in as a different account.",
     );
   });

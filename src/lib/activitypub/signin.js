@@ -29,27 +29,44 @@ export async function photo(account, signal) {
   return photoUrl(actor.icon);
 }
 
-/** Exchanges the code and returns the account to save. */
-export async function complete({ endpoints, origin, profile, tokenEndpoint, code, code_verifier }) {
+/** Exchanges the code and returns the account to save: whichever account of this server signed in. */
+export async function complete({
+  endpoints,
+  origin,
+  profile,
+  tokenEndpoint,
+  code,
+  code_verifier,
+  expectActor,
+}) {
   const client = await clientIdentity();
-  const { actor, id } = await fetchActor(profile);
-  if (id.href !== endpoints.actor) {
+  const typed = await fetchActor(profile);
+  if (typed.id.href !== endpoints.actor) {
     throw signInProblem("The profile changed during sign-in.");
   }
+  const result = await exchange(tokenEndpoint, { ...client, code, code_verifier });
+  const named = result.activitypub_actor_id ?? result.me;
+  const signedAs = named === undefined ? typed.id : httpsUrl(named);
+  // A reconnect needs the same account; adding one takes any account on this server.
+  if (
+    !signedAs ||
+    signedAs.origin !== origin ||
+    (expectActor !== undefined && signedAs.href !== expectActor)
+  ) {
+    throw new Problem("Wrong account", "Your server signed you in as a different account.", {
+      detail: `Authorized: ${String(named).slice(0, 200)}`,
+    });
+  }
+  const same = signedAs.href === typed.id.href;
+  const { actor, id } = same ? typed : await fetchActor(signedAs);
+  if (id.href !== signedAs.href) throw signInProblem("The profile changed during sign-in.");
   const fields = actorSettings(actor, origin);
   const handle =
     parseHandle(actor.webfinger)?.handle ||
-    parseHandle(httpsUrl(endpoints.webfinger)?.searchParams.get("resource"))?.handle ||
+    (same && parseHandle(httpsUrl(endpoints.webfinger)?.searchParams.get("resource"))?.handle) ||
     parseHandle(`${actor.preferredUsername || ""}@${id.hostname}`)?.handle;
   if (!handle) throw signInProblem("Your profile has no handle. Check it on your server.");
 
-  const result = await exchange(tokenEndpoint, { ...client, code, code_verifier });
-  const authenticatedActor = result.activitypub_actor_id ?? result.me;
-  if (authenticatedActor !== undefined && httpsUrl(authenticatedActor)?.href !== id.href) {
-    throw new Problem("Wrong account", "Your server signed you in as a different account.", {
-      detail: `Authorized: ${String(authenticatedActor).slice(0, 200)}`,
-    });
-  }
   const credentials = renewableCredentials(result);
   if (!credentials) {
     throw signInProblem(

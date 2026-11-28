@@ -84,10 +84,10 @@ test.describe("signing in", () => {
     expect(page.url()).not.toMatch(/code=|state=/);
   });
 
-  test("an account that authorizes as someone else is refused", async ({ page }) => {
-    await signIn(page, "mismatch", { ready: "#error-text" });
-    await expect(problem(page, "auth")).toBeVisible();
-    await expectView(page, "signed-out");
+  test("the account the server authorizes is the one that is saved", async ({ page }) => {
+    await signIn(page, "mismatch");
+    await expectSignedIn(page);
+    await expectCurrent(page, "dana");
   });
 
   test("the Shortcut launch parameter is removed from the address", async ({ page }) => {

@@ -115,7 +115,14 @@ export async function photo(account, signal) {
 }
 
 /** Exchanges the code, checks who signed in and returns the account to save. */
-export async function complete({ endpoints, origin, tokenEndpoint, code, code_verifier }) {
+export async function complete({
+  endpoints,
+  origin,
+  tokenEndpoint,
+  code,
+  code_verifier,
+  expectActor,
+}) {
   // The secret stays in the saved data, never in the tab's sign-in record.
   const client = readStore().clients[origin];
   if (!client?.client_secret || client.client_id !== endpoints.client_id) {
@@ -151,14 +158,16 @@ export async function complete({ endpoints, origin, tokenEndpoint, code, code_ve
   const profile = await ownProfile({ api: origin, token: credentials.token });
   const uri = accountUri(profile);
   if (!uri) throw signInProblem("Your server didn’t say who signed in.");
-  if (uri !== endpoints.actor) {
+  // Whoever the server signed in is saved, if it lives on this server; a reconnect needs the same one.
+  if (uri !== (expectActor ?? uri) || new URL(uri).origin !== origin) {
     throw new Problem("Wrong account", "Your server signed you in as a different account.", {
       detail: `Authorized: ${uri.slice(0, 200)}`,
     });
   }
-  const id = new URL(endpoints.actor);
+  const id = new URL(uri);
+  const typed = uri === endpoints.actor;
   const handle =
-    parseHandle(httpsUrl(endpoints.webfinger)?.searchParams.get("resource"))?.handle ||
+    (typed && parseHandle(httpsUrl(endpoints.webfinger)?.searchParams.get("resource"))?.handle) ||
     parseHandle(`${profile.username || ""}@${id.hostname}`)?.handle;
   if (!handle) throw signInProblem("Your profile has no handle. Check it on your server.");
   return {
