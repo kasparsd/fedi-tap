@@ -181,6 +181,26 @@ select {
   background: Canvas;
   color: inherit;
 }
+/* A select draws its own arrow, which the browser puts hard against the border. Hiding it and drawing a chevron
+   from two gradients (no image, so the Content Security Policy is unchanged) lets it sit a comfortable
+   distance in, in the text colour, in light and dark. */
+select {
+  appearance: none;
+  padding-inline-end: calc(var(--space-2) + 1.5rem);
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - var(--space-2) - 0.3rem) 50%,
+    calc(100% - var(--space-2)) 50%;
+  background-size: 0.3rem 0.3rem;
+  background-repeat: no-repeat;
+}
+select:dir(rtl) {
+  background-position:
+    calc(var(--space-2) + 0.3rem) 50%,
+    var(--space-2) 50%;
+}
 textarea {
   resize: vertical;
   field-sizing: content; /* grows with what is typed where supported; rows is the least it has */
