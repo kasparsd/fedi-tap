@@ -5,24 +5,27 @@ the separate "New post" button added in [the first composer](../checkpoints/2026
 Mocks first: [compose-action-mocks.html](../research/compose-action-mocks.html). No code changes until the
 owner has picked from the questions at the bottom of the mocks.
 
-## Latest direction: two primary actions as tabs
+## Latest direction: tabs above the link field
 
-The owner wants React (to a post or profile) and New post as two primary actions, and asked whether tabs
-fit. Evaluated in section 5 of the mocks: **tabs**, with three conditions.
+Two primary actions, drawn as real tabs (a row on a rule, the selected tab underlined in the accent colour)
+directly under the header, above everything else. See the top of the mocks.
 
-1. The link field stays above the tabs, shared, and reads "Link (optional)" on the New post tab. A shared
-   web page that isn't a Fediverse post gets "Write a post with this link" on its error card.
-2. Reply stays in the React tab (it answers a post); only a new post is on the other tab.
-3. Nothing is lost by switching: both panels stay in the page, so drafts and the loaded post survive. The
-   tab opens on React for a link, on New post for `?tab=post` (a second home-screen shortcut), else the
-   last one used.
+- **React** owns the link field, the loaded post or profile and its actions (Like, Repost, Reply, Bookmark;
+  Follow in the byline). Reply opens the inline form under the actions.
+- **New post** has no reference: no link field, no mention, no context. A text field, the visibility in words,
+  images and language on one line, and Post. Always open, so no Cancel; the draft stays across tabs.
+- **Dropped:** "Post about this", Mention, and the mention and link toggles. Reply covers mentioning the
+  author; a link is pasted into the text.
+- **Bridge (owner to confirm):** the not-a-Fediverse-post card gets "Write a post with this link", which
+  switches to New post with the link as plain text.
+- **Behaviour:** both panels stay in the page (hidden, not removed) so drafts and the loaded post survive;
+  arrows, Home and End move between tabs and only the selected tab is in the tab order; the last tab is
+  remembered, a link in the address opens React, `?tab=post` opens New post, and a second manifest shortcut
+  "New post" points to it.
+- **Costs:** one new component and its tests. Fallbacks: the React and Write rows below, or exclusive
+  `<details name>`.
 
-Costs: one new component (`role="tablist"`, roving `tabindex`, arrow keys, `aria-selected`, panels kept
-`hidden`), and the post is out of sight while writing a new post (a one-line context and the toggles stand
-in). Fallback if that is too much: the React and Write rows below; cheapest alternative: exclusive
-`<details name>`. This replaces the Write row; the inline form, toggles and tools below still apply.
-
-## Earlier proposal (rows)
+## Earlier proposal (rows), now the fallback
 
 - **Two action rows by kind.** React: Like, Repost, Bookmark (toggles, three columns, undo by pressing
   again). Write: Reply and "Post about this" (openers of the composer, two columns, never pressed or
@@ -37,12 +40,12 @@ in). Fallback if that is too much: the React and Write rows below; cheapest alte
 
 ## Todos
 
-- [ ] Owner picks from the questions in the mocks
-- [ ] Tabs component and panels in `App.svelte` (React: card and actions with Reply; New post: composer),
-      remember the last tab, `?tab=post`, a second manifest shortcut, "Write a post with this link" on the
-      not-a-Fediverse-post card; remove `NewPost.svelte` (or the Write row if rows win instead)
-- [ ] Replace `ComposeSheet` (a `Sheet`/`dialog`) with an inline `Composer` form under the Write row; focus, `aria-expanded`, Escape, scroll into view; drop `replyOpen`-style modal handling (`inert`, notices hidden behind the sheet)
-- [ ] Mention and link toggles; assemble the text at send time; update `startingText`
-- [ ] Tools row; ActivityPub no-images line
-- [ ] "View post" from the Mastodon response's `url`
-- [ ] Update e2e (`compose.spec.js`, `actions.spec.js` widths, the sheet tests in `guidance`, `sheets`, `session` and `csp` specs that assume a dialog), `docs/ux/components.md`, `docs/development.md`
+- [ ] Owner confirms the bridge for shared web pages, the tab names and the tools row
+- [ ] `Tabs` component (`role="tablist"`, roving `tabindex`, arrows/Home/End, `aria-selected`, panels kept
+      `hidden`) and the two panels in `App.svelte`; the link field moves into React
+- [ ] New post panel: always-open form, no Cancel; remove `NewPost.svelte`, `ComposeSheet`'s `Sheet`/`dialog`
+      and the sheet-only handling (`inert`, notices behind the sheet); Reply opens the same form inline
+- [ ] Remember the last tab, `?tab=post`, a second manifest shortcut; the bridge button on the problem card
+- [ ] Tools row; ActivityPub no-images line; "View post" from the Mastodon response's `url`
+- [ ] Update e2e (`compose.spec.js`, `actions.spec.js`, and the dialog-based tests in `guidance`, `sheets`,
+      `session`, `csp`), `docs/ux/components.md`, `docs/development.md`
