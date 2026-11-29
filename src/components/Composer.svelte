@@ -46,12 +46,9 @@
       ? (REACH[app.resolved?.visibility] ?? "Replies are public.")
       : VISIBILITIES.find((choice) => choice.value === postVisibility())?.note,
   );
-  // Names who will post: the account in the header may not be the one the draft was started under.
-  const context = $derived(
-    reply && app.resolved?.name
-      ? `To ${app.resolved.name}, as @${app.current.handle}.`
-      : `As @${app.current.handle}.`,
-  );
+  // A reply says who it answers. Who posts is the account in the header just above, and the confirmation
+  // names it afterwards, so neither form repeats it.
+  const context = $derived(reply && app.resolved?.name ? `To ${app.resolved.name}.` : "");
   const languages = languageOptions(navigator.language);
   let picker = $state();
 </script>
@@ -71,7 +68,7 @@
 >
   <fieldset id="{mode}-controls" disabled={app.busy}>
     <legend>{reply ? "Write a reply" : "Write a post"}</legend>
-    <p id="{mode}-context" class="quiet">{context}</p>
+    {#if context}<p id="{mode}-context" class="quiet">{context}</p>{/if}
     <label for="{mode}-text">{reply ? "Your reply" : "Your post"}</label>
     <textarea
       id="{mode}-text"

@@ -25,3 +25,7 @@ Not verified: a real server's record. GoToSocial, Pleroma and Akkoma publish som
 ## Tab style and select arrow (2026-11-29)
 
 The folder tabs became a segmented pill: five styles were mocked ([tabs-style-mocks.html](../research/tabs-style-mocks.html)) and the owner chose B, the Apple-like pill. A first reading dropped its outer track (only the selected tab a pill); the owner said the track matters, and it is back: one track holds both tabs, and the selected one is a segment inside it with an accent ring, a bold label and a filled icon. The full-pill rounding was too much, so both use the app's standard radius (the inner one less the inset, so the corners run parallel). Looked at in light and dark at 390 px. The select's own arrow, which sat against the border, is hidden and a chevron drawn from gradients (no image, so the CSP is unchanged) sits well inside it, mirrored for right-to-left text.
+
+## The account line, removed (2026-11-29)
+
+The owner review asked the Post form to say which account would post, and it did ("As @me."). The owner pointed out that the account switcher is in the header directly above the tabs, so the line only repeated it: removed. A reply keeps "To {name}." The confirmation still names the account ("Posted as @me (public)."), which is the safety net if a draft was started under another account.

@@ -328,10 +328,23 @@ test.describe("who can see a new post", () => {
     await expect(page.locator("#post-visibility option")).toHaveCount(4);
   });
 
-  test("the Post form names the account that will post", async ({ page }) => {
+  test("the Post form doesn't repeat the account: the header names it, and so does the confirmation", async ({
+    page,
+  }) => {
     await signIn(page, "mario");
     await page.click("#tab-post");
-    await expect(page.locator("#post-context")).toHaveText("As @mario@localhost.");
+    await expect(page.locator("#post-context")).toHaveCount(0);
+    await expect(page.locator("#account-active")).toHaveAccessibleName(/^mario@/);
+    await page.fill("#post-text", "Hello");
+    await page.click("#post-send");
+    await expect(page.locator("#post-status")).toContainText("Posted as @mario@localhost");
+  });
+
+  test("a reply says who it answers, not which account", async ({ page }) => {
+    await signIn(page, "mario");
+    await openLink(page, "/notes/1");
+    await action(page, "Reply").click();
+    await expect(page.locator("#reply-context")).toHaveText("To Dana Writer.");
   });
 });
 
