@@ -8,7 +8,7 @@ import { homeEndpoint, httpsUrl, parseHandle } from "../url.js";
 import { call } from "./api.js";
 
 export const GRANULAR_SCOPE =
-  "read:accounts read:search write:favourites write:statuses write:follows";
+  "read:accounts read:search write:favourites write:statuses write:follows write:bookmarks write:media";
 export const BROAD_SCOPE = "read write follow";
 
 /** Granular scopes when the server lists them all (or lists nothing), else the broad ones. */

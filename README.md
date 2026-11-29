@@ -3,7 +3,7 @@
 [![CI](https://github.com/kasparsd/fedi-tap/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kasparsd/fedi-tap/actions/workflows/ci.yml)
 [![Pages](https://github.com/kasparsd/fedi-tap/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/kasparsd/fedi-tap/actions/workflows/pages.yml)
 
-Like, repost, reply to or follow a Fediverse post or profile from your own account, without leaving the page you found it on.
+Like, repost, bookmark, reply to or follow a Fediverse post or profile from your own account, or write a new post, without leaving the page you found it on.
 
 FediTap is a small static web app. Open it in a browser, connect your account, paste a link and choose an action. On iPhone, iPad and Mac an Apple Shortcut adds FediTap to the share sheet, so sharing a link from any app opens FediTap with the link filled in.
 
@@ -33,6 +33,8 @@ The screenshots are an iPhone in dark mode. The share sheet and the prompt come 
 
 - **Like, Repost and Follow** are toggles. Each shows its done state (Liked, Reposted, Follow requested) and offers **Undo**.
 - **Reply** opens a sheet that names the post and your account and says who can see the reply. The author is mentioned. A failed send keeps your draft.
+- **Bookmark** is a toggle on servers with the Mastodon API (Mastodon, GoToSocial, Pleroma, Akkoma). Bookmarks are private and not part of ActivityPub, so WordPress accounts don't show it.
+- **New post** writes a public post from whatever the link field holds: with an opened post it starts as `@author link`, so the author is notified; with no link it starts empty. Choose a **language**, and on Mastodon-API servers add up to four **images**, each with a description. Replies take a language and images too.
 - **Posts and profiles.** A post link shows the post with its author. A profile link offers only Follow.
 - **Several accounts.** Connect as many as you like and switch with one tap on their pictures at the top. Removing an account clears it from this browser only.
 - **Installable.** Add it to the Home Screen on iOS and Android. It keeps its own sign-in, separate from the browser.

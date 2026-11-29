@@ -20,17 +20,17 @@ test("an expired session keeps the reply draft and the draft returns after signi
 }) => {
   await signIn(page, "erin", { from: shared(page, "/notes/1"), ready: "#target-card" });
   await action(page, "Reply").click();
-  await page.fill("#reply-text", "My draft");
+  await page.fill("#compose-text", "My draft");
   await page.waitForTimeout(1500);
-  await page.click("#reply-send");
+  await page.click("#compose-send");
 
-  await expect(problem(page, "reply")).toBeVisible();
-  await expect(page.locator("#reply-sheet")).toHaveJSProperty("open", true);
-  await expect(page.locator("#reply-text")).toHaveValue("My draft");
+  await expect(problem(page, "compose")).toBeVisible();
+  await expect(page.locator("#compose-sheet")).toHaveJSProperty("open", true);
+  await expect(page.locator("#compose-text")).toHaveValue("My draft");
 
   await Promise.all([
     page.waitForURL(/oauth\/authorize/),
-    page.locator("#reply-error").getByRole("button", { name: "Reconnect" }).click(),
+    page.locator("#compose-error").getByRole("button", { name: "Reconnect" }).click(),
   ]);
   await page.selectOption("select[name=user]", "erin");
   await Promise.all([
@@ -39,7 +39,7 @@ test("an expired session keeps the reply draft and the draft returns after signi
   ]);
   await expect(page.locator("#target-card")).toBeVisible();
   await action(page, "Reply").click();
-  await expect(page.locator("#reply-text")).toHaveValue("My draft");
+  await expect(page.locator("#compose-text")).toHaveValue("My draft");
 });
 
 test("opening a link with an expired session asks to sign in again", async ({ page }) => {

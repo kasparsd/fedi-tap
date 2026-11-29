@@ -3,12 +3,13 @@ import { fakeFetch, reply } from "../test-helpers.js";
 
 let activityKey;
 let backendFor;
+let can;
 let detect;
 
 beforeAll(async () => {
   // The store, which the backends load, reads the page address when it loads.
   vi.stubGlobal("location", new URL("https://page.example/app/"));
-  ({ activityKey, backendFor, detect } = await import("./backend.js"));
+  ({ activityKey, backendFor, can, detect } = await import("./backend.js"));
 });
 
 const HOME = "https://home.example";
@@ -110,5 +111,16 @@ describe("activityKey", () => {
   it("keys a follow by the author and other actions by the post", () => {
     expect(activityKey("me", post, "follow")).toBe(`me ${post.author} follow`);
     expect(activityKey("me", post, "like")).toBe(`me ${post.id} like`);
+  });
+});
+
+describe("can", () => {
+  it("offers bookmarks and images through the Mastodon API only", () => {
+    expect(can({ type: "mastodon" }, "bookmark")).toBe(true);
+    expect(can({ type: "mastodon" }, "images")).toBe(true);
+    expect(can({ type: "activitypub" }, "bookmark")).toBe(false);
+    expect(can({ type: "activitypub" }, "images")).toBe(false);
+    expect(can(null, "bookmark")).toBe(false);
+    expect(can({ type: "mastodon" }, "anything")).toBe(false);
   });
 });

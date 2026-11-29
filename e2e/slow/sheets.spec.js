@@ -41,9 +41,9 @@ test("a reply being sent keeps its sheet open, says it is slow, and is announced
   await page.click("#open-link");
   await expect(page.locator("#target-name")).toBeVisible({ timeout: 30000 });
   await action(page, "Reply").click();
-  const sheet = page.locator("#reply-sheet");
-  await page.fill("#reply-text", "Hello");
-  await page.click("#reply-send");
+  const sheet = page.locator("#compose-sheet");
+  await page.fill("#compose-text", "Hello");
+  await page.click("#compose-send");
   await expect(sheet.locator("#task-announce")).toHaveText(/Sending/);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");

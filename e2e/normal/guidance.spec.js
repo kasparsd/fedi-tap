@@ -99,22 +99,22 @@ test("the reply sheet is a form: Send submits it, and a drag out of the box does
   await signIn(page, "alice");
   await openLink(page, "/notes/1");
   await action(page, "Reply").click();
-  const sheet = page.locator("#reply-sheet");
-  await expect(sheet.locator("form#reply-form")).toBeVisible();
-  await expect(page.locator("#reply-send")).toHaveAttribute("type", "submit");
-  await expect(page.locator("#reply-send")).toBeDisabled();
-  await page.fill("#reply-text", "A first line\nand a second");
-  await expect(page.locator("#reply-text")).toHaveAttribute("name", "reply");
+  const sheet = page.locator("#compose-sheet");
+  await expect(sheet.locator("form#compose-form")).toBeVisible();
+  await expect(page.locator("#compose-send")).toHaveAttribute("type", "submit");
+  await expect(page.locator("#compose-send")).toBeDisabled();
+  await page.fill("#compose-text", "A first line\nand a second");
+  await expect(page.locator("#compose-text")).toHaveAttribute("name", "text");
 
   // Select text and release the pointer on the backdrop: the sheet stays open.
-  const box = await page.locator("#reply-text").boundingBox();
+  const box = await page.locator("#compose-text").boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, 20);
   await page.mouse.up();
   await expect(sheet).toHaveJSProperty("open", true);
 
-  await page.click("#reply-send");
+  await page.click("#compose-send");
   await expect(action(page, "Reply")).toBeVisible();
   await expect(sheet).toHaveJSProperty("open", false);
 });

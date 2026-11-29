@@ -64,7 +64,7 @@ export function topOf(locator) {
 /** One of the action buttons (Like, Repost, Reply, Follow), whatever it currently says. */
 export const action = (page, name) => page.locator(`button[data-action="${name.toLowerCase()}"]`);
 
-/** The problem card in a slot ("auth", "lookup", "reply" ...), whatever it says. */
+/** The problem card in a slot ("auth", "lookup", "compose" ...), whatever it says. */
 export const problem = (page, slot) =>
   page.locator(`#${slot === "auth" ? "error" : `${slot}-error`} [role="alert"]`);
 

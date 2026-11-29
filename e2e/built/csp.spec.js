@@ -57,11 +57,39 @@ test("the built page works under its Content Security Policy", async ({ page }) 
   await action(page, "Like").click();
   await expect(action(page, "Like")).toHaveAttribute("aria-pressed", "true");
   await action(page, "Reply").click();
-  await expect(page.locator("#reply-sheet")).toHaveJSProperty("open", true);
+  await expect(page.locator("#compose-sheet")).toHaveJSProperty("open", true);
   await page.keyboard.press("Escape");
   await openAccounts(page);
 
   violations.push(...(await page.evaluate(() => window.__violations)));
   expect(violations).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+// A picked image is previewed on a canvas and uploaded as a FormData: neither needs a blob: or data: address.
+test("the composer previews and sends an image under the policy", async ({ page }) => {
+  const errors = [];
+  await page.addInitScript(() => {
+    window.__violations = [];
+    document.addEventListener("securitypolicyviolation", (event) => {
+      window.__violations.push(`${event.violatedDirective} ${event.blockedURI}`);
+    });
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  await resetMock(page);
+  await signIn(page, "mario");
+  await page.click("#compose-open");
+  await page.fill("#compose-text", "With a picture");
+  const png =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  await page.setInputFiles("#compose-file", {
+    name: "dot.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png, "base64"),
+  });
+  await expect(page.locator("#compose-images canvas")).toBeVisible();
+  await page.click("#compose-send");
+  await expect(page.locator("#compose-sheet")).toHaveJSProperty("open", false);
+  expect(await page.evaluate(() => window.__violations)).toEqual([]);
   expect(errors).toEqual([]);
 });

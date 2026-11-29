@@ -2,7 +2,11 @@ import { readJson } from "../http.js";
 import { networkProblem, Problem, refused } from "../problem.js";
 import { requestSignal } from "../signal.js";
 
-async function send(account, path, { method = "GET", form, headers, signal } = {}) {
+async function send(
+  account,
+  path,
+  { method = "GET", form, body, headers, signal, timeout = 20000, uploading = false } = {},
+) {
   try {
     return await fetch(new URL(path, account.api), {
       method,
@@ -10,12 +14,14 @@ async function send(account, path, { method = "GET", form, headers, signal } = {
       redirect: "error",
       cache: "no-store",
       headers: { Authorization: `Bearer ${account.token}`, Accept: "application/json", ...headers },
-      body: form ? new URLSearchParams(form) : undefined,
+      // `body` is a FormData for an upload: the browser sets its content type, with the boundary.
+      body: body ?? (form ? new URLSearchParams(form) : undefined),
       // Reads (opening a link) can be cancelled; writes never are, as they may already have gone through.
-      signal: signal ?? (method === "GET" ? requestSignal() : AbortSignal.timeout(20000)),
+      signal: signal ?? (method === "GET" ? requestSignal() : AbortSignal.timeout(timeout)),
     });
   } catch (error) {
-    throw networkProblem(error, { sent: method !== "GET" });
+    // A file that didn't arrive creates nothing, so only the post itself may have gone through.
+    throw networkProblem(error, { sent: method !== "GET" && !uploading });
   }
 }
 

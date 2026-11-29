@@ -3,7 +3,14 @@
 
 import { tick } from "svelte";
 import { currentId, otherIds, selectAccount } from "./lib/accounts.js";
-import { activityKey, backendFor } from "./lib/backend.js";
+import { activityKey, backendFor, can } from "./lib/backend.js";
+import {
+  isImage,
+  LANGUAGE_KEY,
+  MAX_IMAGES,
+  startingLanguage,
+  startingText,
+} from "./lib/compose.js";
 import { ACTIONS, DRAFT_KEY } from "./lib/constants.js";
 import { repostable } from "./lib/discovery.js";
 import { Problem, problemOf } from "./lib/problem.js";
@@ -21,10 +28,21 @@ export const SLOTS = {
   lookup: { status: "lookup-status", error: "lookup-error" },
   actions: { status: "action-status", error: "action-error" },
   sheet: { status: "sheet-status", error: "sheet-error" },
-  reply: { status: "reply-status", error: "reply-error" },
+  compose: { status: "compose-status", error: "compose-error" },
   reauth: { status: "reauth-status", error: "reauth-error" },
 };
 const EMPTY = { status: "", problem: null };
+// A draft is what the composer holds for one kind of post. `seed` is the text it started with, so a
+// draft nobody touched can start again from a different link.
+const blankDraft = () => ({ text: "", seed: "", images: [] });
+
+function savedLanguage() {
+  try {
+    return localStorage.getItem(LANGUAGE_KEY);
+  } catch {
+    return null;
+  }
+}
 // A second switch this soon after one is a double tap on circles that have just traded places.
 const SWITCH_GUARD = 400;
 
@@ -50,7 +68,15 @@ class AppState {
   accountValue = $state.raw("");
   accountInvalid = $state.raw(false);
   profileLinkMode = $state.raw(false);
-  replyText = $state.raw("");
+
+  // The composer: one sheet for a reply to the loaded post and for a new post. Each keeps its own draft.
+  composeOpen = $state.raw(false);
+  composeMode = $state.raw("reply");
+  drafts = $state.raw({ reply: blankDraft(), post: blankDraft() });
+  composeLanguage = $state.raw(startingLanguage(savedLanguage(), navigator.languages));
+  get draft() {
+    return this.drafts[this.composeMode];
+  }
 
   // The running task, if any: controls are off and the pressed button says what it is doing.
   // `showProgress` and `slow` turn on after a delay, so a quick request shows nothing extra.
@@ -63,7 +89,6 @@ class AppState {
   done = $state.raw({});
 
   accountsOpen = $state.raw(false);
-  replyOpen = $state.raw(false);
   removing = $state.raw(null);
 
   get busy() {
@@ -221,7 +246,7 @@ export async function settleFocus() {
   await tick();
   const active = document.activeElement;
   if (active && active !== document.body && !active.matches(":disabled")) return;
-  if (app.replyOpen) focusFirst(byId("reply-text"));
+  if (app.composeOpen) focusFirst(byId("compose-text"));
   else if (!app.accountsOpen) {
     const enabled = [...document.querySelectorAll("#action-controls button:not(:disabled)")];
     focusFirst(...enabled, byId("post-url"), byId("account-active"));
@@ -287,9 +312,10 @@ function dropTargetParam() {
 
 function resetPreview(keepMessages = false) {
   app.resolved = null;
-  app.replyOpen = false;
-  app.replyText = "";
-  clearMessages("reply");
+  app.composeOpen = false;
+  // A reply belongs to its post; a new post does not.
+  app.drafts = { ...app.drafts, reply: blankDraft() };
+  clearMessages("compose");
   if (!keepMessages) {
     clearMessages("actions");
     clearMessages("lookup");
@@ -360,10 +386,10 @@ async function runTask(
     const previous = app.current?.actor;
     try {
       const selected = refresh();
-      // A reply keeps its draft and its sheet when the session ends; the person decides what next.
+      // The composer keeps its draft and its sheet when the session ends; the person decides what next.
       const keepDraft =
-        section === "reply" &&
-        app.replyOpen &&
+        section === "compose" &&
+        app.composeOpen &&
         selected?.needsReauth &&
         previous === selected.actor;
       if (!keepDraft && (selected?.needsReauth || previous !== selected?.actor)) resetPreview(true);
@@ -639,9 +665,9 @@ export async function findTarget({ keepNotice = false } = {}) {
   }
   // What is on screen stays until the new link arrives; only the answers about it are dropped.
   if (!keepNotice) clearMessages("actions");
-  clearMessages("reply");
-  app.replyOpen = false;
-  app.replyText = "";
+  clearMessages("compose");
+  app.composeOpen = false;
+  app.drafts = { ...app.drafts, reply: blankDraft() };
   app.targetInvalid = false;
   app.targetDescribedBy = null;
   const target = httpsUrl(app.targetValue.trim());
@@ -719,48 +745,33 @@ export function onTargetPaste(event) {
 
 // --- Actions -----------------------------------------------------------------------------------------
 
-// Like, repost, follow and reply all end here. The target and account are captured up front, so a
+// Like, repost, bookmark and follow end here. The target and account are captured up front, so a
 // slow response is recorded against the link and account it was sent for, even if the page moved on.
-export async function perform(action, text = "") {
+export async function perform(action) {
   if (!app.resolved || !app.current || app.busy) return;
   const actorId = app.current.actor;
   const object = app.resolved;
   const labels = ACTIONS[action];
-  const inSheet = action === "reply";
-  const section = inSheet ? "reply" : "actions";
-  let message = "";
-  const sent = await runTask(
-    section,
+  await runTask(
+    "actions",
     "",
     async () => {
       const result = await withSession(actorId, (account, renew) =>
-        backendFor(account).act(account, action, object, text, renew),
+        backendFor(account).act(account, action, object, renew),
       );
       app.done = { ...app.done, [activityKey(actorId, object, action)]: result };
       const same = app.current?.actor === actorId && app.resolved === object;
-      if (!same) {
-        message = `${labels.noun} sent for the earlier link.`;
-        return inSheet ? "" : message;
-      }
-      message = `${labels.sent} as @${app.current.handle}.`;
-      if (inSheet) return "";
+      if (!same) return `${labels.noun} sent for the earlier link.`;
+      const message = `${labels.sent} as @${app.current.handle}.`;
       // The button now reads as done and presses back to undo; say so only when it can't.
       return result.undo ? message : `${message} This server doesn’t allow undo from here.`;
     },
     {
-      key: inSheet ? "reply-send" : `act:${action}`,
+      key: `act:${action}`,
       busyLabel: labels.doing,
       title: `Couldn’t ${labels.verb}.`,
-      actions: (failure) =>
-        failure.sessionEnded && inSheet ? [{ label: "Reconnect", run: signInFromReply }] : [],
     },
   );
-  if (sent && inSheet && message) {
-    app.replyText = "";
-    app.replyOpen = false;
-    setMessage("actions", { status: message });
-  }
-  if (!sent && inSheet && app.replyOpen) void focusProblem("reply");
   void settleFocus();
 }
 
@@ -788,29 +799,149 @@ export async function undoLast(action) {
   void settleFocus();
 }
 
-export async function openReply() {
-  clearMessages("reply");
-  app.replyOpen = true;
+// --- The composer ------------------------------------------------------------------------------------
+
+function patchDraft(patch, mode = app.composeMode) {
+  app.drafts = { ...app.drafts, [mode]: { ...app.drafts[mode], ...patch } };
+}
+
+/** True when the API of the account in use takes images. */
+export const canAttachImages = () => can(app.current, "images");
+
+/**
+ * Opens the composer for a reply to the loaded post or for a new post. A new post starts from the
+ * link field (see `startingText`) unless its draft has been changed since it was started.
+ */
+export async function openCompose(mode) {
+  if (app.busy || !app.current || (mode === "reply" && !app.resolved)) return;
+  clearMessages("compose");
+  app.composeMode = mode;
+  if (mode === "post") {
+    const { text, seed, images } = app.drafts.post;
+    if (text === seed && images.length === 0) {
+      const opening = startingText({
+        resolved: app.resolved,
+        resolvedFor: app.resolvedFor,
+        value: app.targetValue,
+      });
+      patchDraft({ text: opening, seed: opening }, "post");
+    }
+  }
+  app.composeOpen = true;
   await tick();
-  byId("reply-text")?.focus();
+  const field = byId("compose-text");
+  field?.focus();
+  field?.setSelectionRange(field.value.length, field.value.length);
 }
 
-export function sendReply() {
-  const text = app.replyText.trim();
-  if (text) void perform("reply", text);
+export function onComposeInput(text) {
+  patchDraft({ text });
 }
 
-// Keeps a reply draft across the redirect to the server's sign-in page.
-function signInFromReply() {
-  const text = app.replyText;
+export function setLanguage(code) {
+  app.composeLanguage = code;
+  try {
+    localStorage.setItem(LANGUAGE_KEY, code);
+  } catch {
+    // The choice then lasts until the page closes.
+  }
+}
+
+let imageCount = 0;
+
+/** Adds the picked files as images, up to what a post holds, and says what was left out. */
+export function addImages(files) {
+  const picked = [...files];
+  const images = picked.filter(isImage);
+  const room = MAX_IMAGES - app.draft.images.length;
+  const added = images.slice(0, room).map((file) => {
+    imageCount += 1;
+    return { key: imageCount, file, alt: "" };
+  });
+  if (added.length) patchDraft({ images: [...app.draft.images, ...added] });
+  clearMessages("compose");
+  if (images.length > room)
+    setMessage("compose", { status: `A post holds ${MAX_IMAGES} images at most.` });
+  else if (images.length < picked.length)
+    setMessage("compose", { status: "Only images can be added." });
+}
+
+export async function removeImage(key) {
+  patchDraft({ images: app.draft.images.filter((image) => image.key !== key) });
+  clearMessages("compose");
+  await tick();
+  byId("compose-add-image")?.focus();
+}
+
+export function describeImage(key, alt) {
+  patchDraft({
+    images: app.draft.images.map((image) => (image.key === key ? { ...image, alt } : image)),
+  });
+}
+
+/** Whether the open draft has anything to send: text, or an image. */
+export const draftReady = () => Boolean(app.draft.text.trim()) || app.draft.images.length > 0;
+
+/** Sends the open draft as a reply or a new post. The sheet and the draft go only when it was sent. */
+export async function sendCompose() {
+  if (app.busy || !app.current || !draftReady()) return;
+  const mode = app.composeMode;
+  const { text, images } = app.draft;
+  const reply = mode === "reply" ? app.resolved : null;
+  if (mode === "reply" && !reply) return;
+  const actorId = app.current.actor;
+  const labels = ACTIONS[mode];
+  // The author of the opened post is notified only when the text still names them.
+  const named = app.resolved?.author && text.includes(app.resolved.mention) ? app.resolved : null;
+  const mentions = mode === "post" && named ? [{ href: named.author, name: named.mention }] : [];
+  let message = "";
+  const sent = await runTask(
+    "compose",
+    "",
+    async () => {
+      await withSession(actorId, (account, renew) =>
+        backendFor(account).compose(
+          account,
+          { text, language: app.composeLanguage, images, reply, mentions },
+          renew,
+        ),
+      );
+      message =
+        app.current?.actor === actorId
+          ? `${labels.sent} as @${app.current.handle}.`
+          : `${labels.noun} sent for the earlier account.`;
+      return "";
+    },
+    {
+      key: "compose-send",
+      busyLabel: labels.doing,
+      title: `Couldn’t ${labels.verb}.`,
+      actions: (failure) =>
+        failure.sessionEnded ? [{ label: "Reconnect", run: signInFromCompose }] : [],
+    },
+  );
+  if (sent) {
+    app.drafts = { ...app.drafts, [mode]: blankDraft() };
+    app.composeOpen = false;
+    setMessage("actions", { status: message });
+  } else if (app.composeOpen) void focusProblem("compose");
+  void settleFocus();
+}
+
+// Keeps a draft's text across the redirect to the server's sign-in page. Images can't be kept.
+function signInFromCompose() {
+  const { text } = app.draft;
   if (text.trim()) {
     try {
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ target: app.targetValue, text }));
+      sessionStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({ target: app.targetValue, text, mode: app.composeMode }),
+      );
     } catch {
       // Without session storage the draft stays only until the page unloads.
     }
   }
-  app.replyOpen = false;
+  app.composeOpen = false;
   reauthenticate();
 }
 
@@ -822,8 +953,12 @@ function restoreDraft() {
   } catch {
     // A damaged draft is dropped.
   }
-  if (app.resolved && draft?.target === app.targetValue && typeof draft.text === "string") {
-    app.replyText = draft.text;
+  if (typeof draft?.text !== "string") return;
+  if (draft.mode === "post") {
+    patchDraft({ text: draft.text }, "post");
+    setMessage("actions", { status: "Post draft restored." });
+  } else if (app.resolved && draft.target === app.targetValue) {
+    patchDraft({ text: draft.text }, "reply");
     setMessage("actions", { status: "Reply draft restored." });
   }
 }

@@ -56,12 +56,15 @@ async function reset(page) {
   await shot("actions");
 
   await action("reply").click();
-  await page.fill("#reply-text", "Great write-up! How long does the trimmer run on the new pack?");
+  await page.fill(
+    "#compose-text",
+    "Great write-up! How long does the trimmer run on the new pack?",
+  );
   await shot("reply");
 
-  await page.click("#reply-send");
+  await page.click("#compose-send");
   await page
-    .locator("#reply-sheet")
+    .locator("#compose-sheet")
     .evaluate(
       (sheet) => !sheet.open || new Promise((done) => sheet.addEventListener("close", done)),
     );

@@ -2,7 +2,7 @@
   "id": "./",
   "name": "⁂tap",
   "short_name": "⁂tap",
-  "description": "Like, repost, reply to or follow a Fediverse post from your own account.",
+  "description": "Like, repost, bookmark, reply to or follow a Fediverse post, or write one, from your own account.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

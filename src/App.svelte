@@ -6,11 +6,12 @@
   import ActionsPlaceholder from "./components/ActionsPlaceholder.svelte";
   import ActionButtons from "./components/ActionButtons.svelte";
   import Header from "./components/Header.svelte";
+  import ComposeSheet from "./components/ComposeSheet.svelte";
   import LookupForm from "./components/LookupForm.svelte";
   import Messages from "./components/Messages.svelte";
+  import NewPost from "./components/NewPost.svelte";
   import Notices from "./components/Notices.svelte";
   import ReauthCard from "./components/ReauthCard.svelte";
-  import ReplySheet from "./components/ReplySheet.svelte";
   import ServerLinks from "./components/ServerLinks.svelte";
   import ShareIcon from "./components/ShareIcon.svelte";
   import ShortcutCard from "./components/ShortcutCard.svelte";
@@ -35,11 +36,11 @@
   <Header />
   <!-- Signed in or out, the form's own label is the visible title. -->
   <h1 id="title" class={usable || app.view === "signed-out" ? "sr" : undefined}>{app.title}</h1>
-  {#if !app.accountsOpen && !app.replyOpen}<Notices />{/if}
+  {#if !app.accountsOpen && !app.composeOpen}<Notices />{/if}
 
   {#if app.view === "signed-out"}
     <p>
-      Like, repost, reply and follow Fediverse content on the web using the default
+      Like, repost, reply, bookmark, follow and post on the Fediverse on the web using the default
       <span class="symbol"><ShareIcon /> Share</span> card of your device.
     </p>
     {#if app.targetValue}
@@ -82,10 +83,11 @@
   {/if}
 
   <Messages section="actions" />
+  {#if usable}<NewPost />{/if}
 
   {#if app.view !== "unsupported"}<ShortcutCard />{/if}
 </main>
 
 <AboutFooter bind:this={aboutFooter} />
 <AccountsSheet />
-<ReplySheet />
+<ComposeSheet />

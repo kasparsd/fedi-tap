@@ -28,5 +28,5 @@ test("a Mastodon-style server offers only Open on its own site", async ({ page }
   await expect(page.locator("#server-links a")).toHaveCount(1);
   await expect(page.locator("#server-open")).toBeVisible();
   await action(page, "Reply").click();
-  await expect(page.locator("#reply-sheet a")).toHaveCount(0);
+  await expect(page.locator("#compose-sheet a")).toHaveCount(0);
 });

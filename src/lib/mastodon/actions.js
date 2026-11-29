@@ -73,13 +73,13 @@ async function post(account, path, options, renew) {
 /** A reply is plain text. The author's mention opens it, so they are notified. */
 function replyText(text, mention) {
   const body = text.replace(/\r\n?/g, "\n").trim();
-  return mention ? `${mention} ${body}` : body;
+  return mention ? `${mention} ${body}`.trim() : body;
 }
 
 const id = encodeURIComponent;
 
-/** Sends like, repost, reply or follow. The result says what undoing it needs. */
-export async function act(account, action, target, text, renew) {
+/** Sends like, repost, bookmark or follow. The result says what undoing it needs. */
+export async function act(account, action, target, renew) {
   if (action === "follow") {
     if (!target.author || !target.accountId) {
       throw new Error("The author couldn’t be verified, so there is no one to follow.");
@@ -97,31 +97,93 @@ export async function act(account, action, target, text, renew) {
     await post(account, `/api/v1/statuses/${id(statusId)}/reblog`, {}, renew);
     return { undo: true, action, statusId };
   }
-  if (!text?.trim()) throw new Error("Write a reply first.");
-  const options = {
-    form: {
-      status: replyText(text, target.author ? target.mention : ""),
-      in_reply_to_id: statusId,
-      visibility: target.visibility,
-    },
-    headers: { "Idempotency-Key": randomString() },
-  };
+  if (action === "bookmark") {
+    await post(account, `/api/v1/statuses/${id(statusId)}/bookmark`, {}, renew);
+    return { undo: true, action, statusId };
+  }
+  throw new Error("This action isn’t available here.");
+}
+
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+// An image the server is still processing answers 202; asking for it says 206 until it is ready.
+async function processed(account, mediaId, renew) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    await sleep(attempt === 0 ? 300 : 1000);
+    const response = await call(account, `/api/v1/media/${id(mediaId)}`, {}, renew);
+    if (response.status === 200) return;
+    if (response.status !== 206) throw await rejected(response);
+  }
+  throw new Problem(null, "Your server is still processing the image.", {
+    steps: "Try again in a moment.",
+    detail: "The image wasn’t ready after 20 seconds.",
+  });
+}
+
+/** Uploads one image with its description and returns the server's id for it. */
+async function upload(account, image, renew) {
+  const form = new FormData();
+  form.set("file", image.file, image.file.name || "image");
+  const description = image.alt?.trim();
+  if (description) form.set("description", description);
+  const response = await call(
+    account,
+    "/api/v2/media",
+    { method: "POST", body: form, timeout: 90000, uploading: true },
+    renew,
+  );
+  if (!response.ok) throw await rejected(response);
+  const media = await readJson(response, 20000);
+  if (typeof media?.id !== "string") {
+    throw new Problem(null, "Your server didn’t accept the image.", {
+      detail: "The answer had no media id.",
+    });
+  }
+  if (response.status === 202) await processed(account, media.id, renew);
+  return media.id;
+}
+
+/**
+ * Sends a reply (to `draft.reply`) or a new public post: plain text, the images uploaded first, and
+ * the language when one is set. A reply keeps the visibility of the post it answers, and opens with
+ * the author's mention. The result says nothing can be undone.
+ */
+export async function compose(account, draft, renew) {
+  const { text = "", language = "", images = [], reply = null } = draft;
+  if (!text.trim() && images.length === 0) throw new Error("Write something first.");
+  const mediaIds = [];
+  for (const image of images) mediaIds.push(await upload(account, image, renew));
+  const form = new URLSearchParams({
+    status: reply
+      ? replyText(text, reply.author ? reply.mention : "")
+      : text.replace(/\r\n?/g, "\n").trim(),
+    visibility: reply ? reply.visibility : "public",
+  });
+  if (reply) form.set("in_reply_to_id", reply.statusId);
+  if (language) form.set("language", language);
+  for (const mediaId of mediaIds) form.append("media_ids[]", mediaId);
   try {
-    await post(account, "/api/v1/statuses", options, renew);
+    await post(
+      account,
+      "/api/v1/statuses",
+      { form, headers: { "Idempotency-Key": randomString() } },
+      renew,
+    );
   } catch (failure) {
-    // Not every server honors the idempotency key, so a lost answer may hide a reply that was posted.
+    // Not every server honors the idempotency key, so a lost answer may hide a post that was made.
     if (failure?.detail?.startsWith("Possible CORS block") || /^HTTP 5\d\d/.test(failure?.detail)) {
       throw uncertain(failure.detail);
     }
     throw failure;
   }
-  return { undo: false, action };
+  return { undo: false, action: reply ? "reply" : "post" };
 }
 
 const UNDO = {
   like: (sent) => `/api/v1/statuses/${id(sent.statusId)}/unfavourite`,
   repost: (sent) => `/api/v1/statuses/${id(sent.statusId)}/unreblog`,
   follow: (sent) => `/api/v1/accounts/${id(sent.accountId)}/unfollow`,
+  bookmark: (sent) => `/api/v1/statuses/${id(sent.statusId)}/unbookmark`,
 };
 
 export async function undo(account, sent, renew) {

@@ -32,7 +32,17 @@ export const ACTIONS = {
     noun: "Repost",
     verb: "repost",
   },
+  bookmark: {
+    idle: "Bookmark",
+    done: "Bookmarked",
+    doing: "Saving…",
+    sent: "Bookmarked",
+    undone: "Bookmark removed",
+    noun: "Bookmark",
+    verb: "bookmark",
+  },
   reply: { idle: "Reply", doing: "Sending…", sent: "Reply sent", noun: "Reply", verb: "reply" },
+  post: { idle: "New post", doing: "Posting…", sent: "Posted", noun: "Post", verb: "post" },
   follow: {
     idle: "Follow",
     done: "Requested",

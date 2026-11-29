@@ -223,6 +223,7 @@ const flakyIssued = new Set();
 const activities = [];
 const apps = new Map(); // client_id -> { secret, redirect, scopes }  (Mastodon-style registered apps)
 const posted = new Map(); // Idempotency-Key -> status
+const media_uploads = new Map(); // media id -> { id, type, description }
 const flags = { apiOff: false, cimd: false }; // toggled from /_dev/: hides OAuth endpoints like a server with the API disabled
 
 const log = (...parts) => console.log(new Date().toISOString().slice(11, 19), ...parts);
@@ -458,6 +459,21 @@ async function mastodon(req, res, url) {
   if (path === "/api/v2/search") {
     return send(res, 200, mastoSearch(url.searchParams.get("q") || ""));
   }
+  if (path === "/api/v2/media" && req.method === "POST") {
+    // A multipart body, read only for the file's name and description (the bytes are not kept).
+    const body = await readBody(req);
+    const field = (name) =>
+      new RegExp(
+        `name="${name}"(?:; filename="([^"]*)")?\\r\\n(?:Content-Type: [^\\r]*\\r\\n)?\\r\\n([^]*?)\\r\\n--`,
+      ).exec(body);
+    const file = field("file");
+    const description = field("description")?.[2] ?? "";
+    const media = { id: `m${media_uploads.size + 1}`, type: "image", description };
+    media_uploads.set(media.id, media);
+    activities.push({ by: token.user, type: "Media", id: media.id, file: file?.[1], description });
+    log("  media by", token.user, file?.[1]);
+    return send(res, 200, media);
+  }
   if (path === "/api/v1/statuses" && req.method === "POST") {
     const form = new URLSearchParams(await readBody(req));
     const key = req.headers["idempotency-key"];
@@ -467,6 +483,8 @@ async function mastodon(req, res, url) {
       content: form.get("status"),
       visibility: form.get("visibility"),
       in_reply_to_id: form.get("in_reply_to_id"),
+      language: form.get("language"),
+      media_ids: form.getAll("media_ids[]"),
     };
     if (key) posted.set(key, status);
     activities.push({ by: token.user, type: "Status", ...status });
@@ -481,6 +499,8 @@ async function mastodon(req, res, url) {
     unreblog: "Undo Announce",
     follow: "Follow",
     unfollow: "Undo Follow",
+    bookmark: "Bookmark",
+    unbookmark: "Undo Bookmark",
   };
   if (action && req.method === "POST" && kinds[action[3]]) {
     activities.push({ by: token.user, type: kinds[action[3]], object: action[2] });
@@ -506,7 +526,15 @@ async function route(req, res) {
     return send(res, 200, devIndex(), "text/html; charset=utf-8");
   if (path === "/_dev/activities") return send(res, 200, activities);
   if (path === "/_dev/reset" && req.method === "POST") {
-    for (const store of [codes, accessTokens, refreshTokens, flakyIssued, apps, posted])
+    for (const store of [
+      codes,
+      accessTokens,
+      refreshTokens,
+      flakyIssued,
+      apps,
+      posted,
+      media_uploads,
+    ])
       store.clear();
     activities.length = 0;
     flags.apiOff = false;
@@ -594,6 +622,8 @@ async function route(req, res) {
         "write:favourites",
         "write:statuses",
         "write:follows",
+        "write:bookmarks",
+        "write:media",
       ],
       authorization_response_iss_parameter_supported: true,
       client_id_metadata_document_supported: flags.cimd,

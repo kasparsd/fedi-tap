@@ -202,8 +202,8 @@ function replyAddressing(visibility, author, account) {
   throw new Error("FediTap can’t tell who may see this post, so it won’t reply to it.");
 }
 
-export function makeActivity(action, target, account, reply) {
-  const { id, author, isActor, mention } = target;
+export function makeActivity(action, target, account) {
+  const { id, author, isActor } = target;
   const context = { "@context": AS_PROFILE };
   if (action === "follow") {
     if (!author) throw new Error("The author couldn’t be verified, so there is no one to follow.");
@@ -215,16 +215,34 @@ export function makeActivity(action, target, account, reply) {
   if (action === "repost") {
     return { ...context, type: "Announce", object: id, to: [PUBLIC], cc: [account.followers] };
   }
-  if (!reply) throw new Error("Write a reply first.");
-  const replying = replyAddressing(target.visibility, author, account);
-  const note = {
-    type: "Note",
-    inReplyTo: id,
-    content: replyHtml(reply, author ? mention : ""),
-    ...replying,
-  };
-  if (author) note.tag = [{ type: "Mention", href: author, name: mention }];
-  return { ...context, type: "Create", ...replying, object: note };
+  throw new Error("This action isn’t available on this server.");
+}
+
+/**
+ * A reply or a new public post as a `Create`. A reply is addressed as `replyAddressing` allows and
+ * names its author; a new post goes to the public, with the followers and everyone it mentions on cc.
+ * The language, when set, is the key of `contentMap`. Images aren't sent: this API has no upload.
+ */
+export function makeNote(draft, account) {
+  const { text = "", language = "", reply = null, mentions = [] } = draft;
+  if (!text.trim()) throw new Error("Write something first.");
+  const author = reply?.author ?? null;
+  const tagged = [
+    ...(author ? [{ href: author, name: reply.mention }] : []),
+    ...mentions.filter((mention) => mention.href !== author),
+  ];
+  const addressing = reply
+    ? replyAddressing(reply.visibility, author, account)
+    : {
+        to: [PUBLIC],
+        cc: [...(account.followers ? [account.followers] : []), ...tagged.map(({ href }) => href)],
+      };
+  const content = replyHtml(text, author ? reply.mention : "");
+  const note = { type: "Note", content, ...addressing };
+  if (reply) note.inReplyTo = reply.id;
+  if (language) note.contentMap = { [language]: content };
+  if (tagged.length) note.tag = tagged.map(({ href, name }) => ({ type: "Mention", href, name }));
+  return { "@context": AS_PROFILE, type: "Create", ...addressing, object: note };
 }
 
 /**
@@ -277,10 +295,16 @@ async function postActivity(account, activity, renew) {
   return createdId(response, account.outbox, activity.type);
 }
 
-export async function sendActivity(account, action, target, reply, renew) {
-  const activity = makeActivity(action, target, account, reply);
+export async function sendActivity(account, action, target, renew) {
+  const activity = makeActivity(action, target, account);
   const id = await postActivity(account, activity, renew);
   return { id, to: activity.to, cc: activity.cc, undo: Boolean(id) };
+}
+
+export async function composeNote(account, draft, renew) {
+  const activity = makeNote(draft, account);
+  await postActivity(account, activity, renew);
+  return { undo: false, action: draft.reply ? "reply" : "post" };
 }
 
 export function undoActivity(account, sent, renew) {

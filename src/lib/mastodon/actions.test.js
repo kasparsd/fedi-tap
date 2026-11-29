@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeFetch, reply } from "../../test-helpers.js";
-import { act, resolve, undo } from "./actions.js";
+import { act, compose, resolve, undo } from "./actions.js";
 
 // Server HTML needs a browser's DOMParser; the text itself is covered elsewhere.
 vi.mock("../text.js", async (original) => ({
@@ -106,7 +106,10 @@ function server(extra = {}) {
     [`POST ${API}/api/v1/statuses/100/unreblog`]: { id: "100" },
     [`POST ${API}/api/v1/accounts/77/follow`]: { id: "77", requested: true },
     [`POST ${API}/api/v1/accounts/77/unfollow`]: { id: "77" },
+    [`POST ${API}/api/v1/statuses/100/bookmark`]: { id: "100" },
+    [`POST ${API}/api/v1/statuses/100/unbookmark`]: { id: "100" },
     [`POST ${API}/api/v1/statuses`]: { id: "200" },
+    [`POST ${API}/api/v2/media`]: { id: "m1" },
     ...extra,
   });
 }
@@ -115,11 +118,12 @@ describe("act and undo", () => {
   it.each([
     ["like", "favourite", "unfavourite"],
     ["repost", "reblog", "unreblog"],
+    ["bookmark", "bookmark", "unbookmark"],
     ["follow", null, "unfollow"],
   ])("%s can be undone", async (action, path, undoPath) => {
     const fetch = server();
     vi.stubGlobal("fetch", fetch);
-    const sent = await act(account, action, target, "");
+    const sent = await act(account, action, target);
     expect(sent.undo).toBe(true);
     if (path) expect(fetch.calls[0].url.pathname).toBe(`/api/v1/statuses/100/${path}`);
     else expect(fetch.calls[0].url.pathname).toBe("/api/v1/accounts/77/follow");
@@ -128,36 +132,13 @@ describe("act and undo", () => {
     expect(fetch.calls[1].method).toBe("POST");
   });
 
-  it("replies in plain text with the mention, the parent's visibility and an idempotency key", async () => {
-    const fetch = server();
-    vi.stubGlobal("fetch", fetch);
-    const sent = await act(account, "reply", target, "Hi <b>there</b>\n\nSecond");
-    expect(sent.undo).toBe(false);
-    const [call] = fetch.calls;
-    expect(call.body).toEqual({
-      status: "@dana@social.example Hi <b>there</b>\n\nSecond",
-      in_reply_to_id: "100",
-      visibility: "private",
-    });
-    expect(call.headers["Idempotency-Key"]).toMatch(/\S{20,}/);
-  });
-
-  it("does not mention an author it couldn't verify", async () => {
-    const fetch = server();
-    vi.stubGlobal("fetch", fetch);
-    await act(account, "reply", { ...target, author: null }, "Hi");
-    expect(fetch.calls[0].body.status).toBe("Hi");
-  });
-
-  it("refuses a follow without a verified author, a like on a profile and an empty reply", async () => {
+  it("refuses a follow without a verified author, a like on a profile and a reply sent as an action", async () => {
     vi.stubGlobal("fetch", server());
-    await expect(act(account, "follow", { ...target, author: null }, "")).rejects.toThrow(
+    await expect(act(account, "follow", { ...target, author: null })).rejects.toThrow(
       "no one to follow",
     );
-    await expect(act(account, "like", { ...target, isActor: true }, "")).rejects.toThrow(
-      "Only Follow",
-    );
-    await expect(act(account, "reply", target, "  ")).rejects.toThrow("Write a reply first.");
+    await expect(act(account, "like", { ...target, isActor: true })).rejects.toThrow("Only Follow");
+    await expect(act(account, "reply", target)).rejects.toThrow("isn’t available");
   });
 
   it("says a rejected action was rejected, with the server's reason", async () => {
@@ -165,15 +146,10 @@ describe("act and undo", () => {
       "fetch",
       server({ [`POST ${API}/api/v1/statuses/100/favourite`]: reply(422, { error: "Nope" }) }),
     );
-    await expect(act(account, "like", target, "")).rejects.toMatchObject({
+    await expect(act(account, "like", target)).rejects.toMatchObject({
       message: "Your server rejected it.",
       detail: "HTTP 422: Nope",
     });
-  });
-
-  it("warns that a reply may have gone through when the server fails after receiving it", async () => {
-    vi.stubGlobal("fetch", server({ [`POST ${API}/api/v1/statuses`]: reply(502, {}) }));
-    await expect(act(account, "reply", target, "Hi")).rejects.toMatchObject({ ambiguous: true });
   });
 
   it("renews the token once after a 401 and sends again", async () => {
@@ -189,7 +165,7 @@ describe("act and undo", () => {
     const renew = vi.fn(async () => {
       account.token = "t2";
     });
-    await act(account, "like", target, "", renew);
+    await act(account, "like", target, renew);
     expect(renew).toHaveBeenCalledOnce();
     expect(fetch.calls.map((call) => call.headers.Authorization)).toEqual([
       "Bearer t1",
@@ -203,14 +179,114 @@ describe("act and undo", () => {
       "fetch",
       server({ [`POST ${API}/api/v1/statuses/100/favourite`]: () => reply(401, {}) }),
     );
-    await expect(act(account, "like", target, "", async () => {})).rejects.toThrow(
+    await expect(act(account, "like", target, async () => {})).rejects.toThrow(
       "Connect the account again.",
     );
     const ended = Object.assign(new Error("Reconnect as @me."), { sessionEnded: true });
     await expect(
-      act(account, "like", target, "", async () => {
+      act(account, "like", target, async () => {
         throw ended;
       }),
     ).rejects.toMatchObject({ sessionEnded: true });
+  });
+});
+
+describe("compose", () => {
+  const png = new File(["x"], "cat.png", { type: "image/png" });
+
+  it("replies in plain text with the mention, the parent's visibility and an idempotency key", async () => {
+    const fetch = server();
+    vi.stubGlobal("fetch", fetch);
+    const sent = await compose(account, { text: "Hi <b>there</b>\n\nSecond", reply: target });
+    expect(sent).toEqual({ undo: false, action: "reply" });
+    const [call] = fetch.calls;
+    expect(call.body).toEqual({
+      status: "@dana@social.example Hi <b>there</b>\n\nSecond",
+      in_reply_to_id: "100",
+      visibility: "private",
+    });
+    expect(call.headers["Idempotency-Key"]).toMatch(/\S{20,}/);
+  });
+
+  it("does not mention an author it couldn't verify", async () => {
+    const fetch = server();
+    vi.stubGlobal("fetch", fetch);
+    await compose(account, { text: "Hi", reply: { ...target, author: null } });
+    expect(fetch.calls[0].body.status).toBe("Hi");
+  });
+
+  it("sends a new post as public text, with the language", async () => {
+    const fetch = server();
+    vi.stubGlobal("fetch", fetch);
+    const sent = await compose(account, { text: "  Hello\r\nthere  ", language: "lv" });
+    expect(sent).toEqual({ undo: false, action: "post" });
+    expect(fetch.calls[0].body).toEqual({
+      status: "Hello\nthere",
+      visibility: "public",
+      language: "lv",
+    });
+  });
+
+  it("uploads each image with its description first, then attaches them", async () => {
+    const fetch = server();
+    vi.stubGlobal("fetch", fetch);
+    await compose(account, {
+      text: "Look",
+      images: [
+        { file: png, alt: " A cat " },
+        { file: png, alt: "" },
+      ],
+    });
+    expect(fetch.calls.map((call) => call.url.pathname)).toEqual([
+      "/api/v2/media",
+      "/api/v2/media",
+      "/api/v1/statuses",
+    ]);
+    const upload = fetch.calls[0].body;
+    expect(upload).toBeInstanceOf(FormData);
+    expect(upload.get("file").name).toBe("cat.png");
+    expect(upload.get("description")).toBe("A cat");
+    expect(fetch.calls[1].body.has("description")).toBe(false);
+    expect(fetch.calls[2].form.getAll("media_ids[]")).toEqual(["m1", "m1"]);
+  });
+
+  it("allows an image without text and refuses an empty post", async () => {
+    vi.stubGlobal("fetch", server());
+    await expect(compose(account, { text: "  " })).rejects.toThrow("Write something first.");
+    await expect(
+      compose(account, { text: "", images: [{ file: png, alt: "" }] }),
+    ).resolves.toBeTruthy();
+  });
+
+  it("waits for an image the server is still processing", async () => {
+    vi.useFakeTimers();
+    let polls = 0;
+    const fetch = server({
+      [`POST ${API}/api/v2/media`]: reply(202, { id: "m9" }),
+      [`GET ${API}/api/v1/media/m9`]: () => reply(polls++ ? 200 : 206, { id: "m9" }),
+    });
+    vi.stubGlobal("fetch", fetch);
+    const done = compose(account, { text: "x", images: [{ file: png, alt: "" }] });
+    await vi.advanceTimersByTimeAsync(5000);
+    await done;
+    vi.useRealTimers();
+    expect(polls).toBe(2);
+    expect(fetch.calls.at(-1).url.pathname).toBe("/api/v1/statuses");
+  });
+
+  it("shows why an image was refused and posts nothing", async () => {
+    const fetch = server({
+      [`POST ${API}/api/v2/media`]: reply(422, { error: "Validation failed: File is too large" }),
+    });
+    vi.stubGlobal("fetch", fetch);
+    await expect(
+      compose(account, { text: "x", images: [{ file: png, alt: "" }] }),
+    ).rejects.toMatchObject({ detail: "HTTP 422: Validation failed: File is too large" });
+    expect(fetch.calls).toHaveLength(1);
+  });
+
+  it("warns that a post may have gone through when the server fails after receiving it", async () => {
+    vi.stubGlobal("fetch", server({ [`POST ${API}/api/v1/statuses`]: reply(502, {}) }));
+    await expect(compose(account, { text: "Hi" })).rejects.toMatchObject({ ambiguous: true });
   });
 });
