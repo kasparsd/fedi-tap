@@ -364,7 +364,7 @@ test.describe("drafts and accounts", () => {
     await expect(page.locator("#account-active")).toHaveAccessibleName(/^alice@/);
     await expect(page.locator("#post-images")).toHaveCount(0);
     await expect(page.locator("#post-add-image")).toHaveCount(0);
-    await expect(page.locator("#post-status")).toContainText("Images were removed");
+    await expect(page.locator("#post-status")).toContainText("An image was removed");
     // Nothing left to send: an image-only draft doesn't enable Post.
     await expect(page.locator("#post-send")).toBeDisabled();
   });
@@ -572,5 +572,99 @@ test.describe("the server's limits", () => {
       imageBytes: 2097152,
       urlLength: 23,
     });
+  });
+});
+
+test.describe("replies and the account's own setting", () => {
+  test("a reply to a public post is as narrow as the account's default, and says so", async ({
+    page,
+  }) => {
+    await signIn(page, "quiet");
+    await openLink(page, "/notes/1");
+    await action(page, "Reply").click();
+    await expect(page.locator("#reply-note")).toContainText("Replies go to followers only.");
+    await expect(page.locator("#reply-note")).toContainText("narrower than the post");
+    await page.fill("#reply-text", "Quietly");
+    await page.click("#reply-send");
+    await expect(page.locator("#reply-form")).toHaveCount(0);
+    const [status] = await received(page);
+    expect(status.visibility).toBe("private");
+    await expect(page.locator("#action-status")).toContainText("(followers only)");
+  });
+
+  test("an account with a public default replies as the post is", async ({ page }) => {
+    await signIn(page, "mario");
+    await openLink(page, "/notes/4");
+    await action(page, "Reply").click();
+    await expect(page.locator("#reply-note")).toHaveText("Replies go to followers only.");
+    await page.fill("#reply-text", "Hi");
+    await page.click("#reply-send");
+    await expect(page.locator("#reply-form")).toHaveCount(0);
+    const [status] = await received(page);
+    expect(status.visibility).toBe("private");
+  });
+});
+
+test.describe("drafts are never lost or left behind", () => {
+  const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("feditap.drafts")));
+
+  test("a post draft comes back with who can see it", async ({ page }) => {
+    await signIn(page, "mario");
+    await tab(page, "Post").click();
+    await page.fill("#post-text", "Only for the people I follow");
+    await page.selectOption("#post-visibility", "private");
+    await page.waitForTimeout(700);
+    await page.reload();
+    await expect(page.locator("#post-text")).toHaveValue("Only for the people I follow");
+    await expect(page.locator("#post-visibility")).toHaveValue("private");
+  });
+
+  test("a saved reply draft survives a start-up whose lookup fails, and returns for its post", async ({
+    page,
+  }) => {
+    await signIn(page, "mario");
+    await openLink(page, "/notes/1");
+    await action(page, "Reply").click();
+    await page.fill("#reply-text", "Do not lose me");
+    await page.waitForTimeout(700);
+    // Reload on a link the server can't open: the reply isn't put back, but it isn't thrown away either.
+    await page.goto(`/?url=${encodeURIComponent(mockUrl(page, "/notes/404"))}`);
+    await expect(page.locator("#lookup-error")).toBeVisible();
+    await page.waitForTimeout(700);
+    await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    expect((await stored(page)).reply.text).toBe("Do not lose me");
+    // Its own post opens later, in the same visit: it returns.
+    await page.fill("#post-url", mockUrl(page, "/notes/1"));
+    await page.click("#open-link");
+    await expect(page.locator("#target-card")).toBeVisible();
+    await expect(page.locator("#action-status")).toHaveText("Reply draft restored.");
+    await action(page, "Reply").click();
+    await expect(page.locator("#reply-text")).toHaveValue("Do not lose me");
+  });
+
+  test("a post draft survives a start-up that ended before it finished", async ({ page }) => {
+    await signIn(page, "mario");
+    await tab(page, "Post").click();
+    await page.fill("#post-text", "Mid-thought");
+    await page.waitForTimeout(700);
+    await page.reload();
+    await expect(page.locator("#post-text")).toHaveValue("Mid-thought");
+    // Leaving again straight away must not erase it.
+    await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    expect((await stored(page)).post.text).toBe("Mid-thought");
+  });
+
+  test("removing the last account clears the drafts", async ({ page }) => {
+    await signIn(page, "mario");
+    await tab(page, "Post").click();
+    await page.fill("#post-text", "Private words");
+    await page.waitForTimeout(700);
+    expect(await stored(page)).not.toBeNull();
+    await page.click("#account-active");
+    await page.locator("[data-remove]").first().click();
+    await page.click("#remove-confirm");
+    await expect(page.locator("main")).toHaveAttribute("data-view", "signed-out");
+    await page.waitForTimeout(700);
+    expect(await stored(page)).toBeNull();
   });
 });

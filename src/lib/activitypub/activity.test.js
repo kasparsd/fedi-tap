@@ -107,6 +107,14 @@ describe("makeActivity", () => {
     expect(activity.object.tag).toBeUndefined();
   });
 
+  it("replies as narrowly as it is told, never wider than the post", () => {
+    const reply = (visibility) =>
+      makeNote({ text: "Hi", reply: { ...post, visibility: "public" }, visibility }, account)
+        .object;
+    expect(reply("private")).toMatchObject({ to: [account.followers], cc: [author] });
+    expect(reply(undefined)).toMatchObject({ to: [PUBLIC], cc: [author] });
+  });
+
   it("addresses a new post by who may see it, and refuses what it can't address", () => {
     const note = (visibility, who = account) => makeNote({ text: "Hi", visibility }, who).object;
     expect(note("public")).toMatchObject({ to: [PUBLIC], cc: [account.followers] });

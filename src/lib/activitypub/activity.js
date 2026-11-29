@@ -238,12 +238,12 @@ function postAddressing(visibility, account) {
  * mentions no one unless the words do, and then the server decides who is notified.
  */
 export function makeNote(draft, account) {
-  const { text = "", language = "", reply = null, visibility = "public" } = draft;
+  const { text = "", language = "", reply = null, visibility } = draft;
   if (!text.trim()) throw new Error("Write something first.");
   const author = reply?.author ?? null;
   const addressing = reply
-    ? replyAddressing(reply.visibility, author, account)
-    : postAddressing(visibility, account);
+    ? replyAddressing(visibility ?? reply.visibility, author, account)
+    : postAddressing(visibility ?? "public", account);
   const content = replyHtml(text, author ? reply.mention : "");
   const note = { type: "Note", content, ...addressing };
   if (reply) note.inReplyTo = reply.id;

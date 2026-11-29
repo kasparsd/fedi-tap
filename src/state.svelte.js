@@ -12,6 +12,7 @@ import {
   MAX_IMAGES,
   startingLanguage,
   startingVisibility,
+  stricterVisibility,
   VISIBILITIES,
   withLink,
 } from "./lib/compose.js";
@@ -43,6 +44,7 @@ const EMPTY = { status: "", problem: null };
 // sending the same draft again can't post it twice.
 const blankDraft = () => ({ text: "", images: [], key: null });
 const TABS = ["react", "post"];
+const REACH_VALUES = VISIBILITIES.map((choice) => choice.value);
 
 function savedTab() {
   try {
@@ -292,22 +294,38 @@ function refresh() {
   return app.current;
 }
 
-// A new account has its own choice of who sees a post and may not take images. Nothing is dropped silently:
-// what can't be used is removed and the Post tab says so.
+// A new account has its own limits and may not take images, or send a visibility that was chosen. Nothing is
+// dropped silently: what can't be used is removed or reset, and the Post tab says so. A choice of who sees a
+// post is kept when the new account can send it.
 function adaptDrafts() {
-  app.postVisibility = null;
   setDrafts({
     reply: { ...app.drafts.reply, key: null },
     post: { ...app.drafts.post, key: null },
   });
-  if (!app.current || can(app.current, "images")) return;
-  const had = app.drafts.reply.images.length + app.drafts.post.images.length;
-  if (!had) return;
-  setDrafts({
-    reply: { ...app.drafts.reply, images: [] },
-    post: { ...app.drafts.post, images: [] },
+  if (!app.current) {
+    app.postVisibility = null;
+    return;
+  }
+  if (app.postVisibility && !allowedVisibilities().includes(app.postVisibility)) {
+    app.postVisibility = null;
+    setMessage("post", {
+      status: "Who can see it was reset: this account’s server can’t send that.",
+    });
+  }
+  const room = can(app.current, "images") ? maxImages() : 0;
+  let removed = 0;
+  const trimmed = (draft) => {
+    const kept = draft.images.filter((image) => !imageProblem(image.file, limits())).slice(0, room);
+    removed += draft.images.length - kept.length;
+    return { ...draft, images: kept };
+  };
+  const reply = trimmed(app.drafts.reply);
+  const post = trimmed(app.drafts.post);
+  if (!removed) return;
+  setDrafts({ reply, post });
+  setMessage("post", {
+    status: `${removed === 1 ? "An image was" : `${removed} images were`} removed: this account’s server can’t take ${removed === 1 ? "it" : "them"}.`,
   });
-  setMessage("post", { status: "Images were removed: this account’s server can’t take them." });
 }
 
 // Accounts already refreshed, or being refreshed, since the page loaded.
@@ -681,6 +699,8 @@ export async function confirmRemove() {
   if (!removed) return;
   if (!app.current) {
     app.accountsOpen = false;
+    // Drafts are kept for an account; with none left they would only be shown to whoever signs in next.
+    forgetDrafts();
     return;
   }
   await tick();
@@ -739,6 +759,7 @@ export async function findTarget({ keepNotice = false } = {}) {
       app.resolved = object;
       app.resolvedFor = target.href;
       loadedFor.set(actorId, { href: target.href, object });
+      adoptHeldReply();
     },
     {
       key: "open",
@@ -885,17 +906,35 @@ function setDrafts(next) {
   }
 }
 
-/** Saves the drafts now (before leaving the page); saves nothing for an empty draft. */
+// A saved reply draft waiting for its post to open. It stays in storage until that post opens, or another does.
+let heldReply = null;
+
+/**
+ * Saves the drafts now (before leaving the page); saves nothing for an empty draft. A draft keeps its
+ * idempotency key, so a resend after a reload can't post twice, and a post its chosen visibility.
+ */
 export function flushDrafts() {
   clearTimeout(persistTimer);
   if (!draftsReady) return;
   const { reply, post } = app.drafts;
   const saved = {};
   if (reply.text.trim() || reply.images.length) {
-    saved.reply = { target: app.resolvedFor, text: reply.text, images: reply.images.length };
+    saved.reply = {
+      target: app.resolvedFor,
+      text: reply.text,
+      images: reply.images.length,
+      key: reply.key,
+    };
+  } else if (heldReply) {
+    saved.reply = heldReply;
   }
   if (post.text.trim() || post.images.length) {
-    saved.post = { text: post.text, images: post.images.length };
+    saved.post = {
+      text: post.text,
+      images: post.images.length,
+      key: post.key,
+      visibility: app.postVisibility,
+    };
   }
   try {
     if (Object.keys(saved).length) localStorage.setItem(DRAFTS_KEY, JSON.stringify(saved));
@@ -915,6 +954,8 @@ function readSavedDrafts() {
             target: String(draft.target ?? ""),
             text: draft.text,
             images: Number(draft.images) || 0,
+            key: typeof draft.key === "string" && draft.key.length <= 200 ? draft.key : null,
+            visibility: REACH_VALUES.includes(draft.visibility) ? draft.visibility : null,
           }
         : null;
     return { reply: keep(saved.reply), post: keep(saved.post) };
@@ -923,18 +964,36 @@ function readSavedDrafts() {
   }
 }
 
-/** Who can see a new post: the choice made, else the account's own, else the careful default. */
+/** What the account's API can send for who sees a new post. */
+const allowedVisibilities = () =>
+  backendFor(app.current)?.visibilities?.(app.current) ?? ["public"];
+
+/** Who can see a new post: the choice made, else the account's own, else the backend's careful default. */
 export function postVisibility() {
-  const allowed = backendFor(app.current)?.can?.visibilities ?? ["public"];
-  const fallback = app.current?.type === "mastodon" ? "unlisted" : "public";
-  return app.postVisibility ?? startingVisibility(app.current?.visibility, allowed, fallback);
+  const allowed = allowedVisibilities();
+  if (allowed.includes(app.postVisibility)) return app.postVisibility;
+  return startingVisibility(
+    app.current?.visibility,
+    allowed,
+    backendFor(app.current)?.defaultVisibility ?? "public",
+  );
+}
+
+/**
+ * Who can see a reply: never wider than the post it answers, and never wider than the account's own
+ * setting (as Mastodon's composer does), so someone who keeps their posts to followers doesn't publish a
+ * reply to a public post by tapping Send.
+ */
+export function replyVisibility() {
+  const own = allowedVisibilities().includes(app.current?.visibility)
+    ? app.current.visibility
+    : undefined;
+  return stricterVisibility(app.resolved?.visibility, own);
 }
 
 /** The choices of who can see a new post that the account's API can send. */
-export const visibilityChoices = () => {
-  const allowed = backendFor(app.current)?.can?.visibilities ?? ["public"];
-  return VISIBILITIES.filter((choice) => allowed.includes(choice.value));
-};
+export const visibilityChoices = () =>
+  VISIBILITIES.filter((choice) => allowedVisibilities().includes(choice.value));
 
 export function setPostVisibility(value) {
   app.postVisibility = value;
@@ -1068,7 +1127,7 @@ export async function sendCompose(mode) {
   // The same draft sent again after an unclear answer carries the same key, so it can't post twice.
   const idempotencyKey = draft.key ?? randomString();
   patchDraft(mode, { key: idempotencyKey });
-  const visibility = postVisibility();
+  const visibility = mode === "post" ? postVisibility() : replyVisibility();
   const actorId = app.current.actor;
   const labels = ACTIONS[mode];
   let message = "";
@@ -1085,7 +1144,7 @@ export async function sendCompose(mode) {
             images,
             reply,
             idempotencyKey,
-            visibility: mode === "post" ? visibility : undefined,
+            visibility,
           },
           renew,
         ),
@@ -1093,7 +1152,7 @@ export async function sendCompose(mode) {
       const reach = VISIBILITIES.find((choice) => choice.value === visibility)?.label.toLowerCase();
       message =
         app.current?.actor === actorId
-          ? `${labels.sent} as @${app.current.handle}${mode === "post" ? ` (${reach})` : ""}.`
+          ? `${labels.sent} as @${app.current.handle} (${reach}).`
           : `${labels.noun} sent for the earlier account.`;
       // A reply's form closes and the message goes to the actions; a post's stays in its own tab.
       return mode === "post" ? message : "";
@@ -1114,26 +1173,58 @@ export async function sendCompose(mode) {
   void settleFocus();
 }
 
+const missingImages = (count) =>
+  count
+    ? ` ${count === 1 ? "Its image wasn’t" : `Its ${count} images weren’t`} kept: add ${count === 1 ? "it" : "them"} again.`
+    : "";
+
 /**
- * Puts the drafts of an earlier visit back: a post draft at once, a reply draft only for the post it was
- * written under. Says so, and says when images weren't kept.
+ * Puts a saved post draft back at once, before anything is looked up, with the visibility chosen when the
+ * account can send it, and says so (and says when images weren't kept). A saved reply draft is only held:
+ * it belongs to a post that has to open first.
  */
-function restoreDrafts(saved) {
-  const missing = (count) =>
-    count
-      ? ` ${count === 1 ? "Its image wasn’t" : `Its ${count} images weren’t`} kept: add ${count === 1 ? "it" : "them"} again.`
-      : "";
+function restoreSavedDrafts(saved) {
   if (saved.post) {
-    patchDraft("post", { text: saved.post.text });
-    setMessage("post", { status: `Post draft restored.${missing(saved.post.images)}` });
+    patchDraft("post", { text: saved.post.text, key: saved.post.key });
+    if (allowedVisibilities().includes(saved.post.visibility)) {
+      app.postVisibility = saved.post.visibility;
+    }
+    setMessage("post", { status: `Post draft restored.${missingImages(saved.post.images)}` });
   }
-  if (app.resolved && saved.reply && saved.reply.target === app.resolvedFor) {
-    patchDraft("reply", { text: saved.reply.text });
-    setMessage("actions", { status: `Reply draft restored.${missing(saved.reply.images)}` });
+  heldReply = saved.reply;
+}
+
+/**
+ * Gives the held reply draft back when its post opens; opening another post drops it, as it was written
+ * for a different one. A post that didn't open (a slow or failing server, a reconnect) leaves it held, in
+ * storage, for the next visit.
+ */
+function adoptHeldReply() {
+  if (!heldReply || !app.resolved) return;
+  if (heldReply.target === app.resolvedFor) {
+    patchDraft("reply", { text: heldReply.text, key: heldReply.key });
+    setMessage("actions", {
+      status: `Reply draft restored.${missingImages(heldReply.images)}`,
+    });
+  }
+  heldReply = null;
+}
+
+/** Forgets every draft, in the page and in this browser: the last account was removed, or all data reset. */
+function forgetDrafts() {
+  heldReply = null;
+  clearTimeout(persistTimer);
+  setDrafts({ reply: blankDraft(), post: blankDraft() });
+  app.postVisibility = null;
+  try {
+    localStorage.removeItem(DRAFTS_KEY);
+  } catch {
+    // Nothing was saved.
   }
 }
 
 export function resetData() {
+  forgetDrafts();
   resetStore();
   location.reload();
 }
@@ -1162,6 +1253,8 @@ async function run() {
   if (app.unsupported) return;
   const savedDrafts = readSavedDrafts();
   refresh();
+  // A saved post draft needs no lookup, so it is back before the first paint; a saved reply waits for its post.
+  restoreSavedDrafts(savedDrafts);
   window.addEventListener("storage", onStorage);
   // Leaving the page must not lose the last words typed.
   window.addEventListener("pagehide", flushDrafts);
@@ -1213,7 +1306,7 @@ async function run() {
     app.accountsOpen = false;
   }
   if (app.targetValue && app.current && !app.current.needsReauth) await findTarget();
-  restoreDrafts(savedDrafts);
+  adoptHeldReply();
   draftsReady = true;
   flushDrafts();
   // The Android home-screen shortcut: reading the clipboard needs a tap, so only bring Paste forward.

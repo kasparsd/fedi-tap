@@ -67,6 +67,18 @@ export const VISIBILITIES = [
   },
 ];
 
+const REACH_ORDER = VISIBILITIES.map((choice) => choice.value);
+
+/**
+ * The narrower of two visibilities (public, unlisted, followers only, mentioned people only), as Mastodon's
+ * own composer picks for a reply: never wider than the post it answers, and never wider than the account's
+ * own setting. One that is missing or unknown doesn't count.
+ */
+export function stricterVisibility(first, second) {
+  const rank = (value) => REACH_ORDER.indexOf(value);
+  return rank(first) >= rank(second) ? (first ?? second) : second;
+}
+
 /**
  * What a new post starts as: the account's own setting when this API offers it, else `fallback`, else
  * the first choice. `allowed` is what the API can send.

@@ -65,6 +65,7 @@ Lemmy and Misskey use different APIs and are not supported. FediTap picks the ba
 ## Privacy and security
 
 - Accounts and tokens live in your browser's local storage and are sent only to your own server. There is no FediTap backend.
+- Drafts you are writing (the words, not the images) are kept in this browser's local storage, so a reload loses nothing; they are cleared when you send them, and when you remove your last account or reset FediTap's data.
 - The only remote pictures the page loads are your connected accounts' own photos, from the servers that host them.
 - The shortcut sends only the shared link, in the page address, and never receives credentials.
 - Remote text is shown as plain text; HTML from servers is never rendered. A strict Content Security Policy forbids inline code and requires Trusted Types. The page draws nothing when another page frames it.

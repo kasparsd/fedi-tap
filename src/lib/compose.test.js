@@ -7,6 +7,7 @@ import {
   languageOptions,
   startingLanguage,
   startingVisibility,
+  stricterVisibility,
   withLink,
 } from "./compose.js";
 
@@ -100,6 +101,23 @@ describe("imageProblem", () => {
     expect(imageProblem(file("ok.png", "image/png", 100), limits)).toBe("");
     expect(imageProblem(file("big.png", "image/png", 1e9), undefined)).toBe("");
     expect(imageProblem(file("x", "", 100), limits)).toBe("");
+  });
+});
+
+describe("stricterVisibility", () => {
+  it("picks the narrower of the post's and the account's own", () => {
+    expect(stricterVisibility("public", "private")).toBe("private");
+    expect(stricterVisibility("private", "public")).toBe("private");
+    expect(stricterVisibility("unlisted", "unlisted")).toBe("unlisted");
+    expect(stricterVisibility("direct", "public")).toBe("direct");
+    expect(stricterVisibility("public", "direct")).toBe("direct");
+  });
+
+  it("ignores one that is missing or unknown", () => {
+    expect(stricterVisibility("public", undefined)).toBe("public");
+    expect(stricterVisibility(undefined, "private")).toBe("private");
+    expect(stricterVisibility("nonsense", "unlisted")).toBe("unlisted");
+    expect(stricterVisibility(undefined, undefined)).toBeUndefined();
   });
 });
 

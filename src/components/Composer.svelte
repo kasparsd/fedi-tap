@@ -16,6 +16,7 @@
     onComposeInput,
     postVisibility,
     removeImage,
+    replyVisibility,
     sendCompose,
     setLanguage,
     setPostVisibility,
@@ -41,9 +42,15 @@
     private: "Replies go to followers only.",
     direct: "Replies go only to the people mentioned.",
   };
+  // A reply is never wider than the post it answers or than the account's own setting; when the account's is
+  // narrower, the note says so.
   const note = $derived(
     reply
-      ? (REACH[app.resolved?.visibility] ?? "Replies are public.")
+      ? `${REACH[replyVisibility()] ?? "Replies are public."}${
+          replyVisibility() === app.resolved?.visibility
+            ? ""
+            : " That is your account’s default, which is narrower than the post’s."
+        }`
       : VISIBILITIES.find((choice) => choice.value === postVisibility())?.note,
   );
   // A reply says who it answers. Who posts is the account in the header just above, and the confirmation

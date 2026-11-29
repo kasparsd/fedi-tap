@@ -208,6 +208,18 @@ describe("compose", () => {
     expect(call.headers["Idempotency-Key"]).toMatch(/\S{20,}/);
   });
 
+  it("sends a reply as narrowly as it is told, else as the post it answers", async () => {
+    const fetch = server();
+    vi.stubGlobal("fetch", fetch);
+    await compose(account, {
+      text: "Hi",
+      reply: { ...target, visibility: "public" },
+      visibility: "private",
+    });
+    await compose(account, { text: "Hi", reply: { ...target, visibility: "unlisted" } });
+    expect(fetch.calls.map((call) => call.body.visibility)).toEqual(["private", "unlisted"]);
+  });
+
   it("does not mention an author it couldn't verify", async () => {
     const fetch = server();
     vi.stubGlobal("fetch", fetch);

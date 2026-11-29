@@ -145,13 +145,14 @@ async function upload(account, image, renew) {
 
 /**
  * Sends a reply (to `draft.reply`) or a new post: plain text, the images uploaded first, and the
- * language when one is set. A reply keeps the visibility of the post it answers, and opens with the
- * author's mention; a new post has the visibility chosen (public when none). The idempotency key belongs
+ * language when one is set. A reply has the visibility it is given (never wider than the post it answers),
+ * else that of the post, and opens with the author's mention; a new post has the visibility chosen (public
+ * when none). The idempotency key belongs
  * to the draft, so sending the same draft again after an unclear answer can't post it twice. The result
  * says nothing can be undone.
  */
 export async function compose(account, draft, renew) {
-  const { text = "", language = "", images = [], reply = null, visibility = "public" } = draft;
+  const { text = "", language = "", images = [], reply = null, visibility } = draft;
   if (!text.trim() && images.length === 0) throw new Error("Write something first.");
   const mediaIds = [];
   for (const [index, image] of images.entries()) {
@@ -169,7 +170,7 @@ export async function compose(account, draft, renew) {
     status: reply
       ? replyText(text, reply.author ? reply.mention : "")
       : text.replace(/\r\n?/g, "\n").trim(),
-    visibility: reply ? reply.visibility : visibility,
+    visibility: reply ? (visibility ?? reply.visibility) : (visibility ?? "public"),
   });
   if (reply) form.set("in_reply_to_id", reply.statusId);
   if (language) form.set("language", language);
