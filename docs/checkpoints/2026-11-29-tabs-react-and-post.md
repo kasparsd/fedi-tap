@@ -29,3 +29,7 @@ The folder tabs became a segmented pill: five styles were mocked ([tabs-style-mo
 ## The account line, removed (2026-11-29)
 
 The owner review asked the Post form to say which account would post, and it did ("As @me."). The owner pointed out that the account switcher is in the header directly above the tabs, so the line only repeated it: removed. A reply keeps "To {name}." The confirmation still names the account ("Posted as @me (public)."), which is the safety net if a draft was started under another account.
+
+## Screenshots and a last audit (2026-11-29)
+
+The README screens (`connect`, `actions`, `reply`, `done`) and the link-preview image were retaken from the mock with the tabs, and a new `post.png` shows the Post tab on a Mastodon-API account (who can see it, the counter, an image with its description). The capture script gained that screen, draws its sample picture with ImageMagick, and takes the preview as a phone (its scrollbar floats, so the three actions fit one row; with a desktop scrollbar they dropped to two columns). `og-image.svg` places the taller picture in the card. Audited the docs, code comments, tests and mocks for the sheet-era wording: the canonical docs, README, code and tests are current; the older UX mock `docs/ux/mocks.html` keeps its sheet-based reply flow with a dated note pointing to the current design; earlier dated checkpoints are evidence and are left as written. The roadmap lists only what is still open.

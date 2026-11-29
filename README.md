@@ -19,15 +19,19 @@ Share a link from any app, choose **Open in Fediverse**, and FediTap opens with 
 
 1. In the share sheet of any app (Safari here), choose **Open in Fediverse**. To keep it in the top row, scroll the sheet to **Edit Actions** and add Open in Fediverse to Favorites.
 2. The first time, connect your account: enter your server (such as `example.com`; popular ones are suggested) or your full address. FediTap keeps the link while you approve access on your own server, then opens it.
-3. The post appears with its author and four buttons, and nothing is sent until you press one.
+3. The post appears under the **React** tab with its author and four buttons, and nothing is sent until you press one.
 4. Reply opens a form under the buttons that says who it is to, which account it is from and that replies are public.
 5. Each action confirms what happened and as which account.
+
+To write a new post instead, open the **Post** tab: choose who can see it, add up to four images with a description each, pick a language, and a counter shows how much of the server's limit you have used.
+
+<img src="docs/images/post.png" width="170" alt="The Post tab: a text field with a character count, who can see it, an image with its description, the language and the Post button">
 
 iOS asks once whether the Shortcut may send the link to the page, and shows the page's address. Choose **Allow Once**, or **Always Allow** to stop being asked.
 
 <img src="docs/images/permission.jpg" width="170" alt="The iOS prompt: allow Open in Fediverse to send 1 Safari item to kasparsd.github.io">
 
-The screenshots are an iPhone in dark mode. The share sheet and the prompt come from the iOS Simulator with the published Shortcut, and the FediTap screens from the current page in Chromium. The account is a made-up one on the local mock server, and the shared post is a public blog post. [docs/development.md](docs/development.md#screenshots-for-the-readme) says how to repeat them.
+The screenshots are an iPhone in dark mode. The share sheet and the prompt come from the iOS Simulator with the published Shortcut, and the FediTap screens from the current page in Chromium. The accounts are made-up ones on the local mock server (a WordPress-style account for the first four screens and a Mastodon-API account for the Post screen), and the shared post is a public blog post. [docs/development.md](docs/development.md#screenshots-for-the-readme) says how to repeat them.
 
 ## What it does
 

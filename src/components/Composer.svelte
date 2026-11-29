@@ -53,7 +53,7 @@
   let picker = $state();
 </script>
 
-<!-- Escape closes a reply from anywhere in the form, as it closed the sheet; it is a shortcut for Cancel. -->
+<!-- Escape closes a reply from anywhere in the form; it is a shortcut for Cancel. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <form
   id="{mode}-form"
