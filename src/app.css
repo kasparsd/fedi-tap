@@ -818,34 +818,39 @@ dialog.sheet {
   border-end-end-radius: 0;
 }
 
-/* Tabs: React and Post, the two things to do, above everything else. Plain text, side by side; the selected
-   one is a pill that takes the look of a pressed toggle (accent ring, faint accent tint, bold accent label
-   and a filled icon), so it stands out by shape and weight as well as colour. There is no track around them.
+/* Tabs: React and Post, the two things to do, above everything else. A segmented control: one rounded track
+   holds both choices, and the selected one is a pill inside it in the page colour with an accent ring, a bold
+   accent label and a filled icon, so it stands out by shape and weight as well as colour. The design has no
+   shadows, so the ring (drawn inside, not a shadow) does the lifting. The other is quiet text on the track.
    They are buttons with role=tab underneath: the selectors below are stronger than the button rules. */
 .tabs {
   display: flex;
-  gap: var(--space-1);
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: var(--rule);
+  border-radius: 999px;
+  background: var(--fill);
 }
 .tabs > button,
 .tabs > button:hover:not([aria-disabled="true"]),
 .tabs > button:active:not([aria-disabled="true"]) {
   flex: 1;
   gap: 0.5rem;
-  border: 2px solid transparent;
+  min-block-size: 2.5rem;
+  border: 0;
   border-radius: 999px;
   background: none;
   color: var(--quiet);
   font-weight: 400;
 }
 .tabs > button:hover:not([aria-selected="true"]) {
-  border-color: var(--line);
   color: CanvasText;
 }
 .tabs > button[aria-selected="true"],
 .tabs > button[aria-selected="true"]:hover:not([aria-disabled="true"]),
 .tabs > button[aria-selected="true"]:active:not([aria-disabled="true"]) {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, Canvas);
+  background: Canvas;
+  box-shadow: inset 0 0 0 2px var(--accent);
   color: var(--accent);
   font-weight: 600;
 }
