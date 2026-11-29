@@ -818,24 +818,21 @@ dialog.sheet {
   border-end-end-radius: 0;
 }
 
-/* Tabs: React and Post, the two things to do, above everything else. A row on an accent rule. The selected
-   tab takes the look of a pressed toggle (accent outline, faint accent tint, bold accent label) shaped as a
-   tab that opens into the panel below, so it stands out by shape as well as colour; the other is plain text.
+/* Tabs: React and Post, the two things to do, above everything else. Plain text, side by side; the selected
+   one is a pill that takes the look of a pressed toggle (accent ring, faint accent tint, bold accent label
+   and a filled icon), so it stands out by shape and weight as well as colour. There is no track around them.
    They are buttons with role=tab underneath: the selectors below are stronger than the button rules. */
 .tabs {
   display: flex;
   gap: var(--space-1);
-  border-block-end: 2px solid var(--accent);
 }
 .tabs > button,
 .tabs > button:hover:not([aria-disabled="true"]),
 .tabs > button:active:not([aria-disabled="true"]) {
   flex: 1;
   gap: 0.5rem;
-  margin-block-end: -2px;
   border: 2px solid transparent;
-  border-block-end: 0;
-  border-radius: var(--radius) var(--radius) 0 0;
+  border-radius: 999px;
   background: none;
   color: var(--quiet);
   font-weight: 400;
