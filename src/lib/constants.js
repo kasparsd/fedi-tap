@@ -9,7 +9,8 @@ export const WP_SETTING =
   "On WordPress, turn on Settings › ActivityPub › Advanced › ActivityPub API.";
 export const MAX_RESPONSE = 1000000;
 export const MAX_HTML = 20000;
-export const DRAFT_KEY = "feditap.draft";
+export const DRAFTS_KEY = "feditap.drafts";
+export const TAB_KEY = "feditap.tab";
 
 // idle: button label. done: button label once sent. doing: label while sending. sent: the result, before " as @account".
 // undone: the result of undoing. noun and verb name the action in errors.
@@ -32,7 +33,17 @@ export const ACTIONS = {
     noun: "Repost",
     verb: "repost",
   },
+  bookmark: {
+    idle: "Bookmark",
+    done: "Bookmarked",
+    doing: "Saving…",
+    sent: "Bookmarked",
+    undone: "Bookmark removed",
+    noun: "Bookmark",
+    verb: "bookmark",
+  },
   reply: { idle: "Reply", doing: "Sending…", sent: "Reply sent", noun: "Reply", verb: "reply" },
+  post: { idle: "New post", doing: "Posting…", sent: "Posted", noun: "Post", verb: "post" },
   follow: {
     idle: "Follow",
     done: "Requested",

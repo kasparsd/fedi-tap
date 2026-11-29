@@ -3,6 +3,8 @@
 // run `node tools/screenshots/capture.js [base URL]`; the default base is https://localhost:8443.
 // Then run og-image.js to rebuild the preview image. Set CHROMIUM_PATH to use another Chromium.
 import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chromium, devices } from "@playwright/test";
 
 const root = new URL("../..", import.meta.url).pathname;
@@ -11,10 +13,10 @@ const base = process.argv[2] ?? "https://localhost:8443";
 const shared = "https://kaspars.net/blog/high-power-capacity-battery-power-tools";
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 
-async function signIn(page) {
-  await page.fill("#account-input", `${base}/users/alice`);
+async function signIn(page, user = "alice") {
+  await page.fill("#account-input", `${base}/users/${user}`);
   await Promise.all([page.waitForURL(/oauth\/authorize/), page.click("#continue")]);
-  await page.selectOption("select[name=user]", "alice");
+  await page.selectOption("select[name=user]", user);
   await Promise.all([
     page.waitForURL((url) => url.pathname === "/"),
     page.click("button[value=approve]"),
@@ -60,11 +62,7 @@ async function reset(page) {
   await shot("reply");
 
   await page.click("#reply-send");
-  await page
-    .locator("#reply-sheet")
-    .evaluate(
-      (sheet) => !sheet.open || new Promise((done) => sheet.addEventListener("close", done)),
-    );
+  await page.locator("#reply-form").waitFor({ state: "detached" });
   await action("like").click();
   await page.locator('button[data-action="like"][aria-pressed="true"]').first().waitFor();
   await page.evaluate(() => document.activeElement?.blur());
@@ -72,11 +70,42 @@ async function reset(page) {
   await context.close();
 }
 
+// README: the Post tab, on a Mastodon-API account so the choice of who sees it, the counter and the images
+// show (a WordPress account has no image upload).
+{
+  const { defaultBrowserType, ...iPhone } = devices["iPhone 15 Pro"];
+  const context = await browser.newContext({
+    ...iPhone,
+    viewport: { width: 402, height: 874 },
+    colorScheme: "dark",
+    ignoreHTTPSErrors: true,
+  });
+  const page = await context.newPage();
+  const picture = join(tmpdir(), "chain.png");
+  execFileSync("convert", ["-size", "600x400", "gradient:#f6a35c-#c9504a", picture]);
+  await reset(page);
+  await page.goto(`${base}/`);
+  await signIn(page, "mario");
+  await page.click("#tab-post");
+  await page.fill("#post-text", "Finished the bike repair. The chain was the whole problem.");
+  await page.setInputFiles("#post-file", picture);
+  await page.getByLabel("Description of image 1").fill("A rusty bike chain on a workbench");
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.waitForTimeout(400);
+  const path = `${root}docs/images/post.png`;
+  await page.screenshot({ path, fullPage: true });
+  execFileSync("convert", [path, "-resize", "600x", "-strip", path]);
+  await context.close();
+}
+
 // Link preview: light mode, cropped after the first row of actions, and the mock's localhost
 // shown as social.example so the handles read as they would on a real server.
 {
   const page = await browser.newPage({
-    viewport: { width: 390, height: 482 },
+    viewport: { width: 390, height: 558 },
+    // A phone, as in the README shots: its scrollbar floats, so the three actions fit on one row.
+    isMobile: true,
+    hasTouch: true,
     deviceScaleFactor: 2,
     colorScheme: "light",
     ignoreHTTPSErrors: true,

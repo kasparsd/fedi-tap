@@ -3,6 +3,7 @@ import { AS_PROFILE, MAX_RESPONSE, PUBLIC } from "../constants.js";
 import {
   audienceOf,
   makeActivity,
+  makeNote,
   mentionOf,
   replyHtml,
   sendActivity,
@@ -66,7 +67,7 @@ describe("makeActivity", () => {
   });
 
   it("replies publicly and mentions the author", () => {
-    const activity = makeActivity("reply", post, account, "Hello");
+    const activity = makeNote({ text: "Hello", reply: post }, account);
     expect(activity.type).toBe("Create");
     expect(activity.object.inReplyTo).toBe(post.id);
     expect(activity.object.content).toBe("<p>@dana@social.example Hello</p>");
@@ -77,24 +78,61 @@ describe("makeActivity", () => {
 
   it("keeps a reply no more visible than the post it answers", () => {
     const reply = (visibility) =>
-      makeActivity("reply", { ...post, visibility }, account, "Hi").object;
+      makeNote({ text: "Hi", reply: { ...post, visibility } }, account).object;
     expect(reply("public")).toMatchObject({ to: [PUBLIC], cc: [author] });
     expect(reply("unlisted")).toMatchObject({ to: [account.followers], cc: [PUBLIC, author] });
     expect(reply("private")).toMatchObject({ to: [account.followers], cc: [author] });
     expect(reply("direct")).toMatchObject({ to: [author], cc: [] });
     for (const unknown of [null, undefined]) {
       expect(() =>
-        makeActivity("reply", { ...post, visibility: unknown }, account, "Hi"),
+        makeNote({ text: "Hi", reply: { ...post, visibility: unknown } }, account),
       ).toThrow();
     }
     expect(() =>
-      makeActivity("reply", { ...post, visibility: "direct", author: null }, account, "Hi"),
+      makeNote({ text: "Hi", reply: { ...post, visibility: "direct", author: null } }, account),
     ).toThrow();
-    expect(() => makeActivity("reply", { ...post, visibility: "private" }, {}, "Hi")).toThrow();
+    expect(() => makeNote({ text: "Hi", reply: { ...post, visibility: "private" } }, {})).toThrow();
+  });
+
+  it("posts anew to the public, with the followers on cc and the language as contentMap", () => {
+    const activity = makeNote({ text: "Look", language: "lv" }, account);
+    expect(activity).toMatchObject({ type: "Create", to: [PUBLIC], cc: [account.followers] });
+    expect(activity.object).toMatchObject({
+      type: "Note",
+      content: "<p>Look</p>",
+      contentMap: { lv: "<p>Look</p>" },
+      to: [PUBLIC],
+    });
+    expect(activity.object.inReplyTo).toBeUndefined();
+    expect(activity.object.tag).toBeUndefined();
+  });
+
+  it("replies as narrowly as it is told, never wider than the post", () => {
+    const reply = (visibility) =>
+      makeNote({ text: "Hi", reply: { ...post, visibility: "public" }, visibility }, account)
+        .object;
+    expect(reply("private")).toMatchObject({ to: [account.followers], cc: [author] });
+    expect(reply(undefined)).toMatchObject({ to: [PUBLIC], cc: [author] });
+  });
+
+  it("addresses a new post by who may see it, and refuses what it can't address", () => {
+    const note = (visibility, who = account) => makeNote({ text: "Hi", visibility }, who).object;
+    expect(note("public")).toMatchObject({ to: [PUBLIC], cc: [account.followers] });
+    expect(note("unlisted")).toMatchObject({ to: [account.followers], cc: [PUBLIC] });
+    expect(note("private")).toMatchObject({ to: [account.followers], cc: [] });
+    expect(() => note("direct")).toThrow("can’t address");
+    expect(() => note("private", {})).toThrow("can’t address");
+    expect(() => note("unlisted", {})).toThrow("can’t address");
+  });
+
+  it("sets no language and no tags when there are none", () => {
+    const { object } = makeNote({ text: "Hi" }, account);
+    expect(object.contentMap).toBeUndefined();
+    expect(object.tag).toBeUndefined();
   });
 
   it("refuses an empty reply, a follow without a verified author and a like on a profile", () => {
-    expect(() => makeActivity("reply", post, account, "")).toThrow("Write a reply first.");
+    expect(() => makeNote({ text: " ", reply: post }, account)).toThrow("Write something first.");
     expect(() => makeActivity("follow", { ...post, author: null }, account)).toThrow();
     expect(() => makeActivity("like", { ...post, isActor: true }, account)).toThrow();
   });

@@ -1,5 +1,7 @@
 <script>
-  // One action: Like, Repost and Follow toggle (pressing one that is on undoes it); Reply opens its sheet.
+  // One action: Like, Repost, Bookmark and Follow toggle (pressing one that is on undoes it); Reply opens
+  // the composer.
+  import { can } from "../lib/backend.js";
   import { ACTIONS } from "../lib/constants.js";
   import {
     actionLabel,
@@ -26,15 +28,19 @@
   // pressable when they could reach people the post wasn't meant for (lockedReason); a tap says why.
   const reason = $derived(object && !sent ? lockedReason(name) : "");
   const locked = $derived((toggle && Boolean(sent) && !sent.undo) || Boolean(reason));
-  // A profile offers only Follow; a post whose author couldn't be verified offers no Follow.
+  // A profile offers only Follow; a post whose author couldn't be verified offers no Follow; Bookmark
+  // needs an API that has it.
   const hidden = $derived(
-    object.isActor ? name !== "follow" : name === "follow" && !object.author,
+    object.isActor
+      ? name !== "follow"
+      : (name === "follow" && !object.author) ||
+          (name === "bookmark" && !can(app.current, "bookmark")),
   );
 
   function press() {
     if (reason) void explainLocked(name);
     if (app.busy || locked) return;
-    if (name === "reply") openReply();
+    if (name === "reply") void openReply();
     else if (sent) undoLast(name);
     else perform(name);
   }
@@ -44,7 +50,8 @@
   type="button"
   id={name === "reply" ? "write-reply" : undefined}
   data-action={name}
-  aria-haspopup={name === "reply" ? "dialog" : undefined}
+  aria-expanded={name === "reply" ? (app.replyOpen ? "true" : "false") : undefined}
+  aria-controls={name === "reply" && app.replyOpen ? "reply-form" : undefined}
   aria-pressed={toggle ? Boolean(sent) : undefined}
   aria-busy={working ? "true" : undefined}
   aria-disabled={app.busy || locked ? "true" : undefined}

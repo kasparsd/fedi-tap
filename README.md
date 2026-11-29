@@ -3,7 +3,7 @@
 [![CI](https://github.com/kasparsd/fedi-tap/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kasparsd/fedi-tap/actions/workflows/ci.yml)
 [![Pages](https://github.com/kasparsd/fedi-tap/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/kasparsd/fedi-tap/actions/workflows/pages.yml)
 
-Like, repost, reply to or follow a Fediverse post or profile from your own account, without leaving the page you found it on.
+Like, repost, bookmark, reply to or follow a Fediverse post or profile from your own account, or write a new post, without leaving the page you found it on.
 
 FediTap is a small static web app. Open it in a browser, connect your account, paste a link and choose an action. On iPhone, iPad and Mac an Apple Shortcut adds FediTap to the share sheet, so sharing a link from any app opens FediTap with the link filled in.
 
@@ -15,24 +15,31 @@ Share a link from any app, choose **Open in Fediverse**, and FediTap opens with 
 
 | 1. Share | 2. Connect once | 3. Choose | 4. Reply | 5. Done |
 |:---:|:---:|:---:|:---:|:---:|
-| <img src="docs/images/share-sheet.jpg" width="170" alt="Safari's share sheet on a blog post, with Open in Fediverse next to Copy"> | <img src="docs/images/connect.png" width="170" alt="FediTap opened with the shared link and a field to connect an account"> | <img src="docs/images/actions.png" width="170" alt="The post with its author and the Like, Repost, Reply and Follow buttons"> | <img src="docs/images/reply.png" width="170" alt="The reply sheet, naming the author and your account and saying replies are public"> | <img src="docs/images/done.png" width="170" alt="The post with Like turned to Liked, and a note saying it was liked as your account"> |
+| <img src="docs/images/share-sheet.jpg" width="170" alt="Safari's share sheet on a blog post, with Open in Fediverse next to Copy"> | <img src="docs/images/connect.png" width="170" alt="FediTap opened with the shared link and a field to connect an account"> | <img src="docs/images/actions.png" width="170" alt="The post with its author and the Like, Repost, Reply and Follow buttons"> | <img src="docs/images/reply.png" width="170" alt="The reply form, naming the author and your account and saying replies are public"> | <img src="docs/images/done.png" width="170" alt="The post with Like turned to Liked, and a note saying it was liked as your account"> |
 
 1. In the share sheet of any app (Safari here), choose **Open in Fediverse**. To keep it in the top row, scroll the sheet to **Edit Actions** and add Open in Fediverse to Favorites.
 2. The first time, connect your account: enter your server (such as `example.com`; popular ones are suggested) or your full address. FediTap keeps the link while you approve access on your own server, then opens it.
-3. The post appears with its author and four buttons, and nothing is sent until you press one.
-4. Reply opens a sheet that says who it is to, which account it is from and that replies are public.
+3. The post appears under the **React** tab with its author and four buttons, and nothing is sent until you press one.
+4. Reply opens a form under the buttons that says who it is to, which account it is from and that replies are public.
 5. Each action confirms what happened and as which account.
+
+To write a new post instead, open the **Post** tab: choose who can see it, add up to four images with a description each, pick a language, and a counter shows how much of the server's limit you have used.
+
+<img src="docs/images/post.png" width="170" alt="The Post tab: a text field with a character count, who can see it, an image with its description, the language and the Post button">
 
 iOS asks once whether the Shortcut may send the link to the page, and shows the page's address. Choose **Allow Once**, or **Always Allow** to stop being asked.
 
 <img src="docs/images/permission.jpg" width="170" alt="The iOS prompt: allow Open in Fediverse to send 1 Safari item to kasparsd.github.io">
 
-The screenshots are an iPhone in dark mode. The share sheet and the prompt come from the iOS Simulator with the published Shortcut, and the FediTap screens from the current page in Chromium. The account is a made-up one on the local mock server, and the shared post is a public blog post. [docs/development.md](docs/development.md#screenshots-for-the-readme) says how to repeat them.
+The screenshots are an iPhone in dark mode. The share sheet and the prompt come from the iOS Simulator with the published Shortcut, and the FediTap screens from the current page in Chromium. The accounts are made-up ones on the local mock server (a WordPress-style account for the first four screens and a Mastodon-API account for the Post screen), and the shared post is a public blog post. [docs/development.md](docs/development.md#screenshots-for-the-readme) says how to repeat them.
 
 ## What it does
 
 - **Like, Repost and Follow** are toggles. Each shows its done state (Liked, Reposted, Follow requested) and offers **Undo**.
-- **Reply** opens a sheet that names the post and your account and says who can see the reply. The author is mentioned. A failed send keeps your draft.
+- **Two tabs, React and Post.** React takes a link and acts on what it opens. Post writes a new post and takes no link. A shared link opens React; the home-screen shortcut **Write a post** opens Post.
+- **Reply** opens a form under the buttons that names the post and your account and says who can see the reply. The author is mentioned. A failed send keeps your draft, and drafts survive a reload. On servers that state a limit (Mastodon, GoToSocial, Pleroma, Akkoma) a counter shows how much of it you have used, and images are checked against the server's size and kinds before they are sent.
+- **Bookmark** is a toggle on servers with the Mastodon API (Mastodon, GoToSocial, Pleroma, Akkoma). Bookmarks are private and not part of ActivityPub, so WordPress accounts don't show it.
+- **Post** writes a new post. Choose **who can see it** (it starts from your account's own setting), a **language**, and on Mastodon-API servers add up to four **images**, each with a description. Replies take a language and images too. A link that isn't a Fediverse post (a blog article, say) offers **Write a post with this link**.
 - **Posts and profiles.** A post link shows the post with its author. A profile link offers only Follow.
 - **Several accounts.** Connect as many as you like and switch with one tap on their pictures at the top. Removing an account clears it from this browser only.
 - **Installable.** Add it to the Home Screen on iOS and Android. It keeps its own sign-in, separate from the browser.
@@ -53,11 +60,12 @@ Lemmy and Misskey use different APIs and are not supported. FediTap picks the ba
 1. Open FediTap and enter your handle (`@you@example.social`) or a link to your profile. Approve access on your home server.
 2. Paste a link into the link field (or choose **Paste** there) and it opens at once; a typed link opens with **Load**. Then choose an action.
 3. On iPhone, iPad or Mac, choose **Add Apple Shortcut**, open the file in Shortcuts and add it. Share a Fediverse link to **Open in Fediverse** to open the page with the link filled in.
-4. On Android, install the app from your browser's menu (**Install app** or **Add to Home screen**). Then share a Fediverse link to **⁂tap** from the share sheet, and long-press the home-screen icon for **Paste a link**. Sharing works in Chrome, Edge, Brave and Samsung Internet; Firefox for Android doesn't reliably support it.
+4. On Android, install the app from your browser's menu (**Install app** or **Add to Home screen**). Then share a Fediverse link to **⁂tap** from the share sheet, and long-press the home-screen icon for **Paste a link** or **Write a post**. Sharing works in Chrome, Edge, Brave and Samsung Internet; Firefox for Android doesn't reliably support it.
 
 ## Privacy and security
 
 - Accounts and tokens live in your browser's local storage and are sent only to your own server. There is no FediTap backend.
+- Drafts you are writing (the words, not the images) are kept in this browser's local storage, so a reload loses nothing; they are cleared when you send them, and when you remove your last account or reset FediTap's data.
 - The only remote pictures the page loads are your connected accounts' own photos, from the servers that host them.
 - The shortcut sends only the shared link, in the page address, and never receives credentials.
 - Remote text is shown as plain text; HTML from servers is never rendered. A strict Content Security Policy forbids inline code and requires Trusted Types. The page draws nothing when another page frames it.

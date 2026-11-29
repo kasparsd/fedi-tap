@@ -159,18 +159,21 @@ label {
 }
 input,
 textarea,
+select,
 button,
 .button,
 summary {
   font: inherit;
 }
 input,
-textarea {
+textarea,
+select {
   display: block;
   inline-size: 100%;
 }
 input,
-textarea {
+textarea,
+select {
   min-block-size: var(--target);
   padding: var(--space-1) var(--space-2);
   border: var(--rule);
@@ -178,12 +181,40 @@ textarea {
   background: Canvas;
   color: inherit;
 }
+/* A select draws its own arrow, which the browser puts hard against the border. Hiding it and drawing a chevron
+   from two gradients (no image, so the Content Security Policy is unchanged) lets it sit a comfortable
+   distance in, in the text colour, in light and dark. */
+select {
+  appearance: none;
+  padding-inline-end: calc(var(--space-2) + 1.5rem);
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - var(--space-2) - 0.3rem) 50%,
+    calc(100% - var(--space-2)) 50%;
+  background-size: 0.3rem 0.3rem;
+  background-repeat: no-repeat;
+}
+/* Forced colors drops background images, so the browser's own arrow comes back there. */
+@media (forced-colors: active) {
+  select {
+    appearance: auto;
+    background-image: none;
+    padding-inline-end: var(--space-2);
+  }
+}
+select:dir(rtl) {
+  background-position:
+    calc(var(--space-2) + 0.3rem) 50%,
+    var(--space-2) 50%;
+}
 textarea {
   resize: vertical;
   field-sizing: content; /* grows with what is typed where supported; rows is the least it has */
   max-block-size: 50dvh;
 }
-label + :is(input, textarea, .row),
+label + :is(input, textarea, select, .row),
 :is(input, textarea) + .quiet {
   margin-block-start: var(--space-1);
 }
@@ -354,8 +385,13 @@ button[aria-pressed="true"]:active:not([aria-disabled="true"]) {
   grid-template-columns: repeat(auto-fill, minmax(max(7rem, (100% - 2 * var(--space-1)) / 3), 1fr));
   gap: var(--space-1);
 }
+/* Four buttons sit two by two, not three and one. */
+.actions[data-count="4"] {
+  grid-template-columns: repeat(2, 1fr);
+}
 .actions :is(button, .button),
-.byline button {
+.byline button,
+.compose button {
   gap: 0.25rem;
   padding-inline: var(--space-1);
 }
@@ -364,7 +400,9 @@ button[aria-pressed="true"]:active:not([aria-disabled="true"]) {
   white-space: nowrap;
 }
 .actions svg,
-.byline svg {
+.byline svg,
+.tabs svg,
+.compose svg {
   inline-size: 1.25rem;
   block-size: 1.25rem;
   flex: none;
@@ -375,7 +413,8 @@ button[aria-pressed="true"]:active:not([aria-disabled="true"]) {
   stroke-linejoin: round;
 }
 .actions [aria-pressed="true"] svg,
-.byline [aria-pressed="true"] svg {
+.byline [aria-pressed="true"] svg,
+.tabs [aria-selected="true"] svg {
   fill: currentColor;
 }
 
@@ -785,6 +824,80 @@ dialog.sheet {
   border-block-end-width: 0;
   border-end-start-radius: 0;
   border-end-end-radius: 0;
+}
+
+/* Tabs: React and Post, the two things to do, above everything else. A segmented control: one track with the
+   standard corner radius holds both choices, and the selected one is a segment inside it, its corners the
+   track's less the inset so the two run parallel (as a button nested in a field does), in the page colour with an accent ring, a bold
+   accent label and a filled icon, so it stands out by shape and weight as well as colour. The design has no
+   shadows, so the ring (drawn inside, not a shadow) does the lifting. The other is quiet text on the track.
+   They are buttons with role=tab underneath: the selectors below are stronger than the button rules. */
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: var(--rule);
+  border-radius: var(--radius);
+  background: var(--fill);
+}
+.tabs > button,
+.tabs > button:hover:not([aria-disabled="true"]),
+.tabs > button:active:not([aria-disabled="true"]) {
+  flex: 1;
+  gap: 0.5rem;
+  min-block-size: 2.5rem;
+  border: 0;
+  border-radius: calc(var(--radius) - 0.25rem);
+  background: none;
+  color: var(--quiet);
+  font-weight: 400;
+}
+.tabs > button:hover:not([aria-selected="true"]) {
+  color: CanvasText;
+}
+.tabs > button[aria-selected="true"],
+.tabs > button[aria-selected="true"]:hover:not([aria-disabled="true"]),
+.tabs > button[aria-selected="true"]:active:not([aria-disabled="true"]) {
+  background: Canvas;
+  box-shadow: inset 0 0 0 2px var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+[role="tabpanel"] {
+  margin-block-start: var(--space-3);
+}
+
+/* The count of a post's characters turns to the danger colour and bold when it is over, and says so in words. */
+.quiet[data-over] {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* The composer's images, one thing per line: the preview, its description, its file name and Remove, then the
+   next image. Nothing sits beside anything else. */
+.images {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+.images > li {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+.images button {
+  inline-size: 100%;
+}
+.thumb {
+  inline-size: 5rem;
+  block-size: 5rem;
+  flex: none;
+  align-self: flex-start;
+  border: var(--rule);
+  border-radius: var(--radius);
 }
 
 /* Message slots that hold nothing take no space (they are not live regions; the alert inside them is). */

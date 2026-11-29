@@ -8,7 +8,14 @@ import { unsupportedServer } from "./problem.js";
 // A backend is the part that talks to one kind of home server. Every backend has:
 //
 //   resolve(account, url, renew)                    -> target
-//   act(account, action, target, text, renew)       -> sent   ({ undo, ... })
+//   act(account, action, target, renew)             -> sent   ({ undo, ... }); like, repost, follow, bookmark
+//   compose(account, draft, renew)                  -> sent   (never undone); a reply or a new post
+//                                                      draft: { text, language, images, reply, visibility,
+//                                                      idempotencyKey }; a reply's visibility is never
+//                                                      wider than the post it answers
+//   can                                             -> { bookmark, images }: what the API offers beyond the basics
+//   visibilities(account)                           -> who can see a new post, of public, unlisted, private, direct
+//   defaultVisibility                               -> what a new post starts as when the account hasn't said
 //   undo(account, sent, renew)                      -> void
 //   valid(account, origin)                          -> true when the saved addresses are sound
 //   prepare(found)                                  -> { endpoints, client } for the authorization request
@@ -21,6 +28,9 @@ const BACKENDS = { activitypub, mastodon };
 
 /** The backend an account signed in with, or undefined when the saved account has no known type. */
 export const backendFor = (account) => BACKENDS[account?.type];
+
+/** True when the account's API offers `feature` ("bookmark" or "images"). */
+export const can = (account, feature) => backendFor(account)?.can?.[feature] === true;
 
 /**
  * Which kind of server holds this profile: the ActivityPub API first, then a Mastodon API. A server

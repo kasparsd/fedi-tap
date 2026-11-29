@@ -107,6 +107,44 @@ describe("refreshProfile", () => {
     expect(fetch.mock.calls[0][1].headers.Authorization).toBe("Bearer test-token");
   });
 
+  it("reads the account's default for new posts, and keeps it when the read fails", async () => {
+    save(mastodon);
+    serve({
+      "/api/v1/accounts/verify_credentials": {
+        uri: ACTOR,
+        avatar_static: PHOTO,
+        source: { privacy: "private" },
+      },
+      ...webfinger(),
+    });
+    await refreshProfile(ACTOR, backendFor);
+    expect(account().visibility).toBe("private");
+    expect(isStale(account())).toBe(false);
+
+    save({ ...mastodon, visibility: "private" });
+    serve({ "/api/v1/accounts/verify_credentials": 500, ...webfinger() });
+    await refreshProfile(ACTOR, backendFor);
+    expect(account().visibility).toBe("private");
+    expect(isStale(account())).toBe(true);
+  });
+
+  it("reads the server's limits for a post, and keeps the saved ones when it states none", async () => {
+    save(mastodon);
+    serve({
+      "/api/v1/accounts/verify_credentials": { uri: ACTOR, avatar_static: PHOTO },
+      "/api/v2/instance": {
+        configuration: { statuses: { max_characters: 300, max_media_attachments: 2 } },
+      },
+      ...webfinger(),
+    });
+    await refreshProfile(ACTOR, backendFor);
+    expect(account().limits).toEqual({ characters: 300, images: 2 });
+
+    serve({ "/api/v1/accounts/verify_credentials": { uri: ACTOR }, ...webfinger() });
+    await refreshProfile(ACTOR, backendFor);
+    expect(account().limits).toEqual({ characters: 300, images: 2 });
+  });
+
   it("clears what the server no longer has", async () => {
     save({ ...activitypub, avatar: PHOTO, intents: { open: { rel: SUBSCRIBE, template: "x" } } });
     serve({ "/users/me": actor(), ...webfinger([]) });

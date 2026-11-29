@@ -59,12 +59,12 @@ test("repost and follow the author", async ({ page }) => {
 test("a reply mentions the author and escapes what was typed", async ({ page }) => {
   await openLink(page, "/notes/1");
   await action(page, "Reply").click();
-  await expect(page.locator("#reply-sheet")).toHaveJSProperty("open", true);
+  await expect(page.locator("#reply-form")).toBeVisible();
   await expect(page.locator("#reply-text")).toBeFocused();
   await expect(page.locator("#reply-send")).toBeDisabled();
   await page.fill("#reply-text", "Nice <post> & more");
   await page.click("#reply-send");
-  await expect(page.locator("#reply-sheet")).toHaveJSProperty("open", false);
+  await expect(page.locator("#reply-form")).toHaveCount(0);
   const [reply] = await received(page);
   expect(reply.type).toBe("Create");
   expect(reply.object.content).toBe("<p>@dana@localhost Nice &lt;post&gt; &amp; more</p>");
@@ -78,7 +78,7 @@ test("a reply to a followers-only post stays followers-only", async ({ page }) =
   await expect(page.locator("#reply-note")).toBeVisible();
   await page.fill("#reply-text", "Hi");
   await page.click("#reply-send");
-  await expect(page.locator("#reply-sheet")).toHaveJSProperty("open", false);
+  await expect(page.locator("#reply-form")).toHaveCount(0);
   const [reply] = await received(page);
   expect(reply.to.join()).not.toContain("#Public");
   expect(reply.cc.join()).not.toContain("#Public");
@@ -107,15 +107,31 @@ test("editing the link locks the post that was opened for the old one", async ({
   await expect(page.locator("#post")).toHaveJSProperty("inert", false);
 });
 
-test("Escape closes the reply sheet and keeps the draft", async ({ page }) => {
+test("Escape and Cancel close the reply form and keep the draft", async ({ page }) => {
   await openLink(page, "/notes/1");
   await action(page, "Reply").click();
+  await expect(action(page, "Reply")).toHaveAttribute("aria-expanded", "true");
+  await expect(action(page, "Reply")).not.toHaveAttribute("aria-haspopup", /./);
   await page.fill("#reply-text", "Draft");
   await page.keyboard.press("Escape");
-  await expect(page.locator("#reply-sheet")).toHaveJSProperty("open", false);
+  await expect(page.locator("#reply-form")).toHaveCount(0);
+  await expect(action(page, "Reply")).toHaveAttribute("aria-expanded", "false");
   await expect(action(page, "Reply")).toBeFocused();
   await action(page, "Reply").click();
   await expect(page.locator("#reply-text")).toHaveValue("Draft");
+  await page.click("#reply-cancel");
+  await expect(page.locator("#reply-form")).toHaveCount(0);
+  await expect(action(page, "Reply")).toBeFocused();
+});
+
+test("a reply form is part of the page: the post and the link field stay usable", async ({
+  page,
+}) => {
+  await openLink(page, "/notes/1");
+  await action(page, "Reply").click();
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page.locator("#target-card")).toBeVisible();
+  await expect(page.locator("#post-url")).toBeEditable();
 });
 
 test("a missing post shows the problem and leaves nothing behind", async ({ page }) => {
@@ -187,11 +203,11 @@ test("a post groups the in-app actions and the server's own actions", async ({ p
   }
 });
 
-test("the reply sheet has only the in-app reply", async ({ page }) => {
+test("the reply form has only the in-app reply", async ({ page }) => {
   await openLink(page, "/notes/1");
   await action(page, "Reply").click();
   await expect(page.locator("#reply-text")).toBeVisible();
-  await expect(page.locator("#reply-sheet a")).toHaveCount(0);
+  await expect(page.locator("#reply-form a")).toHaveCount(0);
 });
 
 test("a profile offers the server's own Follow and Open only", async ({ page }) => {

@@ -2,7 +2,7 @@
   "id": "./",
   "name": "⁂tap",
   "short_name": "⁂tap",
-  "description": "Like, repost, reply to or follow a Fediverse post from your own account.",
+  "description": "Like, repost, bookmark, reply to or follow a Fediverse post, or write one, from your own account.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -20,6 +20,13 @@
       "short_name": "Paste",
       "description": "Open the link you copied",
       "url": "./?via=shortcut-paste",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Write a post",
+      "short_name": "Post",
+      "description": "Start a new post",
+      "url": "./?tab=post",
       "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ],

@@ -34,21 +34,20 @@ test("signing in from the Accounts sheet can be cancelled from inside the sheet"
   await expect(sheet).toHaveAttribute("closedby", "any");
 });
 
-test("a reply being sent keeps its sheet open, says it is slow, and is announced in the sheet", async ({
+test("a reply being sent keeps its form, says it is slow, and is announced in the page", async ({
   page,
 }) => {
   await page.fill("#post-url", mockUrl(page, "/notes/1"));
   await page.click("#open-link");
   await expect(page.locator("#target-name")).toBeVisible({ timeout: 30000 });
   await action(page, "Reply").click();
-  const sheet = page.locator("#reply-sheet");
   await page.fill("#reply-text", "Hello");
   await page.click("#reply-send");
-  await expect(sheet.locator("#task-announce")).toHaveText(/Sending/);
+  await expect(page.locator("#task-announce")).toHaveText(/Sending/);
+  // Escape does not close the form while it is sending.
   await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
-  await expect(sheet).toHaveJSProperty("open", true);
-  await expect(sheet.locator("#slow")).toBeVisible({ timeout: 8000 });
-  await expect(sheet.locator("#slow button")).toHaveCount(0);
-  await expect(sheet).toHaveJSProperty("open", false, { timeout: 15000 });
+  await expect(page.locator("#reply-form")).toBeVisible();
+  await expect(page.locator("#slow")).toBeVisible({ timeout: 8000 });
+  await expect(page.locator("#slow button")).toHaveCount(0);
+  await expect(page.locator("#reply-form")).toHaveCount(0, { timeout: 15000 });
 });

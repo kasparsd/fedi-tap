@@ -232,7 +232,7 @@ test("an account saved without a photo or links gets them on the next open", asy
   });
   await page.reload();
   await expect(page.locator("#account-active img")).toBeVisible();
-  await expect.poll(async () => (await savedAccount(page)).refreshed?.version).toBe(1);
+  await expect.poll(async () => (await savedAccount(page)).refreshed?.version).toBe(3);
   expect((await savedAccount(page)).intents).toHaveProperty("like");
 });
 

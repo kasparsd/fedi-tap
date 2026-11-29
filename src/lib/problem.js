@@ -45,7 +45,10 @@ export function unsupportedServer(detail) {
   );
 }
 
-/** The link the person typed, offered back so they can see in their own browser what it is. */
+/**
+ * The link the person typed, offered back so they can see in their own browser what it is. Links that
+ * may be ordinary web pages also carry it as `postLink`, so the card can offer a post that includes it.
+ */
 const viewLink = (target) => ({ href: target, text: "Open the link in your browser" });
 
 /** The server can't find what the link points at, which is also what a non-Fediverse link looks like. */
@@ -53,7 +56,7 @@ export function linkNotFound(target, detail) {
   return new Problem(
     "Couldn’t open this link",
     "Your server can’t find it. It may be private, deleted or blocked, or the link may not be a Fediverse post or profile.",
-    { steps: FEDIVERSE_LINKS, link: viewLink(target), detail },
+    { steps: FEDIVERSE_LINKS, link: viewLink(target), postLink: target, detail },
   );
 }
 
@@ -62,7 +65,7 @@ export function notFediverse(target, detail) {
   return new Problem(
     "Not a Fediverse post or profile",
     "The link answered, but not with ActivityPub data. It may be an ordinary web page.",
-    { steps: FEDIVERSE_LINKS, link: viewLink(target), detail },
+    { steps: FEDIVERSE_LINKS, link: viewLink(target), postLink: target, detail },
   );
 }
 

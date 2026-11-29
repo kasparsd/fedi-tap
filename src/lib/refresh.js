@@ -7,7 +7,7 @@ import { readStore, saveStore, useStore } from "./store.js";
 import { httpsUrl } from "./url.js";
 
 /** Raise this when a release starts saving something new here, so every account fills it in. */
-export const REFRESH_VERSION = 1;
+export const REFRESH_VERSION = 3;
 const MAX_AGE = 24 * 60 * 60 * 1000;
 const TIMEOUT = 20000;
 
@@ -34,10 +34,14 @@ export async function refreshProfile(actorId, backendFor) {
   const started = Date.now();
   const signal = AbortSignal.timeout(TIMEOUT);
   // Outside the store's lock: a slow server must not hold up opening links or switching.
-  const [photo, intents] = await Promise.allSettled([
-    backendFor(before).photo(before, signal),
+  const backend = backendFor(before);
+  const [photo, intents, prefs] = await Promise.allSettled([
+    backend.photo(before, signal),
     findIntents(before.handle, origin, signal),
+    // Not every API has settings of the account to read.
+    backend.preferences ? backend.preferences(before, signal) : Promise.resolve(null),
   ]);
+  const gotPrefs = prefs.status === "fulfilled";
   const gotPhoto = photo.status === "fulfilled";
   const gotIntents = intents.status === "fulfilled" && intents.value !== null;
   if (!gotPhoto && !gotIntents) return false;
@@ -46,7 +50,9 @@ export async function refreshProfile(actorId, backendFor) {
     const account = store.accounts[actorId];
     // Removed meanwhile, or signed in again, which read everything afresh.
     if (!account || account.refreshed?.at >= started) return false;
-    const shown = () => JSON.stringify([account.avatar, account.intents]);
+    // What the page shows or acts on: the photo, the links, and what a new post starts from.
+    const shown = () =>
+      JSON.stringify([account.avatar, account.intents, account.visibility, account.limits]);
     const was = shown();
     if (gotPhoto) {
       if (photo.value) account.avatar = photo.value;
@@ -56,7 +62,14 @@ export async function refreshProfile(actorId, backendFor) {
       if (Object.keys(intents.value).length) account.intents = intents.value;
       else delete account.intents;
     }
-    if (gotPhoto && gotIntents) account.refreshed = stamp();
+    // The account's own default for new posts and the server's limits, which the composer uses.
+    if (gotPrefs && prefs.value) {
+      if (prefs.value.visibility) account.visibility = prefs.value.visibility;
+      else delete account.visibility;
+      // What the server limits in a post: kept as saved when it states nothing this time.
+      if (prefs.value.limits) account.limits = prefs.value.limits;
+    }
+    if (gotPhoto && gotIntents && gotPrefs) account.refreshed = stamp();
     saveStore(store);
     return shown() !== was;
   });

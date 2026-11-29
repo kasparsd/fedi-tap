@@ -17,6 +17,8 @@ export function fakeFetch(routes) {
       url,
       headers: init.headers ?? {},
       body: init.body instanceof URLSearchParams ? Object.fromEntries(init.body) : init.body,
+      // The body as it was sent, for a form field that repeats.
+      form: init.body instanceof URLSearchParams ? init.body : undefined,
     };
     calls.push(call);
     const route = routes[`${call.method} ${url.origin}${url.pathname}`];

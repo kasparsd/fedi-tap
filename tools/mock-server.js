@@ -56,6 +56,13 @@ const USERS = {
     name: "Mario (Mastodon)",
     about: "Mastodon-style account. Sign in registers an app; the token never expires.",
     kind: "mastodon",
+    privacy: "public",
+  },
+  quiet: {
+    name: "Quiet (Mastodon)",
+    about: "Mastodon-style account whose default for new posts is followers only.",
+    kind: "mastodon",
+    privacy: "private",
   },
   gone: {
     name: "Gone (Mastodon)",
@@ -73,6 +80,7 @@ const AUTHORS = {
   erin: { id: actorId("erin"), name: "Erin" },
   mismatch: { id: actorId("mismatch"), name: "Mismatch" },
   mario: { id: actorId("mario"), name: "Mario (Mastodon)" },
+  quiet: { id: actorId("quiet"), name: "Quiet (Mastodon)" },
   gone: { id: actorId("gone"), name: "Gone (Mastodon)" },
   // Remote authors the signed-in account can interact with.
   zed: { id: `${ORIGIN}/users/zed`, name: "Zed Remote", summary: "A profile you can follow." },
@@ -223,6 +231,7 @@ const flakyIssued = new Set();
 const activities = [];
 const apps = new Map(); // client_id -> { secret, redirect, scopes }  (Mastodon-style registered apps)
 const posted = new Map(); // Idempotency-Key -> status
+const media_uploads = new Map(); // media id -> { id, type, description }
 const flags = { apiOff: false, cimd: false }; // toggled from /_dev/: hides OAuth endpoints like a server with the API disabled
 
 const log = (...parts) => console.log(new Date().toISOString().slice(11, 19), ...parts);
@@ -382,9 +391,11 @@ function authorizePage(url) {
 
 const isLocal = (name) => Boolean(USERS[name]);
 
-function mastoAccount(name) {
+function mastoAccount(name, { self = false } = {}) {
   const author = AUTHORS[name];
   return {
+    // Only an account's own record carries its settings.
+    ...(self && USERS[name]?.privacy ? { source: { privacy: USERS[name].privacy } } : {}),
     id: name,
     username: name,
     // Accounts of the home server have no host in `acct`, remote ones do.
@@ -423,11 +434,48 @@ function mastoSearch(q) {
   return result;
 }
 
+// What the mock's Mastodon API limits in a post, published on its instance record and enforced on posting.
+const LIMITS = {
+  characters: 500,
+  urlLength: 23,
+  images: 4,
+  imageBytes: 2 * 1024 * 1024,
+  mimeTypes: ["image/png", "image/jpeg", "image/gif", "image/webp"],
+};
+
+/** Counted as Mastodon counts, written independently of the page: a link is 23, a mention its user name. */
+function countPost(text) {
+  const flat = text
+    .trim()
+    .replace(/https?:\/\/\S+/g, "x".repeat(LIMITS.urlLength))
+    .replace(/(^|\s)@([A-Za-z0-9_.-]+)@[A-Za-z0-9.-]+/g, "$1@$2");
+  // As a server that counts what is seen as one character: grapheme clusters, written here independently.
+  return [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(flat)].length;
+}
+
 /** The Mastodon REST routes the app uses. Answers with `false` when the path is not one of them. */
 async function mastodon(req, res, url) {
   const path = url.pathname;
   if (path === "/api/v1/instance") {
     return send(res, 200, { uri: "localhost", title: "Mock Mastodon", version: "4.3.0" });
+  }
+  if (path === "/api/v2/instance") {
+    return send(res, 200, {
+      domain: "localhost",
+      title: "Mock Mastodon",
+      version: "4.3.0",
+      configuration: {
+        statuses: {
+          max_characters: LIMITS.characters,
+          max_media_attachments: LIMITS.images,
+          characters_reserved_per_url: LIMITS.urlLength,
+        },
+        media_attachments: {
+          supported_mime_types: LIMITS.mimeTypes,
+          image_size_limit: LIMITS.imageBytes,
+        },
+      },
+    });
   }
   if (path === "/api/v1/apps" && req.method === "POST") {
     const form = new URLSearchParams(await readBody(req));
@@ -454,19 +502,57 @@ async function mastodon(req, res, url) {
   if (!token) return send(res, 401, { error: "The access token is invalid" });
   await sleep(DELAY_MS);
 
-  if (verify) return send(res, 200, mastoAccount(token.user));
+  if (verify) return send(res, 200, mastoAccount(token.user, { self: true }));
   if (path === "/api/v2/search") {
     return send(res, 200, mastoSearch(url.searchParams.get("q") || ""));
+  }
+  if (path === "/api/v2/media" && req.method === "POST") {
+    // A multipart body, read only for the file's name and description (the bytes are not kept).
+    const body = await readBody(req);
+    const field = (name) =>
+      new RegExp(
+        `name="${name}"(?:; filename="([^"]*)")?\\r\\n(?:Content-Type: [^\\r]*\\r\\n)?\\r\\n([^]*?)\\r\\n--`,
+      ).exec(body);
+    const file = field("file");
+    const description = field("description")?.[2] ?? "";
+    // As a server that checks what it is sent: too big, or not an image it knows.
+    if (Buffer.byteLength(body) > LIMITS.imageBytes + 2000) {
+      return send(res, 422, { error: "Validation failed: File is too large" });
+    }
+    if (file?.[1]?.startsWith("bad")) {
+      return send(res, 422, { error: "Validation failed: File content type is invalid" });
+    }
+    // A file named slow* is processed in the background: 202 now, 206 once, then 200.
+    const slow = Boolean(file?.[1]?.startsWith("slow"));
+    const media = { id: `m${media_uploads.size + 1}`, type: "image", description };
+    media_uploads.set(media.id, { ...media, slow, polls: 0 });
+    activities.push({ by: token.user, type: "Media", id: media.id, file: file?.[1], description });
+    log("  media by", token.user, file?.[1]);
+    return send(res, slow ? 202 : 200, media);
+  }
+  const polled = /^\/api\/v1\/media\/([^/]+)$/.exec(path);
+  if (polled && req.method === "GET") {
+    const media = media_uploads.get(polled[1]);
+    if (!media) return send(res, 404, { error: "Record not found" });
+    media.polls += 1;
+    return send(res, media.slow && media.polls < 2 ? 206 : 200, { id: media.id });
   }
   if (path === "/api/v1/statuses" && req.method === "POST") {
     const form = new URLSearchParams(await readBody(req));
     const key = req.headers["idempotency-key"];
     if (key && posted.has(key)) return send(res, 200, posted.get(key));
+    if (countPost(form.get("status") ?? "") > LIMITS.characters) {
+      return send(res, 422, {
+        error: `Validation failed: Text character limit of ${LIMITS.characters} exceeded`,
+      });
+    }
     const status = {
       id: String(2000 + activities.length),
       content: form.get("status"),
       visibility: form.get("visibility"),
       in_reply_to_id: form.get("in_reply_to_id"),
+      language: form.get("language"),
+      media_ids: form.getAll("media_ids[]"),
     };
     if (key) posted.set(key, status);
     activities.push({ by: token.user, type: "Status", ...status });
@@ -481,6 +567,8 @@ async function mastodon(req, res, url) {
     unreblog: "Undo Announce",
     follow: "Follow",
     unfollow: "Undo Follow",
+    bookmark: "Bookmark",
+    unbookmark: "Undo Bookmark",
   };
   if (action && req.method === "POST" && kinds[action[3]]) {
     activities.push({ by: token.user, type: kinds[action[3]], object: action[2] });
@@ -506,7 +594,15 @@ async function route(req, res) {
     return send(res, 200, devIndex(), "text/html; charset=utf-8");
   if (path === "/_dev/activities") return send(res, 200, activities);
   if (path === "/_dev/reset" && req.method === "POST") {
-    for (const store of [codes, accessTokens, refreshTokens, flakyIssued, apps, posted])
+    for (const store of [
+      codes,
+      accessTokens,
+      refreshTokens,
+      flakyIssued,
+      apps,
+      posted,
+      media_uploads,
+    ])
       store.clear();
     activities.length = 0;
     flags.apiOff = false;
@@ -594,6 +690,8 @@ async function route(req, res) {
         "write:favourites",
         "write:statuses",
         "write:follows",
+        "write:bookmarks",
+        "write:media",
       ],
       authorization_response_iss_parameter_supported: true,
       client_id_metadata_document_supported: flags.cimd,

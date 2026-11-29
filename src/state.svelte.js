@@ -3,8 +3,20 @@
 
 import { tick } from "svelte";
 import { currentId, otherIds, selectAccount } from "./lib/accounts.js";
-import { activityKey, backendFor } from "./lib/backend.js";
-import { ACTIONS, DRAFT_KEY } from "./lib/constants.js";
+import { activityKey, backendFor, can } from "./lib/backend.js";
+import {
+  countCharacters,
+  imageProblem,
+  isImage,
+  LANGUAGE_KEY,
+  MAX_IMAGES,
+  startingLanguage,
+  startingVisibility,
+  stricterVisibility,
+  VISIBILITIES,
+  withLink,
+} from "./lib/compose.js";
+import { ACTIONS, DRAFTS_KEY, TAB_KEY } from "./lib/constants.js";
 import { repostable } from "./lib/discovery.js";
 import { Problem, problemOf } from "./lib/problem.js";
 import { isStale, refreshProfile } from "./lib/refresh.js";
@@ -12,6 +24,7 @@ import { setRequestSignal } from "./lib/signal.js";
 import { authorize, completeSignIn } from "./lib/signin.js";
 import { readStore, resetStore, STORE_KEY, saveStore, useStore, withAccount } from "./lib/store.js";
 import { checkSupport } from "./lib/support.js";
+import { randomString } from "./lib/token.js";
 import { httpsUrl, sharedLink } from "./lib/url.js";
 
 // Each message section has a status line (always in the page, so it is announced) and a slot for
@@ -22,9 +35,33 @@ export const SLOTS = {
   actions: { status: "action-status", error: "action-error" },
   sheet: { status: "sheet-status", error: "sheet-error" },
   reply: { status: "reply-status", error: "reply-error" },
+  post: { status: "post-status", error: "post-error" },
   reauth: { status: "reauth-status", error: "reauth-error" },
 };
 const EMPTY = { status: "", problem: null };
+// A draft is what a composer holds: the words and the images.
+// `key` is the idempotency key of a send in flight or just failed: it stays until the draft changes, so
+// sending the same draft again can't post it twice.
+const blankDraft = () => ({ text: "", images: [], key: null });
+const TABS = ["react", "post"];
+const REACH_VALUES = VISIBILITIES.map((choice) => choice.value);
+
+function savedTab() {
+  try {
+    const saved = localStorage.getItem(TAB_KEY);
+    return TABS.includes(saved) ? saved : "react";
+  } catch {
+    return "react";
+  }
+}
+
+function savedLanguage() {
+  try {
+    return localStorage.getItem(LANGUAGE_KEY);
+  } catch {
+    return null;
+  }
+}
 // A second switch this soon after one is a double tap on circles that have just traded places.
 const SWITCH_GUARD = 400;
 
@@ -50,7 +87,16 @@ class AppState {
   accountValue = $state.raw("");
   accountInvalid = $state.raw(false);
   profileLinkMode = $state.raw(false);
-  replyText = $state.raw("");
+
+  // The two things to do, as tabs: "react" (open a post or profile and act on it, replying included) and
+  // "post" (a new post, with no reference). Both panels stay in the page, so a draft and the loaded post
+  // survive a switch. A reply and a new post each keep their own draft.
+  tab = $state.raw("react");
+  replyOpen = $state.raw(false);
+  drafts = $state.raw({ reply: blankDraft(), post: blankDraft() });
+  composeLanguage = $state.raw(startingLanguage(savedLanguage(), navigator.languages));
+  // Who can see a new post; null means the account's own setting.
+  postVisibility = $state.raw(null);
 
   // The running task, if any: controls are off and the pressed button says what it is doing.
   // `showProgress` and `slow` turn on after a delay, so a quick request shows nothing extra.
@@ -63,7 +109,6 @@ class AppState {
   done = $state.raw({});
 
   accountsOpen = $state.raw(false);
-  replyOpen = $state.raw(false);
   removing = $state.raw(null);
 
   get busy() {
@@ -103,7 +148,7 @@ class AppState {
         return this.unsupported.heading;
       case "loaded":
       case "ready":
-        return "Open a post or profile";
+        return this.tab === "post" ? "New post" : "Open a post or profile";
       default:
         return "Connect account";
     }
@@ -216,13 +261,16 @@ async function focusProblem(section) {
   byId(SLOTS[section].error)?.querySelector("[role=alert]")?.focus();
 }
 
-// After a task, focus must not fall to the page behind a sheet or onto a control that is off.
+// After a task, focus must not fall to the page behind the Accounts sheet or onto a control that is off.
 export async function settleFocus() {
   await tick();
   const active = document.activeElement;
   if (active && active !== document.body && !active.matches(":disabled")) return;
-  if (app.replyOpen) focusFirst(byId("reply-text"));
-  else if (!app.accountsOpen) {
+  if (app.accountsOpen) return;
+  // The visible panel's field first: the other panel is hidden and can't take focus.
+  if (app.tab === "post") focusFirst(byId("post-text"));
+  else if (app.replyOpen) focusFirst(byId("reply-text"));
+  else {
     const enabled = [...document.querySelectorAll("#action-controls button:not(:disabled)")];
     focusFirst(...enabled, byId("post-url"), byId("account-active"));
   }
@@ -230,13 +278,54 @@ export async function settleFocus() {
 
 // --- Accounts and the page address -------------------------------------------------------------------
 
+// The account the drafts were last written for.
+let draftsFor = null;
+
 function refresh() {
   const store = readStore();
   app.accounts = Object.values(store.accounts);
   const selected = currentId(store);
   app.current = app.accounts.find((account) => account.actor === selected) ?? null;
   app.others = otherIds(store);
+  if (app.current?.actor !== draftsFor) {
+    draftsFor = app.current?.actor ?? null;
+    adaptDrafts();
+  }
   return app.current;
+}
+
+// A new account has its own limits and may not take images, or send a visibility that was chosen. Nothing is
+// dropped silently: what can't be used is removed or reset, and the Post tab says so. A choice of who sees a
+// post is kept when the new account can send it.
+function adaptDrafts() {
+  setDrafts({
+    reply: { ...app.drafts.reply, key: null },
+    post: { ...app.drafts.post, key: null },
+  });
+  if (!app.current) {
+    app.postVisibility = null;
+    return;
+  }
+  if (app.postVisibility && !allowedVisibilities().includes(app.postVisibility)) {
+    app.postVisibility = null;
+    setMessage("post", {
+      status: "Who can see it was reset: this account’s server can’t send that.",
+    });
+  }
+  const room = can(app.current, "images") ? maxImages() : 0;
+  let removed = 0;
+  const trimmed = (draft) => {
+    const kept = draft.images.filter((image) => !imageProblem(image.file, limits())).slice(0, room);
+    removed += draft.images.length - kept.length;
+    return { ...draft, images: kept };
+  };
+  const reply = trimmed(app.drafts.reply);
+  const post = trimmed(app.drafts.post);
+  if (!removed) return;
+  setDrafts({ reply, post });
+  setMessage("post", {
+    status: `${removed === 1 ? "An image was" : `${removed} images were`} removed: this account’s server can’t take ${removed === 1 ? "it" : "them"}.`,
+  });
 }
 
 // Accounts already refreshed, or being refreshed, since the page loaded.
@@ -251,8 +340,12 @@ function showRefreshed(actorId) {
   }
   const saved = readStore().accounts[actorId];
   if (!saved) return;
+  // The photo, and what the composer starts from (the account's default visibility and the server's limits),
+  // which move nothing on screen under a post; a choice already made in a draft is not touched.
   app.accounts = app.accounts.map((account) =>
-    account.actor === actorId ? { ...account, avatar: saved.avatar } : account,
+    account.actor === actorId
+      ? { ...account, avatar: saved.avatar, visibility: saved.visibility, limits: saved.limits }
+      : account,
   );
   app.current = app.accounts.find((account) => account.actor === app.current?.actor) ?? null;
 }
@@ -288,7 +381,8 @@ function dropTargetParam() {
 function resetPreview(keepMessages = false) {
   app.resolved = null;
   app.replyOpen = false;
-  app.replyText = "";
+  // A reply belongs to its post; a new post does not.
+  setDrafts({ ...app.drafts, reply: blankDraft() });
   clearMessages("reply");
   if (!keepMessages) {
     clearMessages("actions");
@@ -360,15 +454,14 @@ async function runTask(
     const previous = app.current?.actor;
     try {
       const selected = refresh();
-      // A reply keeps its draft and its sheet when the session ends; the person decides what next.
+      // A draft is kept when its own session ends: Reconnect saves it for the return.
       const keepDraft =
-        section === "reply" &&
-        app.replyOpen &&
+        (section === "reply" || section === "post") &&
         selected?.needsReauth &&
         previous === selected.actor;
       if (!keepDraft && (selected?.needsReauth || previous !== selected?.actor)) resetPreview(true);
       // The session-ended screen says it already; don't repeat it as this task's error.
-      if (failure?.sessionEnded && !keepDraft) clearMessages(section);
+      if (failure?.sessionEnded) clearMessages(section);
     } catch {
       resetPreview(true);
     }
@@ -469,6 +562,7 @@ export async function submitSignIn() {
 export function reauthenticate() {
   const account = app.current;
   if (!account) return;
+  flushDrafts();
   void runTask(
     "reauth",
     "",
@@ -609,6 +703,8 @@ export async function confirmRemove() {
   if (!removed) return;
   if (!app.current) {
     app.accountsOpen = false;
+    // Drafts are kept for an account; with none left they would only be shown to whoever signs in next.
+    forgetDrafts();
     return;
   }
   await tick();
@@ -641,7 +737,7 @@ export async function findTarget({ keepNotice = false } = {}) {
   if (!keepNotice) clearMessages("actions");
   clearMessages("reply");
   app.replyOpen = false;
-  app.replyText = "";
+  setDrafts({ ...app.drafts, reply: blankDraft() });
   app.targetInvalid = false;
   app.targetDescribedBy = null;
   const target = httpsUrl(app.targetValue.trim());
@@ -667,6 +763,7 @@ export async function findTarget({ keepNotice = false } = {}) {
       app.resolved = object;
       app.resolvedFor = target.href;
       loadedFor.set(actorId, { href: target.href, object });
+      adoptHeldReply();
     },
     {
       key: "open",
@@ -674,6 +771,11 @@ export async function findTarget({ keepNotice = false } = {}) {
       announce: `Loading ${target.hostname}…`,
       cancellable: true,
       title: "Couldn’t open this link",
+      // A link that may be an ordinary web page can still be posted, as words.
+      actions: (problem) =>
+        problem.postLink
+          ? [{ label: "Write a post with this link", run: () => writeWithLink(problem.postLink) }]
+          : [],
     },
   );
   if (found) return;
@@ -719,48 +821,33 @@ export function onTargetPaste(event) {
 
 // --- Actions -----------------------------------------------------------------------------------------
 
-// Like, repost, follow and reply all end here. The target and account are captured up front, so a
+// Like, repost, bookmark and follow end here. The target and account are captured up front, so a
 // slow response is recorded against the link and account it was sent for, even if the page moved on.
-export async function perform(action, text = "") {
+export async function perform(action) {
   if (!app.resolved || !app.current || app.busy) return;
   const actorId = app.current.actor;
   const object = app.resolved;
   const labels = ACTIONS[action];
-  const inSheet = action === "reply";
-  const section = inSheet ? "reply" : "actions";
-  let message = "";
-  const sent = await runTask(
-    section,
+  await runTask(
+    "actions",
     "",
     async () => {
       const result = await withSession(actorId, (account, renew) =>
-        backendFor(account).act(account, action, object, text, renew),
+        backendFor(account).act(account, action, object, renew),
       );
       app.done = { ...app.done, [activityKey(actorId, object, action)]: result };
       const same = app.current?.actor === actorId && app.resolved === object;
-      if (!same) {
-        message = `${labels.noun} sent for the earlier link.`;
-        return inSheet ? "" : message;
-      }
-      message = `${labels.sent} as @${app.current.handle}.`;
-      if (inSheet) return "";
+      if (!same) return `${labels.noun} sent for the earlier link.`;
+      const message = `${labels.sent} as @${app.current.handle}.`;
       // The button now reads as done and presses back to undo; say so only when it can't.
       return result.undo ? message : `${message} This server doesn’t allow undo from here.`;
     },
     {
-      key: inSheet ? "reply-send" : `act:${action}`,
+      key: `act:${action}`,
       busyLabel: labels.doing,
       title: `Couldn’t ${labels.verb}.`,
-      actions: (failure) =>
-        failure.sessionEnded && inSheet ? [{ label: "Reconnect", run: signInFromReply }] : [],
     },
   );
-  if (sent && inSheet && message) {
-    app.replyText = "";
-    app.replyOpen = false;
-    setMessage("actions", { status: message });
-  }
-  if (!sent && inSheet && app.replyOpen) void focusProblem("reply");
   void settleFocus();
 }
 
@@ -788,47 +875,366 @@ export async function undoLast(action) {
   void settleFocus();
 }
 
+// --- Tabs ----------------------------------------------------------------------------------------------
+
+/** Shows a tab and remembers it for the next visit. Both panels stay in the page. */
+export function selectTab(name) {
+  if (!TABS.includes(name)) return;
+  app.tab = name;
+  try {
+    localStorage.setItem(TAB_KEY, name);
+  } catch {
+    // The tab then lasts until the page closes.
+  }
+}
+
+// --- The composers -------------------------------------------------------------------------------------
+// "reply" answers the loaded post and opens under its actions; "post" is a new post, always open in its tab.
+
+// Any change to a draft ends the idempotency key of an earlier send, unless the change is the key itself.
+function patchDraft(mode, patch) {
+  setDrafts({ ...app.drafts, [mode]: { ...app.drafts[mode], key: null, ...patch } });
+}
+
+// The drafts' words are kept in this browser as they are typed, so a reload, a discarded tab or another app
+// in front for a while loses nothing. Images can't be kept; their number is, so the page can say so.
+let persistTimer = 0;
+// Not before the saved drafts have been read at start-up, or an empty draft would overwrite them.
+let draftsReady = false;
+
+// Whether this page changed its drafts since it last saved them. A page that changed nothing (a second tab, a
+// reload) never writes, so it can't overwrite or delete what another tab saved.
+let draftsDirty = false;
+
+function setDrafts(next) {
+  app.drafts = next;
+  draftsDirty = true;
+  if (draftsReady) {
+    clearTimeout(persistTimer);
+    persistTimer = setTimeout(flushDrafts, 400);
+  }
+}
+
+// A saved reply draft waiting for its post to open. It stays in storage until that post opens, or another does.
+let heldReply = null;
+
+/**
+ * Saves the drafts now (before leaving the page); saves nothing for an empty draft. A draft keeps its
+ * idempotency key, so a resend after a reload can't post twice, and a post its chosen visibility.
+ */
+export function flushDrafts() {
+  clearTimeout(persistTimer);
+  if (!draftsReady || !draftsDirty) return;
+  draftsDirty = false;
+  const { reply, post } = app.drafts;
+  const saved = {};
+  if (reply.text.trim() || reply.images.length) {
+    saved.reply = {
+      target: app.resolvedFor,
+      text: reply.text,
+      images: reply.images.length,
+      key: reply.key,
+    };
+  } else if (heldReply) {
+    saved.reply = heldReply;
+  }
+  if (post.text.trim() || post.images.length) {
+    saved.post = {
+      text: post.text,
+      images: post.images.length,
+      key: post.key,
+      visibility: app.postVisibility,
+    };
+  }
+  try {
+    if (Object.keys(saved).length) localStorage.setItem(DRAFTS_KEY, JSON.stringify(saved));
+    else localStorage.removeItem(DRAFTS_KEY);
+  } catch {
+    // The drafts then last until the page closes.
+  }
+}
+
+/** The drafts saved by an earlier visit, checked for shape; nothing for a missing or damaged record. */
+function readSavedDrafts() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DRAFTS_KEY)) ?? {};
+    const keep = (draft) =>
+      typeof draft?.text === "string" && (draft.text.trim() || draft.images > 0)
+        ? {
+            target: String(draft.target ?? ""),
+            text: draft.text,
+            images: Number(draft.images) || 0,
+            key: typeof draft.key === "string" && draft.key.length <= 200 ? draft.key : null,
+            visibility: REACH_VALUES.includes(draft.visibility) ? draft.visibility : null,
+          }
+        : null;
+    return { reply: keep(saved.reply), post: keep(saved.post) };
+  } catch {
+    return { reply: null, post: null };
+  }
+}
+
+/** What the account's API can send for who sees a new post. */
+const allowedVisibilities = () =>
+  backendFor(app.current)?.visibilities?.(app.current) ?? ["public"];
+
+/** Who can see a new post: the choice made, else the account's own, else the backend's careful default. */
+export function postVisibility() {
+  const allowed = allowedVisibilities();
+  if (allowed.includes(app.postVisibility)) return app.postVisibility;
+  return startingVisibility(
+    app.current?.visibility,
+    allowed,
+    backendFor(app.current)?.defaultVisibility ?? "public",
+  );
+}
+
+/**
+ * Who can see a reply: never wider than the post it answers, and never wider than the account's own
+ * setting (as Mastodon's composer does), so someone who keeps their posts to followers doesn't publish a
+ * reply to a public post by tapping Send.
+ */
+export function replyVisibility() {
+  const own = allowedVisibilities().includes(app.current?.visibility)
+    ? app.current.visibility
+    : undefined;
+  return stricterVisibility(app.resolved?.visibility, own);
+}
+
+/** The choices of who can see a new post that the account's API can send. */
+export const visibilityChoices = () =>
+  VISIBILITIES.filter((choice) => allowedVisibilities().includes(choice.value));
+
+export function setPostVisibility(value) {
+  app.postVisibility = value;
+  patchDraft("post", {});
+}
+
+/** True when the API of the account in use takes images. */
+export const canAttachImages = () => can(app.current, "images");
+
+/** What the account's server limits in a post, when it has said (Mastodon-compatible servers do). */
+const limits = () => app.current?.limits;
+
+/** The most images a post holds on the account's server. */
+export const maxImages = () => limits()?.images ?? MAX_IMAGES;
+
+/**
+ * How many characters a draft counts as against the server's limit, or null when the server states no
+ * limit (ActivityPub has none). A reply counts the author's mention that opens it.
+ */
+export function characters(mode) {
+  const max = limits()?.characters;
+  if (!max) return null;
+  const mention = mode === "reply" && app.resolved?.author ? `${app.resolved.mention} ` : "";
+  return { used: countCharacters(`${mention}${app.drafts[mode].text}`, limits()?.urlLength), max };
+}
+
+/** Whether a draft is past the server's limit, so sending it would only be refused. */
+export function overLimit(mode) {
+  const count = characters(mode);
+  return count ? count.used > count.max : false;
+}
+
 export async function openReply() {
+  if (app.busy || !app.resolved) return;
   clearMessages("reply");
   app.replyOpen = true;
   await tick();
-  byId("reply-text")?.focus();
+  const field = byId("reply-text");
+  field?.focus();
+  field?.setSelectionRange(field.value.length, field.value.length);
 }
 
-export function sendReply() {
-  const text = app.replyText.trim();
-  if (text) void perform("reply", text);
-}
-
-// Keeps a reply draft across the redirect to the server's sign-in page.
-function signInFromReply() {
-  const text = app.replyText;
-  if (text.trim()) {
-    try {
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ target: app.targetValue, text }));
-    } catch {
-      // Without session storage the draft stays only until the page unloads.
-    }
-  }
+/** Closes the reply form, keeping its draft, and gives focus back to Reply. */
+export async function closeReply() {
+  if (app.busy) return;
   app.replyOpen = false;
-  reauthenticate();
+  await tick();
+  focusFirst(byId("write-reply"));
 }
 
-function restoreDraft() {
-  let draft = null;
+/** Opens the Post tab with `link` added to the text, from a link that isn't a Fediverse post. */
+async function writeWithLink(link) {
+  patchDraft("post", { text: withLink(app.drafts.post.text, link) });
+  selectTab("post");
+  await tick();
+  const field = byId("post-text");
+  field?.focus();
+  field?.setSelectionRange(field.value.length, field.value.length);
+}
+
+export function onComposeInput(mode, text) {
+  patchDraft(mode, { text });
+}
+
+export function setLanguage(code) {
+  app.composeLanguage = code;
+  patchDraft("reply", {});
+  patchDraft("post", {});
   try {
-    draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY));
-    sessionStorage.removeItem(DRAFT_KEY);
+    localStorage.setItem(LANGUAGE_KEY, code);
   } catch {
-    // A damaged draft is dropped.
+    // The choice then lasts until the page closes.
   }
-  if (app.resolved && draft?.target === app.targetValue && typeof draft.text === "string") {
-    app.replyText = draft.text;
-    setMessage("actions", { status: "Reply draft restored." });
+}
+
+let imageCount = 0;
+
+/**
+ * Adds the picked files as images, up to what the server's post holds, and says what was left out: what
+ * isn't an image, what is too big or of a kind the server doesn't take (when it has said), and what
+ * wouldn't fit.
+ */
+export function addImages(mode, files) {
+  const picked = [...files];
+  const images = picked.filter(isImage);
+  const notes = [];
+  const usable = images.filter((file) => {
+    const problem = imageProblem(file, limits());
+    if (problem) notes.push(problem);
+    return !problem;
+  });
+  const room = maxImages() - app.drafts[mode].images.length;
+  const added = usable.slice(0, room).map((file) => {
+    imageCount += 1;
+    return { key: imageCount, file, alt: "" };
+  });
+  if (added.length) patchDraft(mode, { images: [...app.drafts[mode].images, ...added] });
+  if (usable.length > room) notes.push(`A post holds ${maxImages()} images at most.`);
+  if (images.length < picked.length) notes.push("Only images can be added.");
+  clearMessages(mode);
+  if (notes.length) setMessage(mode, { status: notes.join(" ") });
+}
+
+export async function removeImage(mode, key) {
+  patchDraft(mode, { images: app.drafts[mode].images.filter((image) => image.key !== key) });
+  clearMessages(mode);
+  await tick();
+  byId(`${mode}-add-image`)?.focus();
+}
+
+export function describeImage(mode, key, alt) {
+  patchDraft(mode, {
+    images: app.drafts[mode].images.map((image) => (image.key === key ? { ...image, alt } : image)),
+  });
+}
+
+/** Whether a draft has anything to send: words, or an image. */
+export const draftReady = (mode) =>
+  !overLimit(mode) &&
+  (Boolean(app.drafts[mode].text.trim()) ||
+    (canAttachImages() && app.drafts[mode].images.length > 0));
+
+/** Sends a draft as a reply or a new post. The draft goes, and a reply's form closes, only once sent. */
+export async function sendCompose(mode) {
+  if (app.busy || !app.current || !draftReady(mode)) return;
+  const draft = app.drafts[mode];
+  const { text } = draft;
+  const images = canAttachImages() ? draft.images : [];
+  const reply = mode === "reply" ? app.resolved : null;
+  if (mode === "reply" && !reply) return;
+  // The same draft sent again after an unclear answer carries the same key, so it can't post twice.
+  const idempotencyKey = draft.key ?? randomString();
+  patchDraft(mode, { key: idempotencyKey });
+  const visibility = mode === "post" ? postVisibility() : replyVisibility();
+  const actorId = app.current.actor;
+  const labels = ACTIONS[mode];
+  let message = "";
+  const sent = await runTask(
+    mode,
+    "",
+    async () => {
+      await withSession(actorId, (account, renew) =>
+        backendFor(account).compose(
+          account,
+          {
+            text,
+            language: app.composeLanguage,
+            images,
+            reply,
+            idempotencyKey,
+            visibility,
+          },
+          renew,
+        ),
+      );
+      const reach = VISIBILITIES.find((choice) => choice.value === visibility)?.label.toLowerCase();
+      message =
+        app.current?.actor === actorId
+          ? `${labels.sent} as @${app.current.handle} (${reach}).`
+          : `${labels.noun} sent for the earlier account.`;
+      // A reply's form closes and the message goes to the actions; a post's stays in its own tab.
+      return mode === "post" ? message : "";
+    },
+    {
+      key: `${mode}-send`,
+      busyLabel: labels.doing,
+      title: `Couldn’t ${labels.verb}.`,
+    },
+  );
+  if (sent) {
+    setDrafts({ ...app.drafts, [mode]: blankDraft() });
+    if (mode === "reply") {
+      app.replyOpen = false;
+      setMessage("actions", { status: message });
+    }
+  } else if (mode === "post" || app.replyOpen) void focusProblem(mode);
+  void settleFocus();
+}
+
+const missingImages = (count) =>
+  count
+    ? ` ${count === 1 ? "Its image wasn’t" : `Its ${count} images weren’t`} kept: add ${count === 1 ? "it" : "them"} again.`
+    : "";
+
+/**
+ * Puts a saved post draft back at once, before anything is looked up, with the visibility chosen when the
+ * account can send it, and says so (and says when images weren't kept). A saved reply draft is only held:
+ * it belongs to a post that has to open first.
+ */
+function restoreSavedDrafts(saved) {
+  if (saved.post) {
+    patchDraft("post", { text: saved.post.text, key: saved.post.key });
+    if (allowedVisibilities().includes(saved.post.visibility)) {
+      app.postVisibility = saved.post.visibility;
+    }
+    setMessage("post", { status: `Post draft restored.${missingImages(saved.post.images)}` });
+  }
+  heldReply = saved.reply;
+}
+
+/**
+ * Gives the held reply draft back when its post opens; opening another post drops it, as it was written
+ * for a different one. A post that didn't open (a slow or failing server, a reconnect) leaves it held, in
+ * storage, for the next visit.
+ */
+function adoptHeldReply() {
+  if (!heldReply || !app.resolved) return;
+  if (heldReply.target === app.resolvedFor) {
+    patchDraft("reply", { text: heldReply.text, key: heldReply.key });
+    setMessage("actions", {
+      status: `Reply draft restored.${missingImages(heldReply.images)}`,
+    });
+  }
+  heldReply = null;
+}
+
+/** Forgets every draft, in the page and in this browser: the last account was removed, or all data reset. */
+function forgetDrafts() {
+  heldReply = null;
+  clearTimeout(persistTimer);
+  setDrafts({ reply: blankDraft(), post: blankDraft() });
+  app.postVisibility = null;
+  try {
+    localStorage.removeItem(DRAFTS_KEY);
+  } catch {
+    // Nothing was saved.
   }
 }
 
 export function resetData() {
+  forgetDrafts();
   resetStore();
   location.reload();
 }
@@ -855,22 +1261,34 @@ function onStorage(event) {
 async function run() {
   app.unsupported = checkSupport();
   if (app.unsupported) return;
+  const savedDrafts = readSavedDrafts();
   refresh();
+  // A saved post draft needs no lookup, so it is back before the first paint; a saved reply waits for its post.
+  restoreSavedDrafts(savedDrafts);
   window.addEventListener("storage", onStorage);
+  // Leaving the page must not lose the last words typed.
+  window.addEventListener("pagehide", flushDrafts);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushDrafts();
+  });
 
   const callback = new URL(location.href);
   // The Shortcut sends `url`; the Android share target may send the link inside `text`.
   const shared = sharedLink(callback.searchParams);
   const pasteShortcut = callback.searchParams.get("via") === "shortcut-paste";
+  const wantsPost = callback.searchParams.get("tab") === "post";
   const oauthParams = ["code", "state", "error", "error_description", "error_uri", "iss"];
   const params = ["code", "state", "error"].some((key) => callback.searchParams.has(key))
     ? new URLSearchParams(callback.search)
     : null;
   if (params) for (const key of oauthParams) callback.searchParams.delete(key);
   callback.searchParams.delete("via");
+  callback.searchParams.delete("tab");
   for (const key of ["text", "title"]) callback.searchParams.delete(key);
   if (params || callback.href !== location.href)
     history.replaceState(history.state, "", callback.href);
+  // A link opens React; the home-screen shortcut opens Post; otherwise the tab last used.
+  app.tab = shared || pasteShortcut ? "react" : wantsPost ? "post" : savedTab();
   if (shared) setTarget(shared, Boolean(history.state?.local));
   if (params) {
     // With an account already connected the sign-in form lives in the accounts sheet, so a failed
@@ -898,7 +1316,9 @@ async function run() {
     app.accountsOpen = false;
   }
   if (app.targetValue && app.current && !app.current.needsReauth) await findTarget();
-  restoreDraft();
+  adoptHeldReply();
+  draftsReady = true;
+  flushDrafts();
   // The Android home-screen shortcut: reading the clipboard needs a tap, so only bring Paste forward.
   if (pasteShortcut && !shared && app.current && !app.current.needsReauth) {
     await tick();
@@ -919,5 +1339,9 @@ export function start() {
     })
     .catch((error) => {
       showProblem("auth", error, "Something went wrong");
+    })
+    .finally(() => {
+      // Drafts typed from here on are kept, even if start-up ended early.
+      draftsReady = true;
     });
 }
