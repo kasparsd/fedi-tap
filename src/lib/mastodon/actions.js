@@ -144,12 +144,14 @@ async function upload(account, image, renew) {
 }
 
 /**
- * Sends a reply (to `draft.reply`) or a new public post: plain text, the images uploaded first, and
- * the language when one is set. A reply keeps the visibility of the post it answers, and opens with
- * the author's mention. The result says nothing can be undone.
+ * Sends a reply (to `draft.reply`) or a new post: plain text, the images uploaded first, and the
+ * language when one is set. A reply keeps the visibility of the post it answers, and opens with the
+ * author's mention; a new post has the visibility chosen (public when none). The idempotency key belongs
+ * to the draft, so sending the same draft again after an unclear answer can't post it twice. The result
+ * says nothing can be undone.
  */
 export async function compose(account, draft, renew) {
-  const { text = "", language = "", images = [], reply = null } = draft;
+  const { text = "", language = "", images = [], reply = null, visibility = "public" } = draft;
   if (!text.trim() && images.length === 0) throw new Error("Write something first.");
   const mediaIds = [];
   for (const image of images) mediaIds.push(await upload(account, image, renew));
@@ -157,7 +159,7 @@ export async function compose(account, draft, renew) {
     status: reply
       ? replyText(text, reply.author ? reply.mention : "")
       : text.replace(/\r\n?/g, "\n").trim(),
-    visibility: reply ? reply.visibility : "public",
+    visibility: reply ? reply.visibility : visibility,
   });
   if (reply) form.set("in_reply_to_id", reply.statusId);
   if (language) form.set("language", language);
@@ -166,7 +168,7 @@ export async function compose(account, draft, renew) {
     await post(
       account,
       "/api/v1/statuses",
-      { form, headers: { "Idempotency-Key": randomString() } },
+      { form, headers: { "Idempotency-Key": draft.idempotencyKey || randomString() } },
       renew,
     );
   } catch (failure) {

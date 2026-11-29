@@ -107,6 +107,16 @@ describe("makeActivity", () => {
     expect(activity.object.tag).toBeUndefined();
   });
 
+  it("addresses a new post by who may see it, and refuses what it can't address", () => {
+    const note = (visibility, who = account) => makeNote({ text: "Hi", visibility }, who).object;
+    expect(note("public")).toMatchObject({ to: [PUBLIC], cc: [account.followers] });
+    expect(note("unlisted")).toMatchObject({ to: [account.followers], cc: [PUBLIC] });
+    expect(note("private")).toMatchObject({ to: [account.followers], cc: [] });
+    expect(() => note("direct")).toThrow("can’t address");
+    expect(() => note("private", {})).toThrow("can’t address");
+    expect(() => note("unlisted", {})).toThrow("can’t address");
+  });
+
   it("sets no language and no tags when there are none", () => {
     const { object } = makeNote({ text: "Hi" }, account);
     expect(object.contentMap).toBeUndefined();

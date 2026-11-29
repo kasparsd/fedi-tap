@@ -1,5 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { action, mockUrl, openLink, received, resetMock, signIn } from "../helpers.js";
+import {
+  action,
+  addAccount,
+  circle,
+  mockUrl,
+  openLink,
+  profileLink,
+  received,
+  resetMock,
+  signIn,
+} from "../helpers.js";
 
 // "mario" is a Mastodon-API account on the mock (bookmarks, images); "alice" uses the ActivityPub API.
 test.beforeEach(({ page }) => resetMock(page));
@@ -141,7 +151,7 @@ test.describe("post", () => {
     await tab(page, "Post").click();
     await expect(page.locator("#post-text")).toHaveValue("");
     await expect(page.locator("#post-send")).toBeDisabled();
-    await expect(page.locator("#post-note")).toHaveText("Posts are public.");
+    await expect(page.locator("#post-note")).toContainText("public timelines");
     await page.fill("#post-text", "Hello fediverse");
     await page.selectOption("#post-language", "lv");
     await page.click("#post-send");
@@ -155,6 +165,7 @@ test.describe("post", () => {
       in_reply_to_id: null,
       media_ids: [],
     });
+    await expect(page.locator("#post-status")).toContainText("(public)");
     await expect(page.locator("#post-text")).toHaveValue("");
     await expect(page.locator("#post-text")).toBeFocused();
   });
@@ -270,5 +281,151 @@ test.describe("images", () => {
       in_reply_to_id: "1001",
       media_ids: ["m1"],
     });
+  });
+});
+
+test.describe("who can see a new post", () => {
+  test("starts from the account's own setting, and the choice is what is sent", async ({
+    page,
+  }) => {
+    await signIn(page, "quiet");
+    await page.click("#tab-post");
+    await expect(page.locator("#post-visibility")).toHaveValue("private");
+    await expect(page.locator("#post-note")).toHaveText("Only your followers can see it.");
+    await page.fill("#post-text", "For followers");
+    await page.click("#post-send");
+    await expect(page.locator("#post-status")).toContainText("(followers only)");
+    await page.fill("#post-text", "For everyone nearby");
+    await page.selectOption("#post-visibility", "unlisted");
+    await expect(page.locator("#post-note")).toContainText("out of public timelines");
+    await page.click("#post-send");
+    await expect(page.locator("#post-status")).toContainText("(unlisted)");
+    const [first, second] = await received(page);
+    expect(first.visibility).toBe("private");
+    expect(second.visibility).toBe("unlisted");
+  });
+
+  test("an ActivityPub account offers only what it can address", async ({ page }) => {
+    await signIn(page, "alice");
+    await page.click("#tab-post");
+    await expect(page.locator("#post-visibility option")).toHaveText([
+      "Public",
+      "Unlisted",
+      "Followers only",
+    ]);
+    await page.fill("#post-text", "To my followers");
+    await page.selectOption("#post-visibility", "private");
+    await page.click("#post-send");
+    await expect(page.locator("#post-status")).toContainText("(followers only)");
+    const [create] = await received(page);
+    expect(create.to).toEqual([`${profileLink(page, "alice")}/followers`]);
+    expect(create.cc).toEqual([]);
+  });
+
+  test("a Mastodon-API account offers all four", async ({ page }) => {
+    await signIn(page, "mario");
+    await page.click("#tab-post");
+    await expect(page.locator("#post-visibility option")).toHaveCount(4);
+  });
+
+  test("the Post form names the account that will post", async ({ page }) => {
+    await signIn(page, "mario");
+    await page.click("#tab-post");
+    await expect(page.locator("#post-context")).toHaveText("As @mario@localhost.");
+  });
+});
+
+test.describe("drafts and accounts", () => {
+  test("images an account can't take are removed when switching to it, and said", async ({
+    page,
+  }) => {
+    await signIn(page, "mario");
+    await addAccount(page, "alice");
+    await circle(page, "mario").click();
+    await page.click("#tab-post");
+    await page.setInputFiles("#post-file", image("cat.png"));
+    await expect(page.locator("#post-images li")).toHaveCount(1);
+    // A second switch this soon after the first is taken for a double tap.
+    await page.waitForTimeout(500);
+    await circle(page, "alice").click();
+    await expect(page.locator("#account-active")).toHaveAccessibleName(/^alice@/);
+    await expect(page.locator("#post-images")).toHaveCount(0);
+    await expect(page.locator("#post-add-image")).toHaveCount(0);
+    await expect(page.locator("#post-status")).toContainText("Images were removed");
+    // Nothing left to send: an image-only draft doesn't enable Post.
+    await expect(page.locator("#post-send")).toBeDisabled();
+  });
+
+  test("the words of a post draft survive a reload, and the page says what wasn't kept", async ({
+    page,
+  }) => {
+    await signIn(page, "mario");
+    await page.click("#tab-post");
+    await page.fill("#post-text", "A long draft I would hate to lose");
+    await page.setInputFiles("#post-file", image("cat.png"));
+    await page.waitForTimeout(700);
+    expect(await page.evaluate(() => localStorage.getItem("feditap.drafts"))).toContain(
+      "A long draft",
+    );
+    await page.reload();
+    await expect(page.locator("#post-text")).toHaveValue("A long draft I would hate to lose");
+    await expect(page.locator("#post-status")).toHaveText(
+      "Post draft restored. Its image wasn’t kept: add it again.",
+    );
+    // Sending clears what was kept.
+    await page.click("#post-send");
+    await expect(page.locator("#post-status")).toContainText("Posted as @mario");
+    await page.reload();
+    await expect(page.locator("#post-text")).toHaveValue("");
+    await expect(page.locator("#post-status")).toHaveText("");
+  });
+
+  test("a reply draft returns for its own post only", async ({ page }) => {
+    await signIn(page, "mario");
+    await openLink(page, "/notes/1");
+    await action(page, "Reply").click();
+    await page.fill("#reply-text", "My reply, mid-thought");
+    await page.waitForTimeout(700);
+    await page.reload();
+    await expect(page.locator("#target-card")).toBeVisible();
+    await expect(page.locator("#action-status")).toHaveText("Reply draft restored.");
+    await action(page, "Reply").click();
+    await expect(page.locator("#reply-text")).toHaveValue("My reply, mid-thought");
+    // Another post doesn't get it.
+    await page.keyboard.press("Escape");
+    await page.fill("#post-url", mockUrl(page, "/notes/3"));
+    await page.click("#open-link");
+    await expect(page.locator("#target-card")).toBeVisible();
+    await action(page, "Reply").click();
+    await expect(page.locator("#reply-text")).toHaveValue("");
+  });
+});
+
+test.describe("sending", () => {
+  test("focus lands in the Post field after posting while a reply form is open", async ({
+    page,
+  }) => {
+    await signIn(page, "mario");
+    await openLink(page, "/notes/1");
+    await action(page, "Reply").click();
+    await tab(page, "Post").click();
+    await page.fill("#post-text", "From the other tab");
+    await page.click("#post-send");
+    await expect(page.locator("#post-status")).toContainText("Posted as @mario");
+    await expect(page.locator("#post-text")).toBeFocused();
+  });
+
+  test("waits for an image the server is still processing", async ({ page }) => {
+    await signIn(page, "mario");
+    await tab(page, "Post").click();
+    await page.fill("#post-text", "Slow picture");
+    await page.setInputFiles("#post-file", image("slow.png"));
+    await page.click("#post-send");
+    await expect(page.locator("#post-status")).toContainText("Posted as @mario", {
+      timeout: 15000,
+    });
+    const log = await received(page);
+    expect(log.map((entry) => entry.type)).toEqual(["Media", "Status"]);
+    expect(log[1].media_ids).toEqual(["m1"]);
   });
 });

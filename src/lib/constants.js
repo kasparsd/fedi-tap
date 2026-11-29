@@ -9,7 +9,7 @@ export const WP_SETTING =
   "On WordPress, turn on Settings › ActivityPub › Advanced › ActivityPub API.";
 export const MAX_RESPONSE = 1000000;
 export const MAX_HTML = 20000;
-export const DRAFT_KEY = "feditap.draft";
+export const DRAFTS_KEY = "feditap.drafts";
 export const TAB_KEY = "feditap.tab";
 
 // idle: button label. done: button label once sent. doing: label while sending. sent: the result, before " as @account".

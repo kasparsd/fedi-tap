@@ -110,10 +110,12 @@ test("editing the link locks the post that was opened for the old one", async ({
 test("Escape and Cancel close the reply form and keep the draft", async ({ page }) => {
   await openLink(page, "/notes/1");
   await action(page, "Reply").click();
-  await expect(action(page, "Reply")).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(action(page, "Reply")).toHaveAttribute("aria-expanded", "true");
+  await expect(action(page, "Reply")).not.toHaveAttribute("aria-haspopup", /./);
   await page.fill("#reply-text", "Draft");
   await page.keyboard.press("Escape");
   await expect(page.locator("#reply-form")).toHaveCount(0);
+  await expect(action(page, "Reply")).toHaveAttribute("aria-expanded", "false");
   await expect(action(page, "Reply")).toBeFocused();
   await action(page, "Reply").click();
   await expect(page.locator("#reply-text")).toHaveValue("Draft");

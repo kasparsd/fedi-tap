@@ -1,6 +1,6 @@
 import { homeEndpoint } from "../url.js";
 import { act, compose, resolve, undo } from "./actions.js";
-import { complete, photo, prepare } from "./signin.js";
+import { complete, photo, preferences, prepare } from "./signin.js";
 
 /** The Mastodon API backend (Mastodon, GoToSocial, Pleroma, Akkoma and similar). */
 export const mastodon = {
@@ -10,11 +10,16 @@ export const mastodon = {
   compose,
   undo,
   /** What this API offers beyond like, repost, reply and follow. */
-  can: { bookmark: true, images: true },
+  can: {
+    bookmark: true,
+    images: true,
+    visibilities: ["public", "unlisted", "private", "direct"],
+  },
   /** True when the saved account's addresses are all on its own origin. */
   valid: (account, origin) =>
     account.api === origin && Boolean(homeEndpoint(account.token_endpoint, origin)),
   prepare,
   complete,
   photo,
+  preferences,
 };

@@ -4,8 +4,16 @@
 import { tick } from "svelte";
 import { currentId, otherIds, selectAccount } from "./lib/accounts.js";
 import { activityKey, backendFor, can } from "./lib/backend.js";
-import { isImage, LANGUAGE_KEY, MAX_IMAGES, startingLanguage, withLink } from "./lib/compose.js";
-import { ACTIONS, DRAFT_KEY, TAB_KEY } from "./lib/constants.js";
+import {
+  isImage,
+  LANGUAGE_KEY,
+  MAX_IMAGES,
+  startingLanguage,
+  startingVisibility,
+  VISIBILITIES,
+  withLink,
+} from "./lib/compose.js";
+import { ACTIONS, DRAFTS_KEY, TAB_KEY } from "./lib/constants.js";
 import { repostable } from "./lib/discovery.js";
 import { Problem, problemOf } from "./lib/problem.js";
 import { isStale, refreshProfile } from "./lib/refresh.js";
@@ -13,6 +21,7 @@ import { setRequestSignal } from "./lib/signal.js";
 import { authorize, completeSignIn } from "./lib/signin.js";
 import { readStore, resetStore, STORE_KEY, saveStore, useStore, withAccount } from "./lib/store.js";
 import { checkSupport } from "./lib/support.js";
+import { randomString } from "./lib/token.js";
 import { httpsUrl, sharedLink } from "./lib/url.js";
 
 // Each message section has a status line (always in the page, so it is announced) and a slot for
@@ -28,7 +37,9 @@ export const SLOTS = {
 };
 const EMPTY = { status: "", problem: null };
 // A draft is what a composer holds: the words and the images.
-const blankDraft = () => ({ text: "", images: [] });
+// `key` is the idempotency key of a send in flight or just failed: it stays until the draft changes, so
+// sending the same draft again can't post it twice.
+const blankDraft = () => ({ text: "", images: [], key: null });
 const TABS = ["react", "post"];
 
 function savedTab() {
@@ -80,6 +91,8 @@ class AppState {
   replyOpen = $state.raw(false);
   drafts = $state.raw({ reply: blankDraft(), post: blankDraft() });
   composeLanguage = $state.raw(startingLanguage(savedLanguage(), navigator.languages));
+  // Who can see a new post; null means the account's own setting.
+  postVisibility = $state.raw(null);
 
   // The running task, if any: controls are off and the pressed button says what it is doing.
   // `showProgress` and `slow` turn on after a delay, so a quick request shows nothing extra.
@@ -244,14 +257,16 @@ async function focusProblem(section) {
   byId(SLOTS[section].error)?.querySelector("[role=alert]")?.focus();
 }
 
-// After a task, focus must not fall to the page behind a sheet or onto a control that is off.
+// After a task, focus must not fall to the page behind the Accounts sheet or onto a control that is off.
 export async function settleFocus() {
   await tick();
   const active = document.activeElement;
   if (active && active !== document.body && !active.matches(":disabled")) return;
-  if (app.replyOpen) focusFirst(byId("reply-text"));
-  else if (!app.accountsOpen && app.tab === "post") focusFirst(byId("post-text"));
-  else if (!app.accountsOpen) {
+  if (app.accountsOpen) return;
+  // The visible panel's field first: the other panel is hidden and can't take focus.
+  if (app.tab === "post") focusFirst(byId("post-text"));
+  else if (app.replyOpen) focusFirst(byId("reply-text"));
+  else {
     const enabled = [...document.querySelectorAll("#action-controls button:not(:disabled)")];
     focusFirst(...enabled, byId("post-url"), byId("account-active"));
   }
@@ -259,13 +274,38 @@ export async function settleFocus() {
 
 // --- Accounts and the page address -------------------------------------------------------------------
 
+// The account the drafts were last written for.
+let draftsFor = null;
+
 function refresh() {
   const store = readStore();
   app.accounts = Object.values(store.accounts);
   const selected = currentId(store);
   app.current = app.accounts.find((account) => account.actor === selected) ?? null;
   app.others = otherIds(store);
+  if (app.current?.actor !== draftsFor) {
+    draftsFor = app.current?.actor ?? null;
+    adaptDrafts();
+  }
   return app.current;
+}
+
+// A new account has its own choice of who sees a post and may not take images. Nothing is dropped silently:
+// what can't be used is removed and the Post tab says so.
+function adaptDrafts() {
+  app.postVisibility = null;
+  setDrafts({
+    reply: { ...app.drafts.reply, key: null },
+    post: { ...app.drafts.post, key: null },
+  });
+  if (!app.current || can(app.current, "images")) return;
+  const had = app.drafts.reply.images.length + app.drafts.post.images.length;
+  if (!had) return;
+  setDrafts({
+    reply: { ...app.drafts.reply, images: [] },
+    post: { ...app.drafts.post, images: [] },
+  });
+  setMessage("post", { status: "Images were removed: this account’s server can’t take them." });
 }
 
 // Accounts already refreshed, or being refreshed, since the page loaded.
@@ -318,7 +358,7 @@ function resetPreview(keepMessages = false) {
   app.resolved = null;
   app.replyOpen = false;
   // A reply belongs to its post; a new post does not.
-  app.drafts = { ...app.drafts, reply: blankDraft() };
+  setDrafts({ ...app.drafts, reply: blankDraft() });
   clearMessages("reply");
   if (!keepMessages) {
     clearMessages("actions");
@@ -498,7 +538,7 @@ export async function submitSignIn() {
 export function reauthenticate() {
   const account = app.current;
   if (!account) return;
-  saveDrafts();
+  flushDrafts();
   void runTask(
     "reauth",
     "",
@@ -671,7 +711,7 @@ export async function findTarget({ keepNotice = false } = {}) {
   if (!keepNotice) clearMessages("actions");
   clearMessages("reply");
   app.replyOpen = false;
-  app.drafts = { ...app.drafts, reply: blankDraft() };
+  setDrafts({ ...app.drafts, reply: blankDraft() });
   app.targetInvalid = false;
   app.targetDescribedBy = null;
   const target = httpsUrl(app.targetValue.trim());
@@ -824,8 +864,79 @@ export function selectTab(name) {
 // --- The composers -------------------------------------------------------------------------------------
 // "reply" answers the loaded post and opens under its actions; "post" is a new post, always open in its tab.
 
+// Any change to a draft ends the idempotency key of an earlier send, unless the change is the key itself.
 function patchDraft(mode, patch) {
-  app.drafts = { ...app.drafts, [mode]: { ...app.drafts[mode], ...patch } };
+  setDrafts({ ...app.drafts, [mode]: { ...app.drafts[mode], key: null, ...patch } });
+}
+
+// The drafts' words are kept in this browser as they are typed, so a reload, a discarded tab or another app
+// in front for a while loses nothing. Images can't be kept; their number is, so the page can say so.
+let persistTimer = 0;
+// Not before the saved drafts have been read at start-up, or an empty draft would overwrite them.
+let draftsReady = false;
+
+function setDrafts(next) {
+  app.drafts = next;
+  if (draftsReady) {
+    clearTimeout(persistTimer);
+    persistTimer = setTimeout(flushDrafts, 400);
+  }
+}
+
+/** Saves the drafts now (before leaving the page); saves nothing for an empty draft. */
+export function flushDrafts() {
+  clearTimeout(persistTimer);
+  if (!draftsReady) return;
+  const { reply, post } = app.drafts;
+  const saved = {};
+  if (reply.text.trim() || reply.images.length) {
+    saved.reply = { target: app.resolvedFor, text: reply.text, images: reply.images.length };
+  }
+  if (post.text.trim() || post.images.length) {
+    saved.post = { text: post.text, images: post.images.length };
+  }
+  try {
+    if (Object.keys(saved).length) localStorage.setItem(DRAFTS_KEY, JSON.stringify(saved));
+    else localStorage.removeItem(DRAFTS_KEY);
+  } catch {
+    // The drafts then last until the page closes.
+  }
+}
+
+/** The drafts saved by an earlier visit, checked for shape; nothing for a missing or damaged record. */
+function readSavedDrafts() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DRAFTS_KEY)) ?? {};
+    const keep = (draft) =>
+      typeof draft?.text === "string" && (draft.text.trim() || draft.images > 0)
+        ? {
+            target: String(draft.target ?? ""),
+            text: draft.text,
+            images: Number(draft.images) || 0,
+          }
+        : null;
+    return { reply: keep(saved.reply), post: keep(saved.post) };
+  } catch {
+    return { reply: null, post: null };
+  }
+}
+
+/** Who can see a new post: the choice made, else the account's own, else the careful default. */
+export function postVisibility() {
+  const allowed = backendFor(app.current)?.can?.visibilities ?? ["public"];
+  const fallback = app.current?.type === "mastodon" ? "unlisted" : "public";
+  return app.postVisibility ?? startingVisibility(app.current?.visibility, allowed, fallback);
+}
+
+/** The choices of who can see a new post that the account's API can send. */
+export const visibilityChoices = () => {
+  const allowed = backendFor(app.current)?.can?.visibilities ?? ["public"];
+  return VISIBILITIES.filter((choice) => allowed.includes(choice.value));
+};
+
+export function setPostVisibility(value) {
+  app.postVisibility = value;
+  patchDraft("post", {});
 }
 
 /** True when the API of the account in use takes images. */
@@ -865,6 +976,8 @@ export function onComposeInput(mode, text) {
 
 export function setLanguage(code) {
   app.composeLanguage = code;
+  patchDraft("reply", {});
+  patchDraft("post", {});
   try {
     localStorage.setItem(LANGUAGE_KEY, code);
   } catch {
@@ -907,14 +1020,21 @@ export function describeImage(mode, key, alt) {
 
 /** Whether a draft has anything to send: words, or an image. */
 export const draftReady = (mode) =>
-  Boolean(app.drafts[mode].text.trim()) || app.drafts[mode].images.length > 0;
+  Boolean(app.drafts[mode].text.trim()) ||
+  (canAttachImages() && app.drafts[mode].images.length > 0);
 
 /** Sends a draft as a reply or a new post. The draft goes, and a reply's form closes, only once sent. */
 export async function sendCompose(mode) {
   if (app.busy || !app.current || !draftReady(mode)) return;
-  const { text, images } = app.drafts[mode];
+  const draft = app.drafts[mode];
+  const { text } = draft;
+  const images = canAttachImages() ? draft.images : [];
   const reply = mode === "reply" ? app.resolved : null;
   if (mode === "reply" && !reply) return;
+  // The same draft sent again after an unclear answer carries the same key, so it can't post twice.
+  const idempotencyKey = draft.key ?? randomString();
+  patchDraft(mode, { key: idempotencyKey });
+  const visibility = postVisibility();
   const actorId = app.current.actor;
   const labels = ACTIONS[mode];
   let message = "";
@@ -925,13 +1045,21 @@ export async function sendCompose(mode) {
       await withSession(actorId, (account, renew) =>
         backendFor(account).compose(
           account,
-          { text, language: app.composeLanguage, images, reply },
+          {
+            text,
+            language: app.composeLanguage,
+            images,
+            reply,
+            idempotencyKey,
+            visibility: mode === "post" ? visibility : undefined,
+          },
           renew,
         ),
       );
+      const reach = VISIBILITIES.find((choice) => choice.value === visibility)?.label.toLowerCase();
       message =
         app.current?.actor === actorId
-          ? `${labels.sent} as @${app.current.handle}.`
+          ? `${labels.sent} as @${app.current.handle}${mode === "post" ? ` (${reach})` : ""}.`
           : `${labels.noun} sent for the earlier account.`;
       // A reply's form closes and the message goes to the actions; a post's stays in its own tab.
       return mode === "post" ? message : "";
@@ -943,7 +1071,7 @@ export async function sendCompose(mode) {
     },
   );
   if (sent) {
-    app.drafts = { ...app.drafts, [mode]: blankDraft() };
+    setDrafts({ ...app.drafts, [mode]: blankDraft() });
     if (mode === "reply") {
       app.replyOpen = false;
       setMessage("actions", { status: message });
@@ -952,38 +1080,22 @@ export async function sendCompose(mode) {
   void settleFocus();
 }
 
-// Keeps the words of the drafts across the redirect to the server's sign-in page. Images can't be kept.
-function saveDrafts() {
-  const reply = app.resolved ? app.drafts.reply.text : "";
-  const post = app.drafts.post.text;
-  if (!reply.trim() && !post.trim()) return;
-  try {
-    sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ target: app.targetValue, reply, post }));
-  } catch {
-    // Without session storage the drafts stay only until the page unloads.
+/**
+ * Puts the drafts of an earlier visit back: a post draft at once, a reply draft only for the post it was
+ * written under. Says so, and says when images weren't kept.
+ */
+function restoreDrafts(saved) {
+  const missing = (count) =>
+    count
+      ? ` ${count === 1 ? "Its image wasn’t" : `Its ${count} images weren’t`} kept: add ${count === 1 ? "it" : "them"} again.`
+      : "";
+  if (saved.post) {
+    patchDraft("post", { text: saved.post.text });
+    setMessage("post", { status: `Post draft restored.${missing(saved.post.images)}` });
   }
-}
-
-function restoreDrafts() {
-  let saved = null;
-  try {
-    saved = JSON.parse(sessionStorage.getItem(DRAFT_KEY));
-    sessionStorage.removeItem(DRAFT_KEY);
-  } catch {
-    // A damaged draft is dropped.
-  }
-  if (typeof saved?.post === "string" && saved.post.trim()) {
-    patchDraft("post", { text: saved.post });
-    setMessage("post", { status: "Post draft restored." });
-  }
-  if (
-    app.resolved &&
-    saved?.target === app.targetValue &&
-    typeof saved.reply === "string" &&
-    saved.reply.trim()
-  ) {
-    patchDraft("reply", { text: saved.reply });
-    setMessage("actions", { status: "Reply draft restored." });
+  if (app.resolved && saved.reply && saved.reply.target === app.resolvedFor) {
+    patchDraft("reply", { text: saved.reply.text });
+    setMessage("actions", { status: `Reply draft restored.${missing(saved.reply.images)}` });
   }
 }
 
@@ -1014,8 +1126,14 @@ function onStorage(event) {
 async function run() {
   app.unsupported = checkSupport();
   if (app.unsupported) return;
+  const savedDrafts = readSavedDrafts();
   refresh();
   window.addEventListener("storage", onStorage);
+  // Leaving the page must not lose the last words typed.
+  window.addEventListener("pagehide", flushDrafts);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushDrafts();
+  });
 
   const callback = new URL(location.href);
   // The Shortcut sends `url`; the Android share target may send the link inside `text`.
@@ -1061,7 +1179,9 @@ async function run() {
     app.accountsOpen = false;
   }
   if (app.targetValue && app.current && !app.current.needsReauth) await findTarget();
-  restoreDrafts();
+  restoreDrafts(savedDrafts);
+  draftsReady = true;
+  flushDrafts();
   // The Android home-screen shortcut: reading the clipboard needs a tap, so only bring Paste forward.
   if (pasteShortcut && !shared && app.current && !app.current.needsReauth) {
     await tick();
@@ -1082,5 +1202,9 @@ export function start() {
     })
     .catch((error) => {
       showProblem("auth", error, "Something went wrong");
+    })
+    .finally(() => {
+      // Drafts typed from here on are kept, even if start-up ended early.
+      draftsReady = true;
     });
 }

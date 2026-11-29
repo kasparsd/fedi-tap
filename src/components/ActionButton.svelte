@@ -50,7 +50,8 @@
   type="button"
   id={name === "reply" ? "write-reply" : undefined}
   data-action={name}
-  aria-haspopup={name === "reply" ? "dialog" : undefined}
+  aria-expanded={name === "reply" ? (app.replyOpen ? "true" : "false") : undefined}
+  aria-controls={name === "reply" && app.replyOpen ? "reply-form" : undefined}
   aria-pressed={toggle ? Boolean(sent) : undefined}
   aria-busy={working ? "true" : undefined}
   aria-disabled={app.busy || locked ? "true" : undefined}

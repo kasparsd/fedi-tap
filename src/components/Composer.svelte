@@ -2,7 +2,7 @@
   // Writes a reply to the loaded post (`mode="reply"`, opened under its actions) or a new post
   // (`mode="post"`, always open in the Post tab). Both can carry a language, and images when the account's
   // API takes them. It is part of the page, not a sheet, so what is above it stays in view and in reach.
-  import { MAX_IMAGES, languageOptions } from "../lib/compose.js";
+  import { languageOptions, MAX_IMAGES, VISIBILITIES } from "../lib/compose.js";
   import {
     addImages,
     app,
@@ -12,9 +12,12 @@
     draftReady,
     isBusy,
     onComposeInput,
+    postVisibility,
     removeImage,
     sendCompose,
     setLanguage,
+    setPostVisibility,
+    visibilityChoices,
   } from "../state.svelte.js";
   import ActionIcon from "./ActionIcon.svelte";
   import BusyLabel from "./BusyLabel.svelte";
@@ -34,10 +37,13 @@
     direct: "Replies go only to the people mentioned.",
   };
   const note = $derived(
-    reply ? (REACH[app.resolved?.visibility] ?? "Replies are public.") : "Posts are public.",
+    reply
+      ? (REACH[app.resolved?.visibility] ?? "Replies are public.")
+      : VISIBILITIES.find((choice) => choice.value === postVisibility())?.note,
   );
+  // Names who will post: the account in the header may not be the one the draft was started under.
   const context = $derived(
-    app.resolved?.name
+    reply && app.resolved?.name
       ? `To ${app.resolved.name}, as @${app.current.handle}.`
       : `As @${app.current.handle}.`,
   );
@@ -60,7 +66,7 @@
 >
   <fieldset id="{mode}-controls" disabled={app.busy}>
     <legend>{reply ? "Write a reply" : "Write a post"}</legend>
-    {#if reply}<p id="reply-context" class="quiet">{context}</p>{/if}
+    <p id="{mode}-context" class="quiet">{context}</p>
     <label for="{mode}-text">{reply ? "Your reply" : "Your post"}</label>
     <textarea
       id="{mode}-text"
@@ -70,6 +76,20 @@
       value={draft.text}
       oninput={(event) => onComposeInput(mode, event.currentTarget.value)}
     ></textarea>
+    {#if !reply}
+      <label for="post-visibility">Who can see it</label>
+      <select
+        id="post-visibility"
+        name="visibility"
+        aria-describedby="post-note"
+        value={postVisibility()}
+        onchange={(event) => setPostVisibility(event.currentTarget.value)}
+      >
+        {#each visibilityChoices() as choice (choice.value)}
+          <option value={choice.value}>{choice.label}</option>
+        {/each}
+      </select>
+    {/if}
     <p id="{mode}-note" class="quiet">{note}</p>
 
     {#if canAttachImages()}

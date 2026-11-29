@@ -107,6 +107,19 @@ async function ownProfile(account, options) {
   return response.ok ? readJson(response, 20000) : null;
 }
 
+const VISIBLE = ["public", "unlisted", "private", "direct"];
+
+/** The account's own default for new posts, or undefined when the server doesn't say. */
+const privacyOf = (profile) =>
+  VISIBLE.includes(profile?.source?.privacy) ? profile.source.privacy : undefined;
+
+/** What the account sets on its server that new posts start from, read with the saved token. */
+export async function preferences(account, signal) {
+  const profile = await ownProfile(account, { signal });
+  if (accountUri(profile) !== account.actor) throw new Error("No profile for this account.");
+  return { visibility: privacyOf(profile) };
+}
+
 /** The address of the account's photo now. It uses the saved token and never renews it. */
 export async function photo(account, signal) {
   const profile = await ownProfile(account, { signal });
@@ -175,6 +188,7 @@ export async function complete({
     handle,
     actor: id.href,
     avatar: photoUrl(profile.avatar_static),
+    visibility: privacyOf(profile),
     api: origin,
     ...credentials,
     token_endpoint: tokenEndpoint.href,

@@ -46,5 +46,35 @@ export function withLink(text, link) {
   return written ? `${written}\n\n${link}\n\n` : `${link}\n\n`;
 }
 
+// Who can see a new post, in the words of the Mastodon API. A reply never uses these: it keeps the reach of the
+// post it answers.
+export const VISIBILITIES = [
+  {
+    value: "public",
+    label: "Public",
+    note: "Anyone can see it, and it appears in public timelines.",
+  },
+  {
+    value: "unlisted",
+    label: "Unlisted",
+    note: "Anyone can see it, but it stays out of public timelines.",
+  },
+  { value: "private", label: "Followers only", note: "Only your followers can see it." },
+  {
+    value: "direct",
+    label: "Mentioned people only",
+    note: "Only the people you mention can see it.",
+  },
+];
+
+/**
+ * What a new post starts as: the account's own setting when this API offers it, else `fallback`, else
+ * the first choice. `allowed` is what the API can send.
+ */
+export function startingVisibility(saved, allowed, fallback) {
+  if (allowed.includes(saved)) return saved;
+  return allowed.includes(fallback) ? fallback : allowed[0];
+}
+
 /** Whether a picked file can be attached: images only. */
 export const isImage = (file) => file?.type?.startsWith("image/") === true;

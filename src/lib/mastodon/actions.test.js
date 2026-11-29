@@ -215,6 +215,27 @@ describe("compose", () => {
     expect(fetch.calls[0].body.status).toBe("Hi");
   });
 
+  it("sends a new post with the visibility chosen, public when none", async () => {
+    const fetch = server();
+    vi.stubGlobal("fetch", fetch);
+    await compose(account, { text: "Quiet", visibility: "private" });
+    await compose(account, { text: "Loud" });
+    expect(fetch.calls.map((call) => call.body.visibility)).toEqual(["private", "public"]);
+  });
+
+  it("sends the draft's own idempotency key, so a resend can't post twice", async () => {
+    const fetch = server();
+    vi.stubGlobal("fetch", fetch);
+    await compose(account, { text: "Once", idempotencyKey: "draft-key-1" });
+    await compose(account, { text: "Once", idempotencyKey: "draft-key-1" });
+    await compose(account, { text: "Another" });
+    const keys = fetch.calls.map((call) => call.headers["Idempotency-Key"]);
+    expect(keys[0]).toBe("draft-key-1");
+    expect(keys[1]).toBe("draft-key-1");
+    expect(keys[2]).toMatch(/\S{20,}/);
+    expect(keys[2]).not.toBe("draft-key-1");
+  });
+
   it("sends a new post as public text, with the language", async () => {
     const fetch = server();
     vi.stubGlobal("fetch", fetch);

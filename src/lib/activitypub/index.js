@@ -10,7 +10,7 @@ export const activitypub = {
   compose: composeNote,
   undo: undoActivity,
   /** No bookmarks (private, never federated) and no media upload in this API. */
-  can: { bookmark: false, images: false },
+  can: { bookmark: false, images: false, visibilities: ["public", "unlisted", "private"] },
   /** True when the saved account's addresses are all on its own origin. */
   valid: (account, origin) =>
     [account.token_endpoint, account.proxy, account.outbox].every((url) =>

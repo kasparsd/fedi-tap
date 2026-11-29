@@ -107,6 +107,27 @@ describe("refreshProfile", () => {
     expect(fetch.mock.calls[0][1].headers.Authorization).toBe("Bearer test-token");
   });
 
+  it("reads the account's default for new posts, and keeps it when the read fails", async () => {
+    save(mastodon);
+    serve({
+      "/api/v1/accounts/verify_credentials": {
+        uri: ACTOR,
+        avatar_static: PHOTO,
+        source: { privacy: "private" },
+      },
+      ...webfinger(),
+    });
+    await refreshProfile(ACTOR, backendFor);
+    expect(account().visibility).toBe("private");
+    expect(isStale(account())).toBe(false);
+
+    save({ ...mastodon, visibility: "private" });
+    serve({ "/api/v1/accounts/verify_credentials": 500, ...webfinger() });
+    await refreshProfile(ACTOR, backendFor);
+    expect(account().visibility).toBe("private");
+    expect(isStale(account())).toBe(true);
+  });
+
   it("clears what the server no longer has", async () => {
     save({ ...activitypub, avatar: PHOTO, intents: { open: { rel: SUBSCRIBE, template: "x" } } });
     serve({ "/users/me": actor(), ...webfinger([]) });

@@ -11,3 +11,7 @@ The first composer (see [the earlier checkpoint](2026-11-29-bookmark-and-compose
 ## Not verified
 
 Same as before: no real server (Bookmark, image upload, language) and no phone with VoiceOver or TalkBack on the tabs. The README screenshots are from before the tabs; retake them with `node tools/screenshots/capture.js`.
+
+## Owner review, first fixes (2026-11-29)
+
+A fresh reviewer, briefed as the product owner and given the code, not our conclusions, read the work and ran it against the mock. Fixed from its list: a retry after an unclear answer posted twice (the idempotency key was new on every send; it now lives on the draft); new posts were always public (a visibility select, starting from the account's own setting); the Post form didn't say which account would post; images were dropped silently when the account changed (now removed with a message, and not counted as a draft); drafts were lost on reload (now kept in `localStorage`, with a note about images); focus was lost after posting with a reply form open; Reply still said `aria-haspopup="dialog"`; and the docs still called the reply a sheet. The mock now has an account whose default is followers only, the account's `source.privacy`, and an image the server processes in the background (202, 206, 200), so the polling path has an end-to-end test. The rest of its list is in [the roadmap](../roadmap.md).

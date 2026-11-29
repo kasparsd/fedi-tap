@@ -7,7 +7,7 @@ import { readStore, saveStore, useStore } from "./store.js";
 import { httpsUrl } from "./url.js";
 
 /** Raise this when a release starts saving something new here, so every account fills it in. */
-export const REFRESH_VERSION = 1;
+export const REFRESH_VERSION = 2;
 const MAX_AGE = 24 * 60 * 60 * 1000;
 const TIMEOUT = 20000;
 
@@ -34,10 +34,14 @@ export async function refreshProfile(actorId, backendFor) {
   const started = Date.now();
   const signal = AbortSignal.timeout(TIMEOUT);
   // Outside the store's lock: a slow server must not hold up opening links or switching.
-  const [photo, intents] = await Promise.allSettled([
-    backendFor(before).photo(before, signal),
+  const backend = backendFor(before);
+  const [photo, intents, prefs] = await Promise.allSettled([
+    backend.photo(before, signal),
     findIntents(before.handle, origin, signal),
+    // Not every API has settings of the account to read.
+    backend.preferences ? backend.preferences(before, signal) : Promise.resolve(null),
   ]);
+  const gotPrefs = prefs.status === "fulfilled";
   const gotPhoto = photo.status === "fulfilled";
   const gotIntents = intents.status === "fulfilled" && intents.value !== null;
   if (!gotPhoto && !gotIntents) return false;
@@ -56,7 +60,13 @@ export async function refreshProfile(actorId, backendFor) {
       if (Object.keys(intents.value).length) account.intents = intents.value;
       else delete account.intents;
     }
-    if (gotPhoto && gotIntents) account.refreshed = stamp();
+    // The account's own default for new posts: shown nowhere until a post is written, so it isn't "what
+    // changed" for the page.
+    if (gotPrefs && prefs.value) {
+      if (prefs.value.visibility) account.visibility = prefs.value.visibility;
+      else delete account.visibility;
+    }
+    if (gotPhoto && gotIntents && gotPrefs) account.refreshed = stamp();
     saveStore(store);
     return shown() !== was;
   });

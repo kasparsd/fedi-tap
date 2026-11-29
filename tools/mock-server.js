@@ -56,6 +56,13 @@ const USERS = {
     name: "Mario (Mastodon)",
     about: "Mastodon-style account. Sign in registers an app; the token never expires.",
     kind: "mastodon",
+    privacy: "public",
+  },
+  quiet: {
+    name: "Quiet (Mastodon)",
+    about: "Mastodon-style account whose default for new posts is followers only.",
+    kind: "mastodon",
+    privacy: "private",
   },
   gone: {
     name: "Gone (Mastodon)",
@@ -73,6 +80,7 @@ const AUTHORS = {
   erin: { id: actorId("erin"), name: "Erin" },
   mismatch: { id: actorId("mismatch"), name: "Mismatch" },
   mario: { id: actorId("mario"), name: "Mario (Mastodon)" },
+  quiet: { id: actorId("quiet"), name: "Quiet (Mastodon)" },
   gone: { id: actorId("gone"), name: "Gone (Mastodon)" },
   // Remote authors the signed-in account can interact with.
   zed: { id: `${ORIGIN}/users/zed`, name: "Zed Remote", summary: "A profile you can follow." },
@@ -383,9 +391,11 @@ function authorizePage(url) {
 
 const isLocal = (name) => Boolean(USERS[name]);
 
-function mastoAccount(name) {
+function mastoAccount(name, { self = false } = {}) {
   const author = AUTHORS[name];
   return {
+    // Only an account's own record carries its settings.
+    ...(self && USERS[name]?.privacy ? { source: { privacy: USERS[name].privacy } } : {}),
     id: name,
     username: name,
     // Accounts of the home server have no host in `acct`, remote ones do.
@@ -455,7 +465,7 @@ async function mastodon(req, res, url) {
   if (!token) return send(res, 401, { error: "The access token is invalid" });
   await sleep(DELAY_MS);
 
-  if (verify) return send(res, 200, mastoAccount(token.user));
+  if (verify) return send(res, 200, mastoAccount(token.user, { self: true }));
   if (path === "/api/v2/search") {
     return send(res, 200, mastoSearch(url.searchParams.get("q") || ""));
   }
@@ -468,11 +478,20 @@ async function mastodon(req, res, url) {
       ).exec(body);
     const file = field("file");
     const description = field("description")?.[2] ?? "";
+    // A file named slow* is processed in the background: 202 now, 206 once, then 200.
+    const slow = Boolean(file?.[1]?.startsWith("slow"));
     const media = { id: `m${media_uploads.size + 1}`, type: "image", description };
-    media_uploads.set(media.id, media);
+    media_uploads.set(media.id, { ...media, slow, polls: 0 });
     activities.push({ by: token.user, type: "Media", id: media.id, file: file?.[1], description });
     log("  media by", token.user, file?.[1]);
-    return send(res, 200, media);
+    return send(res, slow ? 202 : 200, media);
+  }
+  const polled = /^\/api\/v1\/media\/([^/]+)$/.exec(path);
+  if (polled && req.method === "GET") {
+    const media = media_uploads.get(polled[1]);
+    if (!media) return send(res, 404, { error: "Record not found" });
+    media.polls += 1;
+    return send(res, media.slow && media.polls < 2 ? 206 : 200, { id: media.id });
   }
   if (path === "/api/v1/statuses" && req.method === "POST") {
     const form = new URLSearchParams(await readBody(req));

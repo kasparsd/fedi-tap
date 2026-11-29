@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { isImage, knownLanguage, languageOptions, startingLanguage, withLink } from "./compose.js";
+import {
+  isImage,
+  knownLanguage,
+  languageOptions,
+  startingLanguage,
+  startingVisibility,
+  withLink,
+} from "./compose.js";
 
 describe("withLink", () => {
   it("makes a link the whole of an empty draft", () => {
@@ -29,6 +36,23 @@ describe("languages", () => {
     expect(startingLanguage(null, undefined)).toBe("");
     expect(knownLanguage("en")).toBe(true);
     expect(knownLanguage("eng")).toBe(false);
+  });
+});
+
+describe("startingVisibility", () => {
+  const all = ["public", "unlisted", "private", "direct"];
+
+  it("starts from the account's own setting when the API can send it", () => {
+    expect(startingVisibility("private", all, "unlisted")).toBe("private");
+    expect(startingVisibility("direct", ["public", "unlisted", "private"], "public")).toBe(
+      "public",
+    );
+  });
+
+  it("falls back to the careful default, then to the first choice", () => {
+    expect(startingVisibility(undefined, all, "unlisted")).toBe("unlisted");
+    expect(startingVisibility("nonsense", all, "unlisted")).toBe("unlisted");
+    expect(startingVisibility(undefined, ["private"], "unlisted")).toBe("private");
   });
 });
 

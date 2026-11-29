@@ -219,18 +219,31 @@ export function makeActivity(action, target, account) {
 }
 
 /**
- * A reply or a new public post as a `Create`. A reply is addressed as `replyAddressing` allows and names
- * its author; a new post goes to the public, with the followers on cc. The language, when set, is the
+ * Who a new post goes to: public to the public with the followers on cc; unlisted to the followers with
+ * the public on cc; followers only to the followers. "Mentioned people only" needs recipients a new post
+ * doesn't have, and a post to followers needs the followers' address, so they are refused.
+ */
+function postAddressing(visibility, account) {
+  const followers = account.followers;
+  if (visibility === "public") return { to: [PUBLIC], cc: followers ? [followers] : [] };
+  if (visibility === "unlisted" && followers) return { to: [followers], cc: [PUBLIC] };
+  if (visibility === "private" && followers) return { to: [followers], cc: [] };
+  throw new Error("FediTap can’t address a post that way on this server.");
+}
+
+/**
+ * A reply or a new post as a `Create`. A reply is addressed as `replyAddressing` allows and names
+ * its author; a new post is addressed as `postAddressing` allows (public when none is chosen). The language, when set, is the
  * key of `contentMap`. Images aren't sent: this API has no upload. A new post has no reference, so it
  * mentions no one unless the words do, and then the server decides who is notified.
  */
 export function makeNote(draft, account) {
-  const { text = "", language = "", reply = null } = draft;
+  const { text = "", language = "", reply = null, visibility = "public" } = draft;
   if (!text.trim()) throw new Error("Write something first.");
   const author = reply?.author ?? null;
   const addressing = reply
     ? replyAddressing(reply.visibility, author, account)
-    : { to: [PUBLIC], cc: account.followers ? [account.followers] : [] };
+    : postAddressing(visibility, account);
   const content = replyHtml(text, author ? reply.mention : "");
   const note = { type: "Note", content, ...addressing };
   if (reply) note.inReplyTo = reply.id;
