@@ -5,7 +5,24 @@ the separate "New post" button added in [the first composer](../checkpoints/2026
 Mocks first: [compose-action-mocks.html](../research/compose-action-mocks.html). No code changes until the
 owner has picked from the questions at the bottom of the mocks.
 
-## Proposal (recommended options)
+## Latest direction: two primary actions as tabs
+
+The owner wants React (to a post or profile) and New post as two primary actions, and asked whether tabs
+fit. Evaluated in section 5 of the mocks: **tabs**, with three conditions.
+
+1. The link field stays above the tabs, shared, and reads "Link (optional)" on the New post tab. A shared
+   web page that isn't a Fediverse post gets "Write a post with this link" on its error card.
+2. Reply stays in the React tab (it answers a post); only a new post is on the other tab.
+3. Nothing is lost by switching: both panels stay in the page, so drafts and the loaded post survive. The
+   tab opens on React for a link, on New post for `?tab=post` (a second home-screen shortcut), else the
+   last one used.
+
+Costs: one new component (`role="tablist"`, roving `tabindex`, arrow keys, `aria-selected`, panels kept
+`hidden`), and the post is out of sight while writing a new post (a one-line context and the toggles stand
+in). Fallback if that is too much: the React and Write rows below; cheapest alternative: exclusive
+`<details name>`. This replaces the Write row; the inline form, toggles and tools below still apply.
+
+## Earlier proposal (rows)
 
 - **Two action rows by kind.** React: Like, Repost, Bookmark (toggles, three columns, undo by pressing
   again). Write: Reply and "Post about this" (openers of the composer, two columns, never pressed or
@@ -21,8 +38,9 @@ owner has picked from the questions at the bottom of the mocks.
 ## Todos
 
 - [ ] Owner picks from the questions in the mocks
-- [ ] Write row in `ActionButtons` and `ActionsPlaceholder`, a New post/Mention button in the empty and
-      profile states, remove `NewPost.svelte`
+- [ ] Tabs component and panels in `App.svelte` (React: card and actions with Reply; New post: composer),
+      remember the last tab, `?tab=post`, a second manifest shortcut, "Write a post with this link" on the
+      not-a-Fediverse-post card; remove `NewPost.svelte` (or the Write row if rows win instead)
 - [ ] Replace `ComposeSheet` (a `Sheet`/`dialog`) with an inline `Composer` form under the Write row; focus, `aria-expanded`, Escape, scroll into view; drop `replyOpen`-style modal handling (`inert`, notices hidden behind the sheet)
 - [ ] Mention and link toggles; assemble the text at send time; update `startingText`
 - [ ] Tools row; ActivityPub no-images line
