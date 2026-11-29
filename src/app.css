@@ -362,7 +362,8 @@ button[aria-pressed="true"]:active:not([aria-disabled="true"]) {
   grid-template-columns: repeat(2, 1fr);
 }
 .actions :is(button, .button),
-.byline button {
+.byline button,
+.compose button {
   gap: 0.25rem;
   padding-inline: var(--space-1);
 }
@@ -373,7 +374,7 @@ button[aria-pressed="true"]:active:not([aria-disabled="true"]) {
 .actions svg,
 .byline svg,
 .tabs svg,
-.tools svg {
+.compose svg {
   inline-size: 1.25rem;
   block-size: 1.25rem;
   flex: none;
@@ -835,45 +836,29 @@ dialog.sheet {
   margin-block-start: var(--space-3);
 }
 
-/* The composer's tools: images and language on one line. */
-.tools {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: var(--space-1);
-  align-items: end;
-}
-.tools:has(> :only-child) {
-  grid-template-columns: 1fr;
-}
-.tools button {
-  inline-size: 100%;
-  gap: 0.25rem;
-}
-.tools select {
-  margin-block-start: 0;
-}
-
-/* The composer's images: a preview, its description and Remove in one row each. */
+/* The composer's images, one thing per line: the preview, its description, its file name and Remove, then the
+   next image. Nothing sits beside anything else. */
 .images {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   padding: 0;
   list-style: none;
 }
 .images > li {
   display: flex;
-  align-items: start;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--space-1);
 }
-.images > li > div {
-  flex: 1;
-  min-inline-size: 0;
+.images button {
+  inline-size: 100%;
 }
 .thumb {
   inline-size: 5rem;
   block-size: 5rem;
   flex: none;
+  align-self: flex-start;
   border: var(--rule);
   border-radius: var(--radius);
 }

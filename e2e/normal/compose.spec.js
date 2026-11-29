@@ -220,7 +220,7 @@ test.describe("images", () => {
     await page.setInputFiles("#post-file", [image("cat.png"), image("dog.png")]);
     await expect(page.locator("#post-images li")).toHaveCount(2);
     await expect(page.locator("#post-images canvas")).toHaveCount(2);
-    await expect(page.locator("#post-add-image")).toContainText("Images (2 of 4)");
+    await expect(page.locator("#post-add-image")).toContainText("Add more images");
     await page.getByLabel("Description of image 1").fill("A cat on a sofa");
     await page.click("#post-send");
     await expect(page.locator("#post-status")).toContainText("Posted as @mario");
@@ -252,6 +252,7 @@ test.describe("images", () => {
     await expect(page.locator("#post-images li")).toHaveCount(4);
     await expect(page.locator("#post-status")).toHaveText("A post holds 4 images at most.");
     await expect(page.locator("#post-add-image")).toHaveAttribute("aria-disabled", "true");
+    await expect(page.locator("#post-add-image")).toContainText("4 images added");
   });
 
   test("a reply can carry an image too", async ({ page }) => {

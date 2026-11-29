@@ -49,6 +49,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <form
   id="{mode}-form"
+  class="compose"
   onsubmit={(event) => {
     event.preventDefault();
     void sendCompose(mode);
@@ -71,12 +72,12 @@
     ></textarea>
     <p id="{mode}-note" class="quiet">{note}</p>
 
-    {#if canAttachImages() && images.length}
-      <ul id="{mode}-images" class="images">
-        {#each images as image, index (image.key)}
-          <li>
-            <ImageThumb file={image.file} />
-            <div>
+    {#if canAttachImages()}
+      {#if images.length}
+        <ul id="{mode}-images" class="images">
+          {#each images as image, index (image.key)}
+            <li>
+              <ImageThumb file={image.file} />
               <label for="{mode}-alt-{image.key}">Description of image {index + 1}</label>
               <textarea
                 id="{mode}-alt-{image.key}"
@@ -86,76 +87,64 @@
                 oninput={(event) => describeImage(mode, image.key, event.currentTarget.value)}
               ></textarea>
               <p class="quiet">{image.file.name}</p>
-            </div>
-            <button
-              type="button"
-              aria-label="Remove image {index + 1}"
-              onclick={() => removeImage(mode, image.key)}>Remove</button
-            >
-          </li>
-        {/each}
-      </ul>
-    {/if}
-
-    <div class="tools">
-      {#if canAttachImages()}
-        <div>
-          <input
-            bind:this={picker}
-            type="file"
-            id="{mode}-file"
-            accept="image/*"
-            multiple
-            hidden
-            onchange={(event) => {
-              addImages(mode, event.currentTarget.files);
-              event.currentTarget.value = "";
-            }}
-          >
-          <button
-            type="button"
-            id="{mode}-add-image"
-            aria-disabled={full ? "true" : undefined}
-            onclick={() => !full && picker.click()}
-          >
-            <ActionIcon name="image" />
-            {images.length ? `Images (${images.length} of ${MAX_IMAGES})` : "Add images"}
-          </button>
-        </div>
-      {/if}
-      <div>
-        <label class="sr" for="{mode}-language">Language</label>
-        <select
-          id="{mode}-language"
-          name="language"
-          value={app.composeLanguage}
-          onchange={(event) => setLanguage(event.currentTarget.value)}
-        >
-          <option value="">Language: not set</option>
-          {#each languages as language (language.code)}
-            <option value={language.code}>{language.name}</option>
+              <button type="button" onclick={() => removeImage(mode, image.key)}>
+                Remove image {index + 1}
+              </button>
+            </li>
           {/each}
-        </select>
-      </div>
-    </div>
-    {#if !canAttachImages()}
+        </ul>
+      {/if}
+      <input
+        bind:this={picker}
+        type="file"
+        id="{mode}-file"
+        accept="image/*"
+        multiple
+        hidden
+        onchange={(event) => {
+          addImages(mode, event.currentTarget.files);
+          event.currentTarget.value = "";
+        }}
+      >
+      <button
+        type="button"
+        id="{mode}-add-image"
+        aria-disabled={full ? "true" : undefined}
+        onclick={() => !full && picker.click()}
+      >
+        <ActionIcon name="image" />
+        {full ? `${MAX_IMAGES} images added` : images.length ? "Add more images" : "Add images"}
+      </button>
+    {:else}
       <p class="quiet">This server’s API has no image upload, so images aren’t offered.</p>
     {/if}
 
+    <label for="{mode}-language">Language</label>
+    <select
+      id="{mode}-language"
+      name="language"
+      value={app.composeLanguage}
+      onchange={(event) => setLanguage(event.currentTarget.value)}
+    >
+      <option value="">Not set</option>
+      {#each languages as language (language.code)}
+        <option value={language.code}>{language.name}</option>
+      {/each}
+    </select>
+
     <Messages section={mode} />
+    <!-- One button per line: the main one first, then Cancel. -->
     {#if reply}
-      <div class="row">
-        <button type="button" id="reply-cancel" onclick={closeReply}>Cancel</button>
-        <button
-          type="submit"
-          id="reply-send"
-          class="primary"
-          disabled={!draftReady(mode)}
-          aria-busy={isBusy("reply-send") ? "true" : undefined}
-        >
-          <BusyLabel key="reply-send" idle="Send" busy="Sending…" />
-        </button>
-      </div>
+      <button
+        type="submit"
+        id="reply-send"
+        class="primary"
+        disabled={!draftReady(mode)}
+        aria-busy={isBusy("reply-send") ? "true" : undefined}
+      >
+        <BusyLabel key="reply-send" idle="Send" busy="Sending…" />
+      </button>
+      <button type="button" id="reply-cancel" onclick={closeReply}>Cancel</button>
     {:else}
       <button
         type="submit"
