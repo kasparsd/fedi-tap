@@ -154,7 +154,17 @@ export async function compose(account, draft, renew) {
   const { text = "", language = "", images = [], reply = null, visibility = "public" } = draft;
   if (!text.trim() && images.length === 0) throw new Error("Write something first.");
   const mediaIds = [];
-  for (const image of images) mediaIds.push(await upload(account, image, renew));
+  for (const [index, image] of images.entries()) {
+    try {
+      mediaIds.push(await upload(account, image, renew));
+    } catch (failure) {
+      // Say which image, so the person knows what to remove or replace.
+      if (failure instanceof Problem) {
+        failure.message = `Image ${index + 1} (${image.file.name || "unnamed"}) wasn’t accepted. ${failure.message}`;
+      }
+      throw failure;
+    }
+  }
   const form = new URLSearchParams({
     status: reply
       ? replyText(text, reply.author ? reply.mention : "")

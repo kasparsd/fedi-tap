@@ -836,6 +836,12 @@ dialog.sheet {
   margin-block-start: var(--space-3);
 }
 
+/* The count of a post's characters turns to the danger colour and bold when it is over, and says so in words. */
+.quiet[data-over] {
+  color: var(--danger);
+  font-weight: 600;
+}
+
 /* The composer's images, one thing per line: the preview, its description, its file name and Remove, then the
    next image. Nothing sits beside anything else. */
 .images {

@@ -128,6 +128,23 @@ describe("refreshProfile", () => {
     expect(isStale(account())).toBe(true);
   });
 
+  it("reads the server's limits for a post, and keeps the saved ones when it states none", async () => {
+    save(mastodon);
+    serve({
+      "/api/v1/accounts/verify_credentials": { uri: ACTOR, avatar_static: PHOTO },
+      "/api/v2/instance": {
+        configuration: { statuses: { max_characters: 300, max_media_attachments: 2 } },
+      },
+      ...webfinger(),
+    });
+    await refreshProfile(ACTOR, backendFor);
+    expect(account().limits).toEqual({ characters: 300, images: 2 });
+
+    serve({ "/api/v1/accounts/verify_credentials": { uri: ACTOR }, ...webfinger() });
+    await refreshProfile(ACTOR, backendFor);
+    expect(account().limits).toEqual({ characters: 300, images: 2 });
+  });
+
   it("clears what the server no longer has", async () => {
     save({ ...activitypub, avatar: PHOTO, intents: { open: { rel: SUBSCRIBE, template: "x" } } });
     serve({ "/users/me": actor(), ...webfinger([]) });

@@ -33,7 +33,7 @@ The screenshots are an iPhone in dark mode. The share sheet and the prompt come 
 
 - **Like, Repost and Follow** are toggles. Each shows its done state (Liked, Reposted, Follow requested) and offers **Undo**.
 - **Two tabs, React and Post.** React takes a link and acts on what it opens. Post writes a new post and takes no link. A shared link opens React; the home-screen shortcut **Write a post** opens Post.
-- **Reply** opens a form under the buttons that names the post and your account and says who can see the reply. The author is mentioned. A failed send keeps your draft, and drafts survive a reload.
+- **Reply** opens a form under the buttons that names the post and your account and says who can see the reply. The author is mentioned. A failed send keeps your draft, and drafts survive a reload. On servers that state a limit (Mastodon, GoToSocial, Pleroma, Akkoma) a counter shows how much of it you have used, and images are checked against the server's size and kinds before they are sent.
 - **Bookmark** is a toggle on servers with the Mastodon API (Mastodon, GoToSocial, Pleroma, Akkoma). Bookmarks are private and not part of ActivityPub, so WordPress accounts don't show it.
 - **Post** writes a new post. Choose **who can see it** (it starts from your account's own setting), a **language**, and on Mastodon-API servers add up to four **images**, each with a description. Replies take a language and images too. A link that isn't a Fediverse post (a blog article, say) offers **Write a post with this link**.
 - **Posts and profiles.** A post link shows the post with its author. A profile link offers only Follow.

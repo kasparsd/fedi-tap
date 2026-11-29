@@ -429,3 +429,135 @@ test.describe("sending", () => {
     expect(log[1].media_ids).toEqual(["m1"]);
   });
 });
+
+test.describe("the server's limits", () => {
+  const count = (page, mode = "post") => page.locator(`#${mode}-count`);
+
+  test("a counter shows what the server allows, counting links and mentions as it does", async ({
+    page,
+  }) => {
+    await signIn(page, "mario");
+    await tab(page, "Post").click();
+    await expect(count(page)).toHaveText("0 of 500");
+    await page.fill("#post-text", "Hello");
+    await expect(count(page)).toHaveText("5 of 500");
+    // A link counts as 23, however long it is.
+    await page.fill(
+      "#post-text",
+      "See https://example.com/a/very/long/link/that/goes/on/and/on/and/on/and/on",
+    );
+    await expect(count(page)).toHaveText("27 of 500");
+    // A mention counts as the user name only.
+    await page.fill("#post-text", "@dana@social.example hello");
+    await expect(count(page)).toHaveText("11 of 500");
+    await expect(page.locator("#post-text")).toHaveAccessibleDescription(/11 of 500/);
+  });
+
+  test("past the limit it says so in words, blocks Post, and clears when trimmed", async ({
+    page,
+  }) => {
+    await signIn(page, "mario");
+    await tab(page, "Post").click();
+    await page.fill("#post-text", "a".repeat(501));
+    await expect(count(page)).toHaveText("1 over the limit of 500.");
+    await expect(count(page)).toHaveAttribute("data-over", "");
+    await expect(
+      page.locator("#panel-post [role=status]", { hasText: "Over the character limit." }),
+    ).toBeVisible();
+    await expect(page.locator("#post-send")).toBeDisabled();
+    await page.fill("#post-text", "a".repeat(500));
+    await expect(count(page)).toHaveText("500 of 500");
+    await expect(count(page)).not.toHaveAttribute("data-over", "");
+    await expect(page.locator("#post-send")).toBeEnabled();
+    await page.click("#post-send");
+    await expect(page.locator("#post-status")).toContainText("Posted as @mario");
+    const [status] = await received(page);
+    expect(status.content).toHaveLength(500);
+  });
+
+  test("a reply counts the author's mention that opens it", async ({ page }) => {
+    await signIn(page, "mario");
+    await openLink(page, "/notes/1");
+    await action(page, "Reply").click();
+    // "@dana@social.example " counts as "@dana ", 6 characters.
+    await page.fill("#reply-text", "a".repeat(494));
+    await expect(count(page, "reply")).toHaveText("500 of 500");
+    await expect(page.locator("#reply-send")).toBeEnabled();
+    await page.fill("#reply-text", "a".repeat(495));
+    await expect(count(page, "reply")).toHaveText("1 over the limit of 500.");
+    await expect(page.locator("#reply-send")).toBeDisabled();
+  });
+
+  test("an ActivityPub account has no limit to count against", async ({ page }) => {
+    await signIn(page, "alice");
+    await tab(page, "Post").click();
+    await page.fill("#post-text", "a".repeat(600));
+    await expect(count(page)).toHaveCount(0);
+    await expect(page.locator("#post-send")).toBeEnabled();
+  });
+
+  test("an image over the server's size is refused before it is sent, by name", async ({
+    page,
+  }) => {
+    await signIn(page, "mario");
+    await tab(page, "Post").click();
+    await page.setInputFiles("#post-file", [
+      { name: "big.png", mimeType: "image/png", buffer: Buffer.alloc(3 * 1048576, 97) },
+      image("small.png"),
+    ]);
+    await expect(page.locator("#post-status")).toHaveText(
+      "big.png is 3 MB; your server takes images up to 2 MB.",
+    );
+    await expect(page.locator("#post-images li")).toHaveCount(1);
+    await expect(page.getByLabel("Description of image 1")).toBeVisible();
+    await expect(page.locator("#post-images")).toContainText("small.png");
+  });
+
+  test("a kind of image the server doesn't take is refused by name", async ({ page }) => {
+    await signIn(page, "mario");
+    await tab(page, "Post").click();
+    await page.setInputFiles("#post-file", {
+      name: "photo.heic",
+      mimeType: "image/heic",
+      buffer: PNG,
+    });
+    await expect(page.locator("#post-status")).toHaveText(
+      "photo.heic is a HEIC image, which your server doesn’t take.",
+    );
+    await expect(page.locator("#post-images")).toHaveCount(0);
+  });
+
+  test("an image the server refuses is named, and the draft stays", async ({ page }) => {
+    await signIn(page, "mario");
+    await tab(page, "Post").click();
+    await page.fill("#post-text", "With two pictures");
+    await page.setInputFiles("#post-file", [image("fine.png"), image("bad.png")]);
+    await page.click("#post-send");
+    await expect(page.locator("#post-error")).toContainText("Image 2 (bad.png) wasn’t accepted.");
+    await expect(page.locator("#post-error")).toContainText("File content type is invalid");
+    await expect(page.locator("#post-text")).toHaveValue("With two pictures");
+    await expect(page.locator("#post-images li")).toHaveCount(2);
+    // Nothing was posted.
+    expect((await types(page)).includes("Status")).toBe(false);
+    // Remove the refused one and send again.
+    await page.getByRole("button", { name: "Remove image 2" }).click();
+    await page.click("#post-send");
+    await expect(page.locator("#post-status")).toContainText("Posted as @mario");
+    expect((await types(page)).filter((type) => type === "Status")).toHaveLength(1);
+  });
+
+  test("the limits are saved with the account at sign-in", async ({ page }) => {
+    await signIn(page, "mario");
+    const limits = await page.evaluate(() => {
+      const key = Object.keys(localStorage).find((name) => name.startsWith("feditap.accounts"));
+      const store = JSON.parse(localStorage.getItem(key) ?? "{}");
+      return Object.values(store.accounts ?? {})[0]?.limits;
+    });
+    expect(limits).toMatchObject({
+      characters: 500,
+      images: 4,
+      imageBytes: 2097152,
+      urlLength: 23,
+    });
+  });
+});

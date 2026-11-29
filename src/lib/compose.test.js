@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  countCharacters,
+  imageProblem,
   isImage,
   knownLanguage,
   languageOptions,
@@ -53,6 +55,51 @@ describe("startingVisibility", () => {
     expect(startingVisibility(undefined, all, "unlisted")).toBe("unlisted");
     expect(startingVisibility("nonsense", all, "unlisted")).toBe("unlisted");
     expect(startingVisibility(undefined, ["private"], "unlisted")).toBe("private");
+  });
+});
+
+describe("countCharacters", () => {
+  it("counts code points, not UTF-16 units", () => {
+    expect(countCharacters("Hello")).toBe(5);
+    expect(countCharacters("😀😀")).toBe(2);
+    expect(countCharacters("  padded  ")).toBe(6);
+  });
+
+  it("counts every link as the same length, whatever its own", () => {
+    expect(countCharacters("See https://example.com/a/very/long/path?with=query#and-more")).toBe(
+      27,
+    );
+    expect(countCharacters("https://a.example http://b.example/x", 10)).toBe(21);
+  });
+
+  it("counts a mention as its user name, not its server", () => {
+    expect(countCharacters("@dana@social.example hello")).toBe(11);
+    expect(countCharacters("hi @dana and @zed@other.example")).toBe(17);
+    // An address in the middle of a word is not a mention.
+    expect(countCharacters("mail me@example.com")).toBe(19);
+  });
+});
+
+describe("imageProblem", () => {
+  const limits = { imageBytes: 2 * 1048576, mimeTypes: ["image/png", "image/jpeg"] };
+  const file = (name, type, size) => ({ name, type, size });
+
+  it("names a file that is too big, with both sizes", () => {
+    expect(imageProblem(file("big.png", "image/png", 3 * 1048576), limits)).toBe(
+      "big.png is 3 MB; your server takes images up to 2 MB.",
+    );
+  });
+
+  it("names a kind the server doesn't take", () => {
+    expect(imageProblem(file("a.heic", "image/heic", 100), limits)).toBe(
+      "a.heic is a HEIC image, which your server doesn’t take.",
+    );
+  });
+
+  it("lets a file through when it fits, or when the server has stated nothing", () => {
+    expect(imageProblem(file("ok.png", "image/png", 100), limits)).toBe("");
+    expect(imageProblem(file("big.png", "image/png", 1e9), undefined)).toBe("");
+    expect(imageProblem(file("x", "", 100), limits)).toBe("");
   });
 });
 

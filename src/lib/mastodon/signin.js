@@ -6,6 +6,7 @@ import { readStore, saveStore, useStore } from "../store.js";
 import { accessCredentials, exchange, pageAddress, requestToken } from "../token.js";
 import { homeEndpoint, httpsUrl, parseHandle } from "../url.js";
 import { call } from "./api.js";
+import { readLimits } from "./discovery.js";
 
 export const GRANULAR_SCOPE =
   "read:accounts read:search write:favourites write:statuses write:follows write:bookmarks write:media";
@@ -117,7 +118,7 @@ const privacyOf = (profile) =>
 export async function preferences(account, signal) {
   const profile = await ownProfile(account, { signal });
   if (accountUri(profile) !== account.actor) throw new Error("No profile for this account.");
-  return { visibility: privacyOf(profile) };
+  return { visibility: privacyOf(profile), limits: await readLimits(account.api, signal) };
 }
 
 /** The address of the account's photo now. It uses the saved token and never renews it. */
@@ -189,6 +190,7 @@ export async function complete({
     actor: id.href,
     avatar: photoUrl(profile.avatar_static),
     visibility: privacyOf(profile),
+    limits: await readLimits(origin),
     api: origin,
     ...credentials,
     token_endpoint: tokenEndpoint.href,

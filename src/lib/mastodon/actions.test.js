@@ -306,6 +306,31 @@ describe("compose", () => {
     expect(fetch.calls).toHaveLength(1);
   });
 
+  it("says which image the server refused", async () => {
+    let uploads = 0;
+    const fetch = server({
+      [`POST ${API}/api/v2/media`]: () =>
+        ++uploads === 1
+          ? { id: "m1" }
+          : reply(422, { error: "Validation failed: File is too large" }),
+    });
+    vi.stubGlobal("fetch", fetch);
+    const named = new File(["x"], "dog.png", { type: "image/png" });
+    await expect(
+      compose(account, {
+        text: "x",
+        images: [
+          { file: png, alt: "" },
+          { file: named, alt: "" },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      message: "Image 2 (dog.png) wasn’t accepted. Your server rejected it.",
+      detail: "HTTP 422: Validation failed: File is too large",
+    });
+    expect(fetch.calls.map((call) => call.url.pathname)).not.toContain("/api/v1/statuses");
+  });
+
   it("warns that a post may have gone through when the server fails after receiving it", async () => {
     vi.stubGlobal("fetch", server({ [`POST ${API}/api/v1/statuses`]: reply(502, {}) }));
     await expect(compose(account, { text: "Hi" })).rejects.toMatchObject({ ambiguous: true });

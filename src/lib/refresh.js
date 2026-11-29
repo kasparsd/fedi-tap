@@ -7,7 +7,7 @@ import { readStore, saveStore, useStore } from "./store.js";
 import { httpsUrl } from "./url.js";
 
 /** Raise this when a release starts saving something new here, so every account fills it in. */
-export const REFRESH_VERSION = 2;
+export const REFRESH_VERSION = 3;
 const MAX_AGE = 24 * 60 * 60 * 1000;
 const TIMEOUT = 20000;
 
@@ -65,6 +65,8 @@ export async function refreshProfile(actorId, backendFor) {
     if (gotPrefs && prefs.value) {
       if (prefs.value.visibility) account.visibility = prefs.value.visibility;
       else delete account.visibility;
+      // What the server limits in a post: kept as saved when it states nothing this time.
+      if (prefs.value.limits) account.limits = prefs.value.limits;
     }
     if (gotPhoto && gotIntents && gotPrefs) account.refreshed = stamp();
     saveStore(store);

@@ -434,11 +434,47 @@ function mastoSearch(q) {
   return result;
 }
 
+// What the mock's Mastodon API limits in a post, published on its instance record and enforced on posting.
+const LIMITS = {
+  characters: 500,
+  urlLength: 23,
+  images: 4,
+  imageBytes: 2 * 1024 * 1024,
+  mimeTypes: ["image/png", "image/jpeg", "image/gif", "image/webp"],
+};
+
+/** Counted as Mastodon counts, written independently of the page: a link is 23, a mention its user name. */
+function countPost(text) {
+  const flat = text
+    .trim()
+    .replace(/https?:\/\/\S+/g, "x".repeat(LIMITS.urlLength))
+    .replace(/(^|\s)@([A-Za-z0-9_.-]+)@[A-Za-z0-9.-]+/g, "$1@$2");
+  return [...flat].length;
+}
+
 /** The Mastodon REST routes the app uses. Answers with `false` when the path is not one of them. */
 async function mastodon(req, res, url) {
   const path = url.pathname;
   if (path === "/api/v1/instance") {
     return send(res, 200, { uri: "localhost", title: "Mock Mastodon", version: "4.3.0" });
+  }
+  if (path === "/api/v2/instance") {
+    return send(res, 200, {
+      domain: "localhost",
+      title: "Mock Mastodon",
+      version: "4.3.0",
+      configuration: {
+        statuses: {
+          max_characters: LIMITS.characters,
+          max_media_attachments: LIMITS.images,
+          characters_reserved_per_url: LIMITS.urlLength,
+        },
+        media_attachments: {
+          supported_mime_types: LIMITS.mimeTypes,
+          image_size_limit: LIMITS.imageBytes,
+        },
+      },
+    });
   }
   if (path === "/api/v1/apps" && req.method === "POST") {
     const form = new URLSearchParams(await readBody(req));
@@ -478,6 +514,13 @@ async function mastodon(req, res, url) {
       ).exec(body);
     const file = field("file");
     const description = field("description")?.[2] ?? "";
+    // As a server that checks what it is sent: too big, or not an image it knows.
+    if (Buffer.byteLength(body) > LIMITS.imageBytes + 2000) {
+      return send(res, 422, { error: "Validation failed: File is too large" });
+    }
+    if (file?.[1]?.startsWith("bad")) {
+      return send(res, 422, { error: "Validation failed: File content type is invalid" });
+    }
     // A file named slow* is processed in the background: 202 now, 206 once, then 200.
     const slow = Boolean(file?.[1]?.startsWith("slow"));
     const media = { id: `m${media_uploads.size + 1}`, type: "image", description };
@@ -497,6 +540,11 @@ async function mastodon(req, res, url) {
     const form = new URLSearchParams(await readBody(req));
     const key = req.headers["idempotency-key"];
     if (key && posted.has(key)) return send(res, 200, posted.get(key));
+    if (countPost(form.get("status") ?? "") > LIMITS.characters) {
+      return send(res, 422, {
+        error: `Validation failed: Text character limit of ${LIMITS.characters} exceeded`,
+      });
+    }
     const status = {
       id: String(2000 + activities.length),
       content: form.get("status"),

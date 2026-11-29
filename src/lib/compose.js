@@ -76,5 +76,34 @@ export function startingVisibility(saved, allowed, fallback) {
   return allowed.includes(fallback) ? fallback : allowed[0];
 }
 
+/**
+ * How many characters a post counts as, the way Mastodon counts: a link is a fixed length whatever its
+ * own, a mention is only the user name (not the server), and the rest is code points. `text` is the whole
+ * post as the server will see it, a reply's opening mention included.
+ */
+export function countCharacters(text, urlLength = 23) {
+  const placeholder = "x".repeat(urlLength);
+  return Array.from(
+    text
+      .trim()
+      .replace(/https?:\/\/[^\s]+/giu, placeholder)
+      .replace(/(^|[^\w/@])@([\w.-]+)(?:@[\w.-]+\.[\w-]+)?/gu, "$1@$2"),
+  ).length;
+}
+
+const megabytes = (bytes) => `${Number((bytes / 1048576).toFixed(1))} MB`;
+
+/** Why a picked image can't be used with this server's limits, or "" when it can (or none are known). */
+export function imageProblem(file, limits) {
+  if (limits?.imageBytes && file.size > limits.imageBytes) {
+    return `${file.name} is ${megabytes(file.size)}; your server takes images up to ${megabytes(limits.imageBytes)}.`;
+  }
+  if (limits?.mimeTypes && file.type && !limits.mimeTypes.includes(file.type)) {
+    const kind = file.type.split("/")[1]?.toUpperCase() ?? file.type;
+    return `${file.name} is a ${kind} image, which your server doesn’t take.`;
+  }
+  return "";
+}
+
 /** Whether a picked file can be attached: images only. */
 export const isImage = (file) => file?.type?.startsWith("image/") === true;

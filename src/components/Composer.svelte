@@ -2,15 +2,17 @@
   // Writes a reply to the loaded post (`mode="reply"`, opened under its actions) or a new post
   // (`mode="post"`, always open in the Post tab). Both can carry a language, and images when the account's
   // API takes them. It is part of the page, not a sheet, so what is above it stays in view and in reach.
-  import { languageOptions, MAX_IMAGES, VISIBILITIES } from "../lib/compose.js";
+  import { languageOptions, VISIBILITIES } from "../lib/compose.js";
   import {
     addImages,
     app,
     canAttachImages,
+    characters,
     closeReply,
     describeImage,
     draftReady,
     isBusy,
+    maxImages,
     onComposeInput,
     postVisibility,
     removeImage,
@@ -28,7 +30,10 @@
   const reply = $derived(mode === "reply");
   const draft = $derived(app.drafts[mode]);
   const images = $derived(draft.images);
-  const full = $derived(images.length >= MAX_IMAGES);
+  const full = $derived(images.length >= maxImages());
+  // How much of the server's limit the words use; null where the server states none.
+  const count = $derived(characters(mode));
+  const over = $derived(count ? count.used > count.max : false);
 
   // Mastodon-compatible servers keep a reply as visible as the post it answers.
   const REACH = {
@@ -72,10 +77,17 @@
       id="{mode}-text"
       name="text"
       rows={reply ? 4 : 6}
-      aria-describedby="{mode}-note"
+      aria-describedby={count ? `${mode}-count ${mode}-note` : `${mode}-note`}
       value={draft.text}
       oninput={(event) => onComposeInput(mode, event.currentTarget.value)}
     ></textarea>
+    {#if count}
+      <p id="{mode}-count" class="quiet" data-over={over ? "" : undefined}>
+        {over ? `${count.used - count.max} over the limit of ${count.max}.` : `${count.used} of ${count.max}`}
+      </p>
+      <!-- Told once when the limit is crossed, not on every character. -->
+      <p class="sr" role="status">{over ? "Over the character limit." : ""}</p>
+    {/if}
     {#if !reply}
       <label for="post-visibility">Who can see it</label>
       <select
@@ -133,7 +145,7 @@
         onclick={() => !full && picker.click()}
       >
         <ActionIcon name="image" />
-        {full ? `${MAX_IMAGES} images added` : images.length ? "Add more images" : "Add images"}
+        {full ? `${maxImages()} images added` : images.length ? "Add more images" : "Add images"}
       </button>
     {:else}
       <p class="quiet">This server’s API has no image upload, so images aren’t offered.</p>

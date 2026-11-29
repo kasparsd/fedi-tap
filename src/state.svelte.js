@@ -5,6 +5,8 @@ import { tick } from "svelte";
 import { currentId, otherIds, selectAccount } from "./lib/accounts.js";
 import { activityKey, backendFor, can } from "./lib/backend.js";
 import {
+  countCharacters,
+  imageProblem,
   isImage,
   LANGUAGE_KEY,
   MAX_IMAGES,
@@ -942,6 +944,29 @@ export function setPostVisibility(value) {
 /** True when the API of the account in use takes images. */
 export const canAttachImages = () => can(app.current, "images");
 
+/** What the account's server limits in a post, when it has said (Mastodon-compatible servers do). */
+const limits = () => app.current?.limits;
+
+/** The most images a post holds on the account's server. */
+export const maxImages = () => limits()?.images ?? MAX_IMAGES;
+
+/**
+ * How many characters a draft counts as against the server's limit, or null when the server states no
+ * limit (ActivityPub has none). A reply counts the author's mention that opens it.
+ */
+export function characters(mode) {
+  const max = limits()?.characters;
+  if (!max) return null;
+  const mention = mode === "reply" && app.resolved?.author ? `${app.resolved.mention} ` : "";
+  return { used: countCharacters(`${mention}${app.drafts[mode].text}`, limits()?.urlLength), max };
+}
+
+/** Whether a draft is past the server's limit, so sending it would only be refused. */
+export function overLimit(mode) {
+  const count = characters(mode);
+  return count ? count.used > count.max : false;
+}
+
 export async function openReply() {
   if (app.busy || !app.resolved) return;
   clearMessages("reply");
@@ -987,22 +1012,30 @@ export function setLanguage(code) {
 
 let imageCount = 0;
 
-/** Adds the picked files as images, up to what a post holds, and says what was left out. */
+/**
+ * Adds the picked files as images, up to what the server's post holds, and says what was left out: what
+ * isn't an image, what is too big or of a kind the server doesn't take (when it has said), and what
+ * wouldn't fit.
+ */
 export function addImages(mode, files) {
   const picked = [...files];
   const images = picked.filter(isImage);
-  const room = MAX_IMAGES - app.drafts[mode].images.length;
-  const added = images.slice(0, room).map((file) => {
+  const notes = [];
+  const usable = images.filter((file) => {
+    const problem = imageProblem(file, limits());
+    if (problem) notes.push(problem);
+    return !problem;
+  });
+  const room = maxImages() - app.drafts[mode].images.length;
+  const added = usable.slice(0, room).map((file) => {
     imageCount += 1;
     return { key: imageCount, file, alt: "" };
   });
   if (added.length) patchDraft(mode, { images: [...app.drafts[mode].images, ...added] });
+  if (usable.length > room) notes.push(`A post holds ${maxImages()} images at most.`);
+  if (images.length < picked.length) notes.push("Only images can be added.");
   clearMessages(mode);
-  if (images.length > room) {
-    setMessage(mode, { status: `A post holds ${MAX_IMAGES} images at most.` });
-  } else if (images.length < picked.length) {
-    setMessage(mode, { status: "Only images can be added." });
-  }
+  if (notes.length) setMessage(mode, { status: notes.join(" ") });
 }
 
 export async function removeImage(mode, key) {
@@ -1020,8 +1053,9 @@ export function describeImage(mode, key, alt) {
 
 /** Whether a draft has anything to send: words, or an image. */
 export const draftReady = (mode) =>
-  Boolean(app.drafts[mode].text.trim()) ||
-  (canAttachImages() && app.drafts[mode].images.length > 0);
+  !overLimit(mode) &&
+  (Boolean(app.drafts[mode].text.trim()) ||
+    (canAttachImages() && app.drafts[mode].images.length > 0));
 
 /** Sends a draft as a reply or a new post. The draft goes, and a reply's form closes, only once sent. */
 export async function sendCompose(mode) {
