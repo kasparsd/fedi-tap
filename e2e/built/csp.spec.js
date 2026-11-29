@@ -57,8 +57,11 @@ test("the built page works under its Content Security Policy", async ({ page }) 
   await action(page, "Like").click();
   await expect(action(page, "Like")).toHaveAttribute("aria-pressed", "true");
   await action(page, "Reply").click();
-  await expect(page.locator("#compose-sheet")).toHaveJSProperty("open", true);
+  await expect(page.locator("#reply-form")).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(page.locator("#reply-form")).toHaveCount(0);
+  await page.click("#tab-post");
+  await expect(page.locator("#post-form")).toBeVisible();
   await openAccounts(page);
 
   violations.push(...(await page.evaluate(() => window.__violations)));
@@ -78,18 +81,18 @@ test("the composer previews and sends an image under the policy", async ({ page 
   page.on("pageerror", (error) => errors.push(error.message));
   await resetMock(page);
   await signIn(page, "mario");
-  await page.click("#compose-open");
-  await page.fill("#compose-text", "With a picture");
+  await page.click("#tab-post");
+  await page.fill("#post-text", "With a picture");
   const png =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
-  await page.setInputFiles("#compose-file", {
+  await page.setInputFiles("#post-file", {
     name: "dot.png",
     mimeType: "image/png",
     buffer: Buffer.from(png, "base64"),
   });
-  await expect(page.locator("#compose-images canvas")).toBeVisible();
-  await page.click("#compose-send");
-  await expect(page.locator("#compose-sheet")).toHaveJSProperty("open", false);
+  await expect(page.locator("#post-images canvas")).toBeVisible();
+  await page.click("#post-send");
+  await expect(page.locator("#post-status")).toContainText("Posted as @mario");
   expect(await page.evaluate(() => window.__violations)).toEqual([]);
   expect(errors).toEqual([]);
 });

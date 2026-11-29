@@ -1,6 +1,4 @@
-import { httpsUrl } from "./url.js";
-
-// What goes into the composer, apart from the page: the starting text, the images and the language.
+// What goes into the composer, apart from the page: the images, the language and a link added to the text.
 
 export const MAX_IMAGES = 4;
 export const LANGUAGE_KEY = "feditap.language";
@@ -40,19 +38,12 @@ export function startingLanguage(saved, preferred) {
 }
 
 /**
- * The text a new post starts with, from what the link field holds. An opened post or profile
- * mentions its author (who is then notified) and a post adds its link; any other link stays as typed;
- * an empty or unusable field starts an empty post.
+ * `text` with `link` added as plain text on a line of its own: a draft that is empty becomes the link,
+ * anything written stays above it. The link is only words in the post, never a reference.
  */
-export function startingText({ resolved, resolvedFor, value }) {
-  const typed = value.trim();
-  const link = httpsUrl(typed)?.href;
-  if (resolved && link && resolvedFor === typed) {
-    const mention = resolved.author ? resolved.mention : "";
-    const parts = [mention, resolved.isActor ? "" : link].filter(Boolean);
-    return parts.length ? `${parts.join(" ")}\n\n` : "";
-  }
-  return link ? `${link}\n\n` : "";
+export function withLink(text, link) {
+  const written = text.trimEnd();
+  return written ? `${written}\n\n${link}\n\n` : `${link}\n\n`;
 }
 
 /** Whether a picked file can be attached: images only. */

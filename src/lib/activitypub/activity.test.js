@@ -94,28 +94,17 @@ describe("makeActivity", () => {
     expect(() => makeNote({ text: "Hi", reply: { ...post, visibility: "private" } }, {})).toThrow();
   });
 
-  it("posts anew to the public, with the followers and the people it mentions on cc", () => {
-    const activity = makeNote(
-      {
-        text: "Look @dana@social.example",
-        language: "lv",
-        mentions: [{ href: author, name: "@dana@social.example" }],
-      },
-      account,
-    );
-    expect(activity).toMatchObject({
-      type: "Create",
-      to: [PUBLIC],
-      cc: [account.followers, author],
-    });
+  it("posts anew to the public, with the followers on cc and the language as contentMap", () => {
+    const activity = makeNote({ text: "Look", language: "lv" }, account);
+    expect(activity).toMatchObject({ type: "Create", to: [PUBLIC], cc: [account.followers] });
     expect(activity.object).toMatchObject({
       type: "Note",
-      content: "<p>Look @dana@social.example</p>",
-      contentMap: { lv: "<p>Look @dana@social.example</p>" },
+      content: "<p>Look</p>",
+      contentMap: { lv: "<p>Look</p>" },
       to: [PUBLIC],
-      tag: [{ type: "Mention", href: author, name: "@dana@social.example" }],
     });
     expect(activity.object.inReplyTo).toBeUndefined();
+    expect(activity.object.tag).toBeUndefined();
   });
 
   it("sets no language and no tags when there are none", () => {

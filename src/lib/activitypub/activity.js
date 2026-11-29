@@ -219,29 +219,23 @@ export function makeActivity(action, target, account) {
 }
 
 /**
- * A reply or a new public post as a `Create`. A reply is addressed as `replyAddressing` allows and
- * names its author; a new post goes to the public, with the followers and everyone it mentions on cc.
- * The language, when set, is the key of `contentMap`. Images aren't sent: this API has no upload.
+ * A reply or a new public post as a `Create`. A reply is addressed as `replyAddressing` allows and names
+ * its author; a new post goes to the public, with the followers on cc. The language, when set, is the
+ * key of `contentMap`. Images aren't sent: this API has no upload. A new post has no reference, so it
+ * mentions no one unless the words do, and then the server decides who is notified.
  */
 export function makeNote(draft, account) {
-  const { text = "", language = "", reply = null, mentions = [] } = draft;
+  const { text = "", language = "", reply = null } = draft;
   if (!text.trim()) throw new Error("Write something first.");
   const author = reply?.author ?? null;
-  const tagged = [
-    ...(author ? [{ href: author, name: reply.mention }] : []),
-    ...mentions.filter((mention) => mention.href !== author),
-  ];
   const addressing = reply
     ? replyAddressing(reply.visibility, author, account)
-    : {
-        to: [PUBLIC],
-        cc: [...(account.followers ? [account.followers] : []), ...tagged.map(({ href }) => href)],
-      };
+    : { to: [PUBLIC], cc: account.followers ? [account.followers] : [] };
   const content = replyHtml(text, author ? reply.mention : "");
   const note = { type: "Note", content, ...addressing };
   if (reply) note.inReplyTo = reply.id;
   if (language) note.contentMap = { [language]: content };
-  if (tagged.length) note.tag = tagged.map(({ href, name }) => ({ type: "Mention", href, name }));
+  if (author) note.tag = [{ type: "Mention", href: author, name: reply.mention }];
   return { "@context": AS_PROFILE, type: "Create", ...addressing, object: note };
 }
 

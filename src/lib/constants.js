@@ -10,6 +10,7 @@ export const WP_SETTING =
 export const MAX_RESPONSE = 1000000;
 export const MAX_HTML = 20000;
 export const DRAFT_KEY = "feditap.draft";
+export const TAB_KEY = "feditap.tab";
 
 // idle: button label. done: button label once sent. doing: label while sending. sent: the result, before " as @account".
 // undone: the result of undoing. noun and verb name the action in errors.

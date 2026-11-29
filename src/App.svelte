@@ -5,17 +5,17 @@
   import AccountsSheet from "./components/AccountsSheet.svelte";
   import ActionsPlaceholder from "./components/ActionsPlaceholder.svelte";
   import ActionButtons from "./components/ActionButtons.svelte";
+  import Composer from "./components/Composer.svelte";
   import Header from "./components/Header.svelte";
-  import ComposeSheet from "./components/ComposeSheet.svelte";
   import LookupForm from "./components/LookupForm.svelte";
   import Messages from "./components/Messages.svelte";
-  import NewPost from "./components/NewPost.svelte";
   import Notices from "./components/Notices.svelte";
   import ReauthCard from "./components/ReauthCard.svelte";
   import ServerLinks from "./components/ServerLinks.svelte";
   import ShareIcon from "./components/ShareIcon.svelte";
   import ShortcutCard from "./components/ShortcutCard.svelte";
   import SignInForm from "./components/SignInForm.svelte";
+  import Tabs from "./components/Tabs.svelte";
   import TargetCard from "./components/TargetCard.svelte";
   import Unsupported from "./components/Unsupported.svelte";
 
@@ -36,11 +36,11 @@
   <Header />
   <!-- Signed in or out, the form's own label is the visible title. -->
   <h1 id="title" class={usable || app.view === "signed-out" ? "sr" : undefined}>{app.title}</h1>
-  {#if !app.accountsOpen && !app.composeOpen}<Notices />{/if}
+  {#if !app.accountsOpen}<Notices />{/if}
 
   {#if app.view === "signed-out"}
     <p>
-      Like, repost, reply, bookmark, follow and post on the Fediverse on the web using the default
+      Like, repost, reply, bookmark, follow and post on the Fediverse using the default
       <span class="symbol"><ShareIcon /> Share</span> card of your device.
     </p>
     {#if app.targetValue}
@@ -59,35 +59,44 @@
     <Unsupported />
   {/if}
 
+  {#if usable}<Tabs />{/if}
   {#if app.reauth && app.view !== "unsupported"}<ReauthCard />{/if}
-  {#if usable}<LookupForm />{/if}
-  <!-- What is on screen waits, dimmed and not clickable, while another link opens. -->
-  {#if app.view === "loaded"}
-    <section
-      id="post"
-      inert={app.opening || app.stale}
-      aria-busy={app.opening ? "true" : undefined}
-      data-loading={(app.opening && app.showProgress) || app.stale ? "" : undefined}
-    >
-      <div class="card">
-        <TargetCard object={app.resolved} />
-      </div>
-      <!-- Names who the API buttons act as; the server links act as whoever is signed in there. -->
-      {#if app.accounts.length > 1}<p class="quiet">Acting as @{app.current.handle}</p>{/if}
-      {#if !app.resolved.isActor}<ActionButtons />{/if}
-      <ServerLinks />
-    </section>
-  {:else if usable && app.opening && app.showProgress}
-    <div class="card"><TargetCard host={openingHost} /></div>
-    <ActionsPlaceholder />
-  {/if}
 
-  <Messages section="actions" />
-  {#if usable}<NewPost />{/if}
+  {#if usable}
+    <!-- React: the link field belongs here, because React is the tab that takes a reference. -->
+    <div role="tabpanel" id="panel-react" aria-labelledby="tab-react" hidden={app.tab !== "react"}>
+      <LookupForm />
+      <!-- What is on screen waits, dimmed and not clickable, while another link opens. -->
+      {#if app.view === "loaded"}
+        <section
+          id="post"
+          inert={app.opening || app.stale}
+          aria-busy={app.opening ? "true" : undefined}
+          data-loading={(app.opening && app.showProgress) || app.stale ? "" : undefined}
+        >
+          <div class="card">
+            <TargetCard object={app.resolved} />
+          </div>
+          <!-- Names who the API buttons act as; the server links act as whoever is signed in there. -->
+          {#if app.accounts.length > 1}<p class="quiet">Acting as @{app.current.handle}</p>{/if}
+          {#if !app.resolved.isActor}<ActionButtons />{/if}
+          {#if app.replyOpen && !app.resolved.isActor}<Composer mode="reply" />{/if}
+          <ServerLinks />
+        </section>
+      {:else if app.opening && app.showProgress}
+        <div class="card"><TargetCard host={openingHost} /></div>
+        <ActionsPlaceholder />
+      {/if}
+      <Messages section="actions" />
+    </div>
+    <!-- Post: a new post, with no reference. -->
+    <div role="tabpanel" id="panel-post" aria-labelledby="tab-post" hidden={app.tab !== "post"}>
+      <Composer mode="post" />
+    </div>
+  {/if}
 
   {#if app.view !== "unsupported"}<ShortcutCard />{/if}
 </main>
 
 <AboutFooter bind:this={aboutFooter} />
 <AccountsSheet />
-<ComposeSheet />

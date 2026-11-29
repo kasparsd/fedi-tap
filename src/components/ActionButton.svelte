@@ -9,7 +9,7 @@
     doneLabel,
     explainLocked,
     lockedReason,
-    openCompose,
+    openReply,
     perform,
     sentFor,
     undoLast,
@@ -40,7 +40,7 @@
   function press() {
     if (reason) void explainLocked(name);
     if (app.busy || locked) return;
-    if (name === "reply") void openCompose("reply");
+    if (name === "reply") void openReply();
     else if (sent) undoLast(name);
     else perform(name);
   }

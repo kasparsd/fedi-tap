@@ -15,12 +15,12 @@ Share a link from any app, choose **Open in Fediverse**, and FediTap opens with 
 
 | 1. Share | 2. Connect once | 3. Choose | 4. Reply | 5. Done |
 |:---:|:---:|:---:|:---:|:---:|
-| <img src="docs/images/share-sheet.jpg" width="170" alt="Safari's share sheet on a blog post, with Open in Fediverse next to Copy"> | <img src="docs/images/connect.png" width="170" alt="FediTap opened with the shared link and a field to connect an account"> | <img src="docs/images/actions.png" width="170" alt="The post with its author and the Like, Repost, Reply and Follow buttons"> | <img src="docs/images/reply.png" width="170" alt="The reply sheet, naming the author and your account and saying replies are public"> | <img src="docs/images/done.png" width="170" alt="The post with Like turned to Liked, and a note saying it was liked as your account"> |
+| <img src="docs/images/share-sheet.jpg" width="170" alt="Safari's share sheet on a blog post, with Open in Fediverse next to Copy"> | <img src="docs/images/connect.png" width="170" alt="FediTap opened with the shared link and a field to connect an account"> | <img src="docs/images/actions.png" width="170" alt="The post with its author and the Like, Repost, Reply and Follow buttons"> | <img src="docs/images/reply.png" width="170" alt="The reply form, naming the author and your account and saying replies are public"> | <img src="docs/images/done.png" width="170" alt="The post with Like turned to Liked, and a note saying it was liked as your account"> |
 
 1. In the share sheet of any app (Safari here), choose **Open in Fediverse**. To keep it in the top row, scroll the sheet to **Edit Actions** and add Open in Fediverse to Favorites.
 2. The first time, connect your account: enter your server (such as `example.com`; popular ones are suggested) or your full address. FediTap keeps the link while you approve access on your own server, then opens it.
 3. The post appears with its author and four buttons, and nothing is sent until you press one.
-4. Reply opens a sheet that says who it is to, which account it is from and that replies are public.
+4. Reply opens a form under the buttons that says who it is to, which account it is from and that replies are public.
 5. Each action confirms what happened and as which account.
 
 iOS asks once whether the Shortcut may send the link to the page, and shows the page's address. Choose **Allow Once**, or **Always Allow** to stop being asked.
@@ -32,9 +32,10 @@ The screenshots are an iPhone in dark mode. The share sheet and the prompt come 
 ## What it does
 
 - **Like, Repost and Follow** are toggles. Each shows its done state (Liked, Reposted, Follow requested) and offers **Undo**.
-- **Reply** opens a sheet that names the post and your account and says who can see the reply. The author is mentioned. A failed send keeps your draft.
+- **Two tabs, React and Post.** React takes a link and acts on what it opens. Post writes a new post and takes no link. A shared link opens React; the home-screen shortcut **Write a post** opens Post.
+- **Reply** opens a form under the buttons that names the post and your account and says who can see the reply. The author is mentioned. A failed send keeps your draft.
 - **Bookmark** is a toggle on servers with the Mastodon API (Mastodon, GoToSocial, Pleroma, Akkoma). Bookmarks are private and not part of ActivityPub, so WordPress accounts don't show it.
-- **New post** writes a public post from whatever the link field holds: with an opened post it starts as `@author link`, so the author is notified; with no link it starts empty. Choose a **language**, and on Mastodon-API servers add up to four **images**, each with a description. Replies take a language and images too.
+- **Post** writes a new public post. Choose a **language**, and on Mastodon-API servers add up to four **images**, each with a description. Replies take a language and images too. A link that isn't a Fediverse post (a blog article, say) offers **Write a post with this link**.
 - **Posts and profiles.** A post link shows the post with its author. A profile link offers only Follow.
 - **Several accounts.** Connect as many as you like and switch with one tap on their pictures at the top. Removing an account clears it from this browser only.
 - **Installable.** Add it to the Home Screen on iOS and Android. It keeps its own sign-in, separate from the browser.
@@ -55,7 +56,7 @@ Lemmy and Misskey use different APIs and are not supported. FediTap picks the ba
 1. Open FediTap and enter your handle (`@you@example.social`) or a link to your profile. Approve access on your home server.
 2. Paste a link into the link field (or choose **Paste** there) and it opens at once; a typed link opens with **Load**. Then choose an action.
 3. On iPhone, iPad or Mac, choose **Add Apple Shortcut**, open the file in Shortcuts and add it. Share a Fediverse link to **Open in Fediverse** to open the page with the link filled in.
-4. On Android, install the app from your browser's menu (**Install app** or **Add to Home screen**). Then share a Fediverse link to **⁂tap** from the share sheet, and long-press the home-screen icon for **Paste a link**. Sharing works in Chrome, Edge, Brave and Samsung Internet; Firefox for Android doesn't reliably support it.
+4. On Android, install the app from your browser's menu (**Install app** or **Add to Home screen**). Then share a Fediverse link to **⁂tap** from the share sheet, and long-press the home-screen icon for **Paste a link** or **Write a post**. Sharing works in Chrome, Edge, Brave and Samsung Internet; Firefox for Android doesn't reliably support it.
 
 ## Privacy and security
 

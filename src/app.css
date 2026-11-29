@@ -159,18 +159,21 @@ label {
 }
 input,
 textarea,
+select,
 button,
 .button,
 summary {
   font: inherit;
 }
 input,
-textarea {
+textarea,
+select {
   display: block;
   inline-size: 100%;
 }
 input,
-textarea {
+textarea,
+select {
   min-block-size: var(--target);
   padding: var(--space-1) var(--space-2);
   border: var(--rule);
@@ -183,7 +186,7 @@ textarea {
   field-sizing: content; /* grows with what is typed where supported; rows is the least it has */
   max-block-size: 50dvh;
 }
-label + :is(input, textarea, .row),
+label + :is(input, textarea, select, .row),
 :is(input, textarea) + .quiet {
   margin-block-start: var(--space-1);
 }
@@ -368,7 +371,9 @@ button[aria-pressed="true"]:active:not([aria-disabled="true"]) {
   white-space: nowrap;
 }
 .actions svg,
-.byline svg {
+.byline svg,
+.tabs svg,
+.tools svg {
   inline-size: 1.25rem;
   block-size: 1.25rem;
   flex: none;
@@ -379,7 +384,8 @@ button[aria-pressed="true"]:active:not([aria-disabled="true"]) {
   stroke-linejoin: round;
 }
 .actions [aria-pressed="true"] svg,
-.byline [aria-pressed="true"] svg {
+.byline [aria-pressed="true"] svg,
+.tabs [aria-selected="true"] svg {
   fill: currentColor;
 }
 
@@ -791,6 +797,62 @@ dialog.sheet {
   border-end-end-radius: 0;
 }
 
+/* Tabs: React and Post, the two things to do, above everything else. A row on an accent rule. The selected
+   tab takes the look of a pressed toggle (accent outline, faint accent tint, bold accent label) shaped as a
+   tab that opens into the panel below, so it stands out by shape as well as colour; the other is plain text.
+   They are buttons with role=tab underneath: the selectors below are stronger than the button rules. */
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  border-block-end: 2px solid var(--accent);
+}
+.tabs > button,
+.tabs > button:hover:not([aria-disabled="true"]),
+.tabs > button:active:not([aria-disabled="true"]) {
+  flex: 1;
+  gap: 0.5rem;
+  margin-block-end: -2px;
+  border: 2px solid transparent;
+  border-block-end: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: none;
+  color: var(--quiet);
+  font-weight: 400;
+}
+.tabs > button:hover:not([aria-selected="true"]) {
+  border-color: var(--line);
+  color: CanvasText;
+}
+.tabs > button[aria-selected="true"],
+.tabs > button[aria-selected="true"]:hover:not([aria-disabled="true"]),
+.tabs > button[aria-selected="true"]:active:not([aria-disabled="true"]) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, Canvas);
+  color: var(--accent);
+  font-weight: 600;
+}
+[role="tabpanel"] {
+  margin-block-start: var(--space-3);
+}
+
+/* The composer's tools: images and language on one line. */
+.tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--space-1);
+  align-items: end;
+}
+.tools:has(> :only-child) {
+  grid-template-columns: 1fr;
+}
+.tools button {
+  inline-size: 100%;
+  gap: 0.25rem;
+}
+.tools select {
+  margin-block-start: 0;
+}
+
 /* The composer's images: a preview, its description and Remove in one row each. */
 .images {
   display: flex;
@@ -814,20 +876,6 @@ dialog.sheet {
   flex: none;
   border: var(--rule);
   border-radius: var(--radius);
-}
-select {
-  display: block;
-  inline-size: 100%;
-  min-block-size: var(--target);
-  padding: var(--space-1) var(--space-2);
-  border: var(--rule);
-  border-radius: var(--radius);
-  background: Canvas;
-  color: inherit;
-  font: inherit;
-}
-label + select {
-  margin-block-start: var(--space-1);
 }
 
 /* Message slots that hold nothing take no space (they are not live regions; the alert inside them is). */

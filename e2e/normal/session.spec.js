@@ -15,23 +15,20 @@ test("a short-lived token is renewed before each action", async ({ page }) => {
   expect((await received(page)).map((activity) => activity.type)).toEqual(["Like"]);
 });
 
-test("an expired session keeps the reply draft and the draft returns after signing in", async ({
+test("an expired session keeps the reply draft, and it returns after signing in", async ({
   page,
 }) => {
   await signIn(page, "erin", { from: shared(page, "/notes/1"), ready: "#target-card" });
   await action(page, "Reply").click();
-  await page.fill("#compose-text", "My draft");
+  await page.fill("#reply-text", "My draft");
   await page.waitForTimeout(1500);
-  await page.click("#compose-send");
+  await page.click("#reply-send");
 
-  await expect(problem(page, "compose")).toBeVisible();
-  await expect(page.locator("#compose-sheet")).toHaveJSProperty("open", true);
-  await expect(page.locator("#compose-text")).toHaveValue("My draft");
+  // The session-ended card takes the post's place; the draft waits for the return.
+  await expect(page.locator("#reauth")).toBeVisible();
+  await expect(problem(page, "reply")).toHaveCount(0);
 
-  await Promise.all([
-    page.waitForURL(/oauth\/authorize/),
-    page.locator("#compose-error").getByRole("button", { name: "Reconnect" }).click(),
-  ]);
+  await Promise.all([page.waitForURL(/oauth\/authorize/), page.click("#reauth-sign-in")]);
   await page.selectOption("select[name=user]", "erin");
   await Promise.all([
     page.waitForURL((url) => url.pathname === "/" && !url.search.includes("code=")),
@@ -39,7 +36,30 @@ test("an expired session keeps the reply draft and the draft returns after signi
   ]);
   await expect(page.locator("#target-card")).toBeVisible();
   await action(page, "Reply").click();
-  await expect(page.locator("#compose-text")).toHaveValue("My draft");
+  await expect(page.locator("#reply-text")).toHaveValue("My draft");
+});
+
+test("an expired session keeps a post draft too, and it returns after signing in", async ({
+  page,
+}) => {
+  await signIn(page, "erin");
+  await page.click("#tab-post");
+  await page.fill("#post-text", "A post draft");
+  await page.waitForTimeout(1500);
+  await page.click("#post-send");
+  await expect(page.locator("#reauth")).toBeVisible();
+  // The draft stays in its tab, and the card above both tabs reconnects.
+  await expect(page.locator("#post-text")).toHaveValue("A post draft");
+  await expect(problem(page, "post")).toHaveCount(0);
+  await Promise.all([page.waitForURL(/oauth\/authorize/), page.click("#reauth-sign-in")]);
+  await page.selectOption("select[name=user]", "erin");
+  await Promise.all([
+    page.waitForURL((url) => url.pathname === "/" && !url.search.includes("code=")),
+    page.click("button[value=approve]"),
+  ]);
+  await expect(page.locator("#tab-post")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#post-text")).toHaveValue("A post draft");
+  await expect(page.locator("#post-status")).toHaveText("Post draft restored.");
 });
 
 test("opening a link with an expired session asks to sign in again", async ({ page }) => {

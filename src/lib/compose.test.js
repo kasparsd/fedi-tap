@@ -1,48 +1,16 @@
 import { describe, expect, it } from "vitest";
-import {
-  isImage,
-  knownLanguage,
-  languageOptions,
-  startingLanguage,
-  startingText,
-} from "./compose.js";
+import { isImage, knownLanguage, languageOptions, startingLanguage, withLink } from "./compose.js";
 
-const post = { author: "https://social.example/users/dana", mention: "@dana@social.example" };
-const link = "https://social.example/@dana/1";
+describe("withLink", () => {
+  it("makes a link the whole of an empty draft", () => {
+    expect(withLink("", "https://blog.example/a")).toBe("https://blog.example/a\n\n");
+    expect(withLink("  \n", "https://blog.example/a")).toBe("https://blog.example/a\n\n");
+  });
 
-describe("startingText", () => {
-  it("mentions the author of an opened post and adds its link", () => {
-    expect(startingText({ resolved: post, resolvedFor: link, value: link })).toBe(
-      `@dana@social.example ${link}\n\n`,
+  it("keeps what was written above the link", () => {
+    expect(withLink("Worth a read  \n", "https://blog.example/a")).toBe(
+      "Worth a read\n\nhttps://blog.example/a\n\n",
     );
-  });
-
-  it("mentions the author of an opened profile without a link", () => {
-    const profile = { ...post, isActor: true };
-    expect(startingText({ resolved: profile, resolvedFor: link, value: link })).toBe(
-      "@dana@social.example\n\n",
-    );
-  });
-
-  it("leaves out an author that wasn't verified", () => {
-    const unverified = { author: null, mention: "" };
-    expect(startingText({ resolved: unverified, resolvedFor: link, value: link })).toBe(
-      `${link}\n\n`,
-    );
-  });
-
-  it("keeps any other link and starts empty without one", () => {
-    expect(
-      startingText({ resolved: null, resolvedFor: "", value: " https://blog.example/a " }),
-    ).toBe("https://blog.example/a\n\n");
-    expect(startingText({ resolved: null, resolvedFor: "", value: "" })).toBe("");
-    expect(startingText({ resolved: null, resolvedFor: "", value: "not a link" })).toBe("");
-  });
-
-  it("ignores an opened post once the field holds another link", () => {
-    expect(
-      startingText({ resolved: post, resolvedFor: link, value: "https://blog.example/a" }),
-    ).toBe("https://blog.example/a\n\n");
   });
 });
 
