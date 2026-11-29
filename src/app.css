@@ -818,8 +818,9 @@ dialog.sheet {
   border-end-end-radius: 0;
 }
 
-/* Tabs: React and Post, the two things to do, above everything else. A segmented control: one rounded track
-   holds both choices, and the selected one is a pill inside it in the page colour with an accent ring, a bold
+/* Tabs: React and Post, the two things to do, above everything else. A segmented control: one track with the
+   standard corner radius holds both choices, and the selected one is a segment inside it, its corners the
+   track's less the inset so the two run parallel (as a button nested in a field does), in the page colour with an accent ring, a bold
    accent label and a filled icon, so it stands out by shape and weight as well as colour. The design has no
    shadows, so the ring (drawn inside, not a shadow) does the lifting. The other is quiet text on the track.
    They are buttons with role=tab underneath: the selectors below are stronger than the button rules. */
@@ -828,7 +829,7 @@ dialog.sheet {
   gap: 0.25rem;
   padding: 0.25rem;
   border: var(--rule);
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--fill);
 }
 .tabs > button,
@@ -838,7 +839,7 @@ dialog.sheet {
   gap: 0.5rem;
   min-block-size: 2.5rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: calc(var(--radius) - 0.25rem);
   background: none;
   color: var(--quiet);
   font-weight: 400;
