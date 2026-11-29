@@ -196,6 +196,14 @@ select {
   background-size: 0.3rem 0.3rem;
   background-repeat: no-repeat;
 }
+/* Forced colors drops background images, so the browser's own arrow comes back there. */
+@media (forced-colors: active) {
+  select {
+    appearance: auto;
+    background-image: none;
+    padding-inline-end: var(--space-2);
+  }
+}
 select:dir(rtl) {
   background-position:
     calc(var(--space-2) + 0.3rem) 50%,

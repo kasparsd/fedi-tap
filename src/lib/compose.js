@@ -29,7 +29,8 @@ export function languageOptions(locale) {
 
 /** The saved choice, else the first of the person's languages that is offered, else none. */
 export function startingLanguage(saved, preferred) {
-  if (knownLanguage(saved)) return saved;
+  // "Not set" is a choice too, and is remembered; only a missing or unknown value falls back.
+  if (saved === "" || knownLanguage(saved)) return saved;
   for (const tag of preferred ?? []) {
     const code = String(tag).toLowerCase().split("-")[0];
     if (knownLanguage(code)) return code;
@@ -88,19 +89,24 @@ export function startingVisibility(saved, allowed, fallback) {
   return allowed.includes(fallback) ? fallback : allowed[0];
 }
 
+const segmenter =
+  typeof Intl !== "undefined" && Intl.Segmenter
+    ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+    : null;
+
 /**
  * How many characters a post counts as, the way Mastodon counts: a link is a fixed length whatever its
- * own, a mention is only the user name (not the server), and the rest is code points. `text` is the whole
- * post as the server will see it, a reply's opening mention included.
+ * own, a mention is only the user name (not the server), and the rest is grapheme clusters, so a letter
+ * built from a base and a combining accent, or an emoji of several code points, is one. `text` is the
+ * whole post as the server will see it, a reply's opening mention included.
  */
 export function countCharacters(text, urlLength = 23) {
-  const placeholder = "x".repeat(urlLength);
-  return Array.from(
-    text
-      .trim()
-      .replace(/https?:\/\/[^\s]+/giu, placeholder)
-      .replace(/(^|[^\w/@])@([\w.-]+)(?:@[\w.-]+\.[\w-]+)?/gu, "$1@$2"),
-  ).length;
+  const flat = text
+    .trim()
+    .replace(/https?:\/\/[^\s]+/giu, "x".repeat(urlLength))
+    .replace(/(^|[^\w/@])@([\w.-]+)(?:@[\w.-]+\.[\w-]+)?/gu, "$1@$2");
+  // Without a segmenter (older browsers) code points stand in for them.
+  return segmenter ? [...segmenter.segment(flat)].length : Array.from(flat).length;
 }
 
 const megabytes = (bytes) => `${Number((bytes / 1048576).toFixed(1))} MB`;

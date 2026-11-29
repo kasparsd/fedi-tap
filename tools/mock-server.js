@@ -449,7 +449,8 @@ function countPost(text) {
     .trim()
     .replace(/https?:\/\/\S+/g, "x".repeat(LIMITS.urlLength))
     .replace(/(^|\s)@([A-Za-z0-9_.-]+)@[A-Za-z0-9.-]+/g, "$1@$2");
-  return [...flat].length;
+  // As a server that counts what is seen as one character: grapheme clusters, written here independently.
+  return [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(flat)].length;
 }
 
 /** The Mastodon REST routes the app uses. Answers with `false` when the path is not one of them. */

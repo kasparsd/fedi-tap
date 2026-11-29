@@ -50,7 +50,9 @@ export async function refreshProfile(actorId, backendFor) {
     const account = store.accounts[actorId];
     // Removed meanwhile, or signed in again, which read everything afresh.
     if (!account || account.refreshed?.at >= started) return false;
-    const shown = () => JSON.stringify([account.avatar, account.intents]);
+    // What the page shows or acts on: the photo, the links, and what a new post starts from.
+    const shown = () =>
+      JSON.stringify([account.avatar, account.intents, account.visibility, account.limits]);
     const was = shown();
     if (gotPhoto) {
       if (photo.value) account.avatar = photo.value;
@@ -60,8 +62,7 @@ export async function refreshProfile(actorId, backendFor) {
       if (Object.keys(intents.value).length) account.intents = intents.value;
       else delete account.intents;
     }
-    // The account's own default for new posts: shown nowhere until a post is written, so it isn't "what
-    // changed" for the page.
+    // The account's own default for new posts and the server's limits, which the composer uses.
     if (gotPrefs && prefs.value) {
       if (prefs.value.visibility) account.visibility = prefs.value.visibility;
       else delete account.visibility;

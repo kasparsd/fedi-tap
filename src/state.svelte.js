@@ -340,8 +340,12 @@ function showRefreshed(actorId) {
   }
   const saved = readStore().accounts[actorId];
   if (!saved) return;
+  // The photo, and what the composer starts from (the account's default visibility and the server's limits),
+  // which move nothing on screen under a post; a choice already made in a draft is not touched.
   app.accounts = app.accounts.map((account) =>
-    account.actor === actorId ? { ...account, avatar: saved.avatar } : account,
+    account.actor === actorId
+      ? { ...account, avatar: saved.avatar, visibility: saved.visibility, limits: saved.limits }
+      : account,
   );
   app.current = app.accounts.find((account) => account.actor === app.current?.actor) ?? null;
 }
@@ -898,8 +902,13 @@ let persistTimer = 0;
 // Not before the saved drafts have been read at start-up, or an empty draft would overwrite them.
 let draftsReady = false;
 
+// Whether this page changed its drafts since it last saved them. A page that changed nothing (a second tab, a
+// reload) never writes, so it can't overwrite or delete what another tab saved.
+let draftsDirty = false;
+
 function setDrafts(next) {
   app.drafts = next;
+  draftsDirty = true;
   if (draftsReady) {
     clearTimeout(persistTimer);
     persistTimer = setTimeout(flushDrafts, 400);
@@ -915,7 +924,8 @@ let heldReply = null;
  */
 export function flushDrafts() {
   clearTimeout(persistTimer);
-  if (!draftsReady) return;
+  if (!draftsReady || !draftsDirty) return;
+  draftsDirty = false;
   const { reply, post } = app.drafts;
   const saved = {};
   if (reply.text.trim() || reply.images.length) {
@@ -1278,7 +1288,7 @@ async function run() {
   if (params || callback.href !== location.href)
     history.replaceState(history.state, "", callback.href);
   // A link opens React; the home-screen shortcut opens Post; otherwise the tab last used.
-  app.tab = shared ? "react" : wantsPost ? "post" : savedTab();
+  app.tab = shared || pasteShortcut ? "react" : wantsPost ? "post" : savedTab();
   if (shared) setTarget(shared, Boolean(history.state?.local));
   if (params) {
     // With an account already connected the sign-in form lives in the accounts sheet, so a failed

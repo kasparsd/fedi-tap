@@ -668,3 +668,57 @@ test.describe("drafts are never lost or left behind", () => {
     expect(await stored(page)).toBeNull();
   });
 });
+
+test.describe("from the second review's inline comments", () => {
+  test("the paste shortcut opens React, with Paste in reach, even when Post was the last tab", async ({
+    page,
+  }) => {
+    await signIn(page, "mario");
+    await tab(page, "Post").click();
+    await page.goto("/?via=shortcut-paste");
+    await selected(page, "React");
+    await expect(page.locator("#paste-link")).toBeFocused();
+  });
+
+  test("“Not set” is a choice that is remembered", async ({ page }) => {
+    await signIn(page, "mario");
+    await tab(page, "Post").click();
+    await expect(page.locator("#post-language")).toHaveValue("en");
+    await page.selectOption("#post-language", "");
+    await page.reload();
+    await expect(page.locator("#post-language")).toHaveValue("");
+  });
+
+  test("an accent built from two code points counts once, as the server counts it", async ({
+    page,
+  }) => {
+    await signIn(page, "mario");
+    await tab(page, "Post").click();
+    const text = "é".repeat(500);
+    await page.fill("#post-text", text);
+    await expect(page.locator("#post-count")).toHaveText("500 of 500");
+    await expect(page.locator("#post-send")).toBeEnabled();
+    await page.click("#post-send");
+    await expect(page.locator("#post-status")).toContainText("Posted as @mario");
+    const [status] = await received(page);
+    expect(status.content).toBe(text);
+  });
+
+  test("a second tab that changed nothing doesn't delete what another tab saved", async ({
+    context,
+    page,
+  }) => {
+    await signIn(page, "mario");
+    const other = await context.newPage();
+    await other.goto("/");
+    await other.waitForSelector("#post-url");
+    await other.click("#tab-post");
+    await other.fill("#post-text", "Written in the other tab");
+    await other.waitForTimeout(700);
+    // This tab never had a draft; leaving it must not erase the other tab's.
+    await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    await page.waitForTimeout(300);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("feditap.drafts")));
+    expect(saved.post.text).toBe("Written in the other tab");
+  });
+});

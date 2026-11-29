@@ -34,6 +34,8 @@ describe("languages", () => {
 
   it("starts from the saved choice, else the first language of the person that is offered", () => {
     expect(startingLanguage("fr", ["en-US"])).toBe("fr");
+    // "Not set" was chosen: it is remembered, not replaced by the browser's language.
+    expect(startingLanguage("", ["en-US"])).toBe("");
     expect(startingLanguage("xx", ["tlh", "pt-BR", "en"])).toBe("pt");
     expect(startingLanguage(null, ["tlh"])).toBe("");
     expect(startingLanguage(null, undefined)).toBe("");
@@ -60,10 +62,14 @@ describe("startingVisibility", () => {
 });
 
 describe("countCharacters", () => {
-  it("counts code points, not UTF-16 units", () => {
+  it("counts what a person sees as one character as one", () => {
     expect(countCharacters("Hello")).toBe(5);
     expect(countCharacters("😀😀")).toBe(2);
     expect(countCharacters("  padded  ")).toBe(6);
+    // A base letter and a combining accent, and an emoji of several code points, are one each.
+    expect(countCharacters("e\u0301".repeat(300))).toBe(300);
+    expect(countCharacters("👨‍👩‍👧")).toBe(1);
+    expect(countCharacters("🇱🇻🇱🇻")).toBe(2);
   });
 
   it("counts every link as the same length, whatever its own", () => {
