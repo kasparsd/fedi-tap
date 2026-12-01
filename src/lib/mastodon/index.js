@@ -13,8 +13,6 @@ export const mastodon = {
   can: { bookmark: true, images: true },
   /** Who can see a new post: everything the API sends. */
   visibilities: () => ["public", "unlisted", "private", "direct"],
-  /** What a new post starts as when the account hasn't said: not the widest. */
-  defaultVisibility: "unlisted",
   /** True when the saved account's addresses are all on its own origin. */
   valid: (account, origin) =>
     account.api === origin && Boolean(homeEndpoint(account.token_endpoint, origin)),

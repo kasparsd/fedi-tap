@@ -77,7 +77,7 @@ describe("prepare", () => {
     vi.stubGlobal("fetch", fetch);
     const first = await signin.prepare(found);
     const second = await signin.prepare(found);
-    expect(fetch.calls.filter((call) => call.method === "POST")).toHaveLength(1);
+    expect(fetch.calls.filter((call) => String(call.url).endsWith("/api/v1/apps"))).toHaveLength(1);
     expect(first.client).toEqual({
       client_id: "cid",
       redirect_uri: PAGE,
@@ -88,6 +88,47 @@ describe("prepare", () => {
     // The secret stays in the saved data, not in what the tab remembers.
     expect(JSON.stringify(first)).not.toContain("secret");
     expect(store.readStore().clients[HOME].client_secret).toBe("secret");
+  });
+
+  it("asks the server about a saved app, and registers again if it was forgotten", async () => {
+    register();
+    const fetch = fakeFetch({
+      [`POST ${HOME}/oauth/token`]: reply(401, { error: "invalid_client" }),
+      [`POST ${HOME}/api/v1/apps`]: { client_id: "new", client_secret: "newer" },
+    });
+    vi.stubGlobal("fetch", fetch);
+    const { client } = await signin.prepare(found);
+    expect(client.client_id).toBe("new");
+    expect(store.readStore().clients[HOME].client_secret).toBe("newer");
+    expect(
+      fetch.calls.find((call) => String(call.url) === `${HOME}/oauth/token`).body,
+    ).toMatchObject({
+      grant_type: "client_credentials",
+      client_id: "cid",
+      client_secret: "secret",
+      redirect_uri: PAGE,
+      scope: "read:accounts",
+    });
+  });
+
+  it.each([
+    ["answers with a token", { access_token: "app-token" }],
+    ["doesn't offer the check", reply(400, { error: "unsupported_grant_type" })],
+    ["is failing", reply(503, {})],
+  ])("keeps a saved app when the server %s", async (_, answer) => {
+    register();
+    const fetch = fakeFetch({ [`POST ${HOME}/oauth/token`]: answer });
+    vi.stubGlobal("fetch", fetch);
+    const { client } = await signin.prepare(found);
+    expect(client.client_id).toBe("cid");
+    expect(fetch.calls.filter((call) => String(call.url).endsWith("/api/v1/apps"))).toHaveLength(0);
+  });
+
+  it("keeps a saved app when the server can't be reached", async () => {
+    register();
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("offline")));
+    const { client } = await signin.prepare(found);
+    expect(client.client_id).toBe("cid");
   });
 
   it("falls back to the standard addresses without metadata", async () => {

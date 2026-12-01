@@ -46,6 +46,15 @@ export function saveStore(store) {
   }
 }
 
+/** Drops the app registered on a removed account's server, unless another account there still needs it. */
+export function forgetUnusedClient(store, removedActorId) {
+  const originOf = (actorId) => httpsUrl(actorId)?.origin;
+  const origin = originOf(removedActorId);
+  if (!Object.keys(store.accounts).some((actorId) => originOf(actorId) === origin)) {
+    delete store.clients[origin];
+  }
+}
+
 export function resetStore() {
   try {
     localStorage.removeItem(STORE_KEY);

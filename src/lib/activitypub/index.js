@@ -13,7 +13,6 @@ export const activitypub = {
   can: { bookmark: false, images: false },
   /** Who can see a new post: a post to followers needs the followers' address, which the actor gives. */
   visibilities: (account) => (account?.followers ? ["public", "unlisted", "private"] : ["public"]),
-  defaultVisibility: "public",
   /** True when the saved account's addresses are all on its own origin. */
   valid: (account, origin) =>
     [account.token_endpoint, account.proxy, account.outbox].every((url) =>

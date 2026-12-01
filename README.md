@@ -15,17 +15,17 @@ Share a link from any app, choose **Open in Fediverse**, and FediTap opens with 
 
 | 1. Share | 2. Connect once | 3. Choose | 4. Reply | 5. Done |
 |:---:|:---:|:---:|:---:|:---:|
-| <img src="docs/images/share-sheet.jpg" width="170" alt="Safari's share sheet on a blog post, with Open in Fediverse next to Copy"> | <img src="docs/images/connect.png" width="170" alt="FediTap opened with the shared link and a field to connect an account"> | <img src="docs/images/actions.png" width="170" alt="The post with its author and the Like, Repost, Reply and Follow buttons"> | <img src="docs/images/reply.png" width="170" alt="The reply form, naming the author and your account and saying replies are public"> | <img src="docs/images/done.png" width="170" alt="The post with Like turned to Liked, and a note saying it was liked as your account"> |
+| <img src="docs/images/share-sheet.jpg" width="170" alt="Safari's share sheet on a blog post, with Open in Fediverse next to Copy"> | <img src="docs/images/connect.png" width="170" alt="FediTap opened with the shared link and a field to connect an account"> | <img src="docs/images/actions.png" width="170" alt="The post with its author and the Like, Repost, Reply and Follow buttons"> | <img src="docs/images/reply.png" width="170" alt="The reply form under the post: a writing box headed Your reply, Visibility, Language and the Post button"> | <img src="docs/images/done.png" width="170" alt="The post with Like turned to Liked, and a note saying it was liked as your account"> |
 
 1. In the share sheet of any app (Safari here), choose **Open in Fediverse**. To keep it in the top row, scroll the sheet to **Edit Actions** and add Open in Fediverse to Favorites.
 2. The first time, connect your account: enter your server (such as `example.com`; popular ones are suggested) or your full address. FediTap keeps the link while you approve access on your own server, then opens it.
 3. The post appears under the **React** tab with its author and four buttons, and nothing is sent until you press one.
-4. Reply opens a form under the buttons that says who it is to, which account it is from and that replies are public.
+4. Reply opens a writing box under the buttons, with who can see the reply and its language below it.
 5. Each action confirms what happened and as which account.
 
-To write a new post instead, open the **Post** tab: choose who can see it, add up to four images with a description each, pick a language, and a counter shows how much of the server's limit you have used.
+To write a new post instead, open the **Post** tab: write, add or paste up to four images with a description each, choose the visibility and a language, and post. The length is counted under the text.
 
-<img src="docs/images/post.png" width="170" alt="The Post tab: a text field with a character count, who can see it, an image with its description, the language and the Post button">
+<img src="docs/images/post.png" width="170" alt="The Post tab: a writing box holding the text, an image with its description, Add more images and the character count, then Visibility, Language and the Post button">
 
 iOS asks once whether the Shortcut may send the link to the page, and shows the page's address. Choose **Allow Once**, or **Always Allow** to stop being asked.
 
@@ -37,9 +37,9 @@ The screenshots are an iPhone in dark mode. The share sheet and the prompt come 
 
 - **Like, Repost and Follow** are toggles. Each shows its done state (Liked, Reposted, Follow requested) and offers **Undo**.
 - **Two tabs, React and Post.** React takes a link and acts on what it opens. Post writes a new post and takes no link. A shared link opens React; the home-screen shortcut **Write a post** opens Post.
-- **Reply** opens a form under the buttons that names the post and your account and says who can see the reply. The author is mentioned. A failed send keeps your draft, and drafts survive a reload. On servers that state a limit (Mastodon, GoToSocial, Pleroma, Akkoma) a counter shows how much of it you have used, and images are checked against the server's size and kinds before they are sent.
+- **Reply** opens a writing box under the buttons. Its visibility starts as narrow as the post's or your account's setting, whichever is narrower, and can't be made wider than the post's. The author is mentioned. A failed send keeps your draft, and drafts survive a reload. On servers that state a limit (Mastodon, GoToSocial, Pleroma, Akkoma) the counter shows how much of it you have used, images of a kind the server doesn't take are refused, and one that is too large can be resized.
 - **Bookmark** is a toggle on servers with the Mastodon API (Mastodon, GoToSocial, Pleroma, Akkoma). Bookmarks are private and not part of ActivityPub, so WordPress accounts don't show it.
-- **Post** writes a new post. Choose **who can see it** (it starts from your account's own setting), a **language**, and on Mastodon-API servers add up to four **images**, each with a description. Replies take a language and images too. A link that isn't a Fediverse post (a blog article, say) offers **Write a post with this link**.
+- **Post** writes a new post. Choose the **visibility** (Public at first, then what you last posted with), a **language** (none unless you pick one), and on Mastodon-API servers add up to four **images**, each with a description. Replies take a language and images too. A link that isn't a Fediverse post (a blog article, say) offers **Write a post with this link**.
 - **Posts and profiles.** A post link shows the post with its author. A profile link offers only Follow.
 - **Several accounts.** Connect as many as you like and switch with one tap on their pictures at the top. Removing an account clears it from this browser only.
 - **Installable.** Add it to the Home Screen on iOS and Android. It keeps its own sign-in, separate from the browser.

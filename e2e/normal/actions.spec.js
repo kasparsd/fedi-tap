@@ -61,6 +61,7 @@ test("a reply mentions the author and escapes what was typed", async ({ page }) 
   await action(page, "Reply").click();
   await expect(page.locator("#reply-form")).toBeVisible();
   await expect(page.locator("#reply-text")).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Your reply" })).toBeVisible();
   await expect(page.locator("#reply-send")).toBeDisabled();
   await page.fill("#reply-text", "Nice <post> & more");
   await page.click("#reply-send");
@@ -71,11 +72,24 @@ test("a reply mentions the author and escapes what was typed", async ({ page }) 
   expect(reply.object.tag).toMatchObject([{ type: "Mention", name: "@dana@localhost" }]);
 });
 
+test("a reply sent from the keyboard leaves focus on Reply, not on Like", async ({ page }) => {
+  await openLink(page, "/notes/1");
+  await action(page, "Reply").click();
+  await page.fill("#reply-text", "By keyboard");
+  await page.focus("#reply-send");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#reply-form")).toHaveCount(0);
+  await expect(action(page, "Reply")).toBeFocused();
+  // Enter again opens a new reply; nothing is liked.
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#reply-form")).toBeVisible();
+  expect((await received(page)).map((activity) => activity.type)).toEqual(["Create"]);
+});
+
 test("a reply to a followers-only post stays followers-only", async ({ page }) => {
   await openLink(page, "/notes/4");
-  await expect(page.locator("#reply-note")).toHaveCount(0);
   await action(page, "Reply").click();
-  await expect(page.locator("#reply-note")).toBeVisible();
+  await expect(page.locator("#reply-visibility")).toHaveValue("private");
   await page.fill("#reply-text", "Hi");
   await page.click("#reply-send");
   await expect(page.locator("#reply-form")).toHaveCount(0);

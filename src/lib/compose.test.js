@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   countCharacters,
-  imageProblem,
   isImage,
+  kindProblem,
   knownLanguage,
   languageOptions,
-  startingLanguage,
-  startingVisibility,
+  pastedImages,
+  replyChoices,
   stricterVisibility,
+  tooLarge,
+  usableVisibility,
   withLink,
 } from "./compose.js";
 
@@ -32,32 +34,48 @@ describe("languages", () => {
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "en")));
   });
 
-  it("starts from the saved choice, else the first language of the person that is offered", () => {
-    expect(startingLanguage("fr", ["en-US"])).toBe("fr");
-    // "Not set" was chosen: it is remembered, not replaced by the browser's language.
-    expect(startingLanguage("", ["en-US"])).toBe("");
-    expect(startingLanguage("xx", ["tlh", "pt-BR", "en"])).toBe("pt");
-    expect(startingLanguage(null, ["tlh"])).toBe("");
-    expect(startingLanguage(null, undefined)).toBe("");
+  it("knows which codes it offers", () => {
     expect(knownLanguage("en")).toBe(true);
     expect(knownLanguage("eng")).toBe(false);
+    expect(knownLanguage("")).toBe(false);
   });
 });
 
-describe("startingVisibility", () => {
+describe("usableVisibility", () => {
   const all = ["public", "unlisted", "private", "direct"];
 
-  it("starts from the account's own setting when the API can send it", () => {
-    expect(startingVisibility("private", all, "unlisted")).toBe("private");
-    expect(startingVisibility("direct", ["public", "unlisted", "private"], "public")).toBe(
-      "public",
-    );
+  it("keeps what was chosen when it can be sent", () => {
+    expect(usableVisibility("private", all, "public")).toBe("private");
   });
 
-  it("falls back to the careful default, then to the first choice", () => {
-    expect(startingVisibility(undefined, all, "unlisted")).toBe("unlisted");
-    expect(startingVisibility("nonsense", all, "unlisted")).toBe("unlisted");
-    expect(startingVisibility(undefined, ["private"], "unlisted")).toBe("private");
+  it("narrows, never widens, while something narrow enough can be sent", () => {
+    expect(usableVisibility("unlisted", ["public", "private"], "public")).toBe("private");
+  });
+
+  it("falls back only when nothing was chosen", () => {
+    expect(usableVisibility(null, all, "public")).toBe("public");
+    expect(usableVisibility("nonsense", all, "public")).toBe("public");
+  });
+
+  it("gives nothing rather than show a post to more people than were chosen", () => {
+    expect(usableVisibility("direct", ["public", "unlisted", "private"], "public")).toBe(null);
+    expect(usableVisibility("private", ["public"], "public")).toBe(null);
+  });
+});
+
+describe("replyChoices", () => {
+  const api = ["public", "unlisted", "private"];
+
+  it("offers the post's visibility and narrower", () => {
+    expect(replyChoices("unlisted", "unlisted", api)).toEqual(["unlisted", "private"]);
+  });
+
+  it("offers the post's even when the reply starts narrower", () => {
+    expect(replyChoices("public", "private", api)).toEqual(["public", "unlisted", "private"]);
+  });
+
+  it("always offers where the reply starts", () => {
+    expect(replyChoices("direct", "direct", api)).toEqual(["direct"]);
   });
 });
 
@@ -87,26 +105,28 @@ describe("countCharacters", () => {
   });
 });
 
-describe("imageProblem", () => {
+describe("what the server takes", () => {
   const limits = { imageBytes: 2 * 1048576, mimeTypes: ["image/png", "image/jpeg"] };
   const file = (name, type, size) => ({ name, type, size });
 
-  it("names a file that is too big, with both sizes", () => {
-    expect(imageProblem(file("big.png", "image/png", 3 * 1048576), limits)).toBe(
-      "big.png is 3 MB; your server takes images up to 2 MB.",
-    );
+  it("knows a file that is too large, which can still be added", () => {
+    const big = file("big.png", "image/png", 3 * 1048576);
+    expect(tooLarge(big, limits)).toBe(true);
+    expect(kindProblem(big, limits)).toBe("");
+    expect(tooLarge(file("ok.png", "image/png", 2 * 1048576), limits)).toBe(false);
+    expect(tooLarge(big, undefined)).toBe(false);
   });
 
   it("names a kind the server doesn't take", () => {
-    expect(imageProblem(file("a.heic", "image/heic", 100), limits)).toBe(
+    expect(kindProblem(file("a.heic", "image/heic", 100), limits)).toBe(
       "a.heic is a HEIC image, which your server doesn’t take.",
     );
   });
 
-  it("lets a file through when it fits, or when the server has stated nothing", () => {
-    expect(imageProblem(file("ok.png", "image/png", 100), limits)).toBe("");
-    expect(imageProblem(file("big.png", "image/png", 1e9), undefined)).toBe("");
-    expect(imageProblem(file("x", "", 100), limits)).toBe("");
+  it("lets a kind through when it is taken, unknown, or the server has stated nothing", () => {
+    expect(kindProblem(file("ok.png", "image/png", 100), limits)).toBe("");
+    expect(kindProblem(file("a.heic", "image/heic", 100), undefined)).toBe("");
+    expect(kindProblem(file("x", "", 100), limits)).toBe("");
   });
 });
 
@@ -132,5 +152,29 @@ describe("isImage", () => {
     expect(isImage({ type: "image/png" })).toBe(true);
     expect(isImage({ type: "application/pdf" })).toBe(false);
     expect(isImage(null)).toBe(false);
+  });
+});
+
+describe("pastedImages", () => {
+  const png = { name: "shot.png", type: "image/png" };
+  const pdf = { name: "notes.pdf", type: "application/pdf" };
+  const clipboard = (files, text = "") => ({ files, getData: () => text });
+
+  it("takes the images", () => {
+    expect(pastedImages(clipboard([png, pdf]))).toEqual([png]);
+  });
+
+  it("leaves a paste of words alone, though a picture of them came along", () => {
+    expect(pastedImages(clipboard([png], "Hello there"))).toEqual([]);
+  });
+
+  it("does not count a copied file's own name as words", () => {
+    expect(pastedImages(clipboard([png, pdf], "shot.png\rnotes.pdf"))).toEqual([png]);
+  });
+
+  it("finds nothing in a paste without images", () => {
+    expect(pastedImages(clipboard([], "Hello"))).toEqual([]);
+    expect(pastedImages(clipboard([pdf]))).toEqual([]);
+    expect(pastedImages(null)).toEqual([]);
   });
 });

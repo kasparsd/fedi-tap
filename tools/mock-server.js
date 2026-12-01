@@ -17,7 +17,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 export const PORT = Number(process.env.PORT || 8443);
 const DELAY_MS = Number(process.env.DELAY_MS ?? 400);
-const ORIGIN = `https://localhost:${PORT}`;
+// The name other devices reach this server by, to try the app on a phone (PUBLIC_HOST=192.168.1.20).
+const PUBLIC_HOST = process.env.PUBLIC_HOST || "localhost";
+const ORIGIN = `https://${PUBLIC_HOST}:${PORT}`;
 // Pages that may act as the OAuth client: this server's own, and the published one when PAGE is set
 // (PAGE=https://kasparsd.github.io/fedi-tap/), to try the real page and Shortcut against this server.
 const PAGE = process.env.PAGE ? new URL(process.env.PAGE).href : `${ORIGIN}/`;
@@ -186,7 +188,7 @@ function actorObject(name, { forLogin = false } = {}) {
   return {
     ...base,
     ...(photoOf(name) && { icon: { type: "Image", url: photoOf(name) } }),
-    webfinger: `${name}@localhost`,
+    webfinger: `${name}@${PUBLIC_HOST}`,
     inbox: `${author.id}/inbox`,
     outbox: `${author.id}/outbox`,
     followers: `${author.id}/followers`,
@@ -230,6 +232,9 @@ const refreshTokens = new Map(); // token -> user
 const flakyIssued = new Set();
 const activities = [];
 const apps = new Map(); // client_id -> { secret, redirect, scopes }  (Mastodon-style registered apps)
+// Whose profile a sign-in started from, to preselect on the approval page: the one fetched last before the
+// page asked for the OAuth metadata. A server named alone fetches none.
+const hint = { fetched: null, signingIn: null };
 const posted = new Map(); // Idempotency-Key -> status
 const media_uploads = new Map(); // media id -> { id, type, description }
 const flags = { apiOff: false, cimd: false }; // toggled from /_dev/: hides OAuth endpoints like a server with the API disabled
@@ -286,11 +291,12 @@ function send(res, status, body, type = "application/json", extra = {}) {
   res.end(payload);
 }
 
-async function readBody(req) {
+async function readBytes(req) {
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
 }
+const readBody = async (req) => (await readBytes(req)).toString("utf8");
 
 // `gone` tokens only work for verify_credentials, as if revoked right after sign-in.
 function bearer(req, { allowGone = false } = {}) {
@@ -347,7 +353,7 @@ function devIndex() {
 <p>Mock ActivityPub + OAuth on <code>${ORIGIN}</code>. Sign in by entering one of these <b>profile URLs</b>:</p>
 <ul>${users}</ul>
 <p><code>mario</code> and <code>gone</code> are Mastodon-style accounts: no ActivityPub API, so the app signs in through the Mastodon API instead.</p>
-<p>Or enter <code>alice@localhost</code> to see the WebFinger fallback (the mock has no WebFinger on port 443).</p>
+<p>Or enter <code>alice@${PUBLIC_HOST}</code> to see the WebFinger fallback (the mock has no WebFinger on port 443).</p>
 <h2>Open the app</h2><ul>${links}</ul>
 <h2>Tools</h2><ul>
 <li><a href="/_dev/activities">Received activities (JSON)</a></li>
@@ -360,8 +366,15 @@ function devIndex() {
 
 function authorizePage(url) {
   const q = url.searchParams;
+  // The ActivityPub API's sign-in (the page's own client document) needs a token that can be renewed,
+  // which the Mastodon-style accounts don't get.
+  const activityPub = q.get("client_id")?.endsWith("client.json");
   const options = Object.entries(USERS)
-    .map(([name]) => `<option value="${name}">${name}</option>`)
+    .filter(([, user]) => !(activityPub && user.kind === "mastodon"))
+    .map(([name]) => {
+      const selected = name === hint.signingIn ? " selected" : "";
+      return `<option value="${name}"${selected}>${name}</option>`;
+    })
     .join("");
   const hidden = [
     "client_id",
@@ -457,11 +470,11 @@ function countPost(text) {
 async function mastodon(req, res, url) {
   const path = url.pathname;
   if (path === "/api/v1/instance") {
-    return send(res, 200, { uri: "localhost", title: "Mock Mastodon", version: "4.3.0" });
+    return send(res, 200, { uri: PUBLIC_HOST, title: "Mock Mastodon", version: "4.3.0" });
   }
   if (path === "/api/v2/instance") {
     return send(res, 200, {
-      domain: "localhost",
+      domain: PUBLIC_HOST,
       title: "Mock Mastodon",
       version: "4.3.0",
       configuration: {
@@ -508,7 +521,8 @@ async function mastodon(req, res, url) {
   }
   if (path === "/api/v2/media" && req.method === "POST") {
     // A multipart body, read only for the file's name and description (the bytes are not kept).
-    const body = await readBody(req);
+    const bytes = await readBytes(req);
+    const body = bytes.toString("utf8");
     const field = (name) =>
       new RegExp(
         `name="${name}"(?:; filename="([^"]*)")?\\r\\n(?:Content-Type: [^\\r]*\\r\\n)?\\r\\n([^]*?)\\r\\n--`,
@@ -516,7 +530,7 @@ async function mastodon(req, res, url) {
     const file = field("file");
     const description = field("description")?.[2] ?? "";
     // As a server that checks what it is sent: too big, or not an image it knows.
-    if (Buffer.byteLength(body) > LIMITS.imageBytes + 2000) {
+    if (bytes.length > LIMITS.imageBytes + 2000) {
       return send(res, 422, { error: "Validation failed: File is too large" });
     }
     if (file?.[1]?.startsWith("bad")) {
@@ -634,6 +648,7 @@ async function route(req, res) {
   // ActivityPub actors
   const userMatch = /^\/users\/([a-z]+)$/.exec(path);
   if (userMatch && AUTHORS[userMatch[1]]) {
+    hint.fetched = userMatch[1];
     return send(
       res,
       200,
@@ -671,11 +686,18 @@ async function route(req, res) {
             fep("Follow", `${ORIGIN}/interactions?uri={object}&intent=follow`),
             fep("Object", open),
           ];
-    return send(res, 200, { subject: `acct:${name}@localhost`, links }, "application/jrd+json");
+    return send(
+      res,
+      200,
+      { subject: `acct:${name}@${PUBLIC_HOST}`, links },
+      "application/jrd+json",
+    );
   }
 
   if (path === "/.well-known/oauth-authorization-server") {
     if (flags.apiOff) return send(res, 404, { error: "not_found" });
+    hint.signingIn = hint.fetched;
+    hint.fetched = null;
     return send(res, 200, {
       issuer: ORIGIN,
       authorization_endpoint: `${ORIGIN}/oauth/authorize`,
@@ -696,7 +718,7 @@ async function route(req, res) {
       authorization_response_iss_parameter_supported: true,
       client_id_metadata_document_supported: flags.cimd,
       code_challenge_methods_supported: ["S256"],
-      grant_types_supported: ["authorization_code", "refresh_token"],
+      grant_types_supported: ["authorization_code", "refresh_token", "client_credentials"],
     });
   }
 
@@ -744,6 +766,18 @@ async function route(req, res) {
     await sleep(DELAY_MS);
     const form = new URLSearchParams(await readBody(req));
     const grant = form.get("grant_type");
+    // A token for a registered app alone: how a page asks whether the server still knows its app.
+    if (grant === "client_credentials") {
+      const app = apps.get(form.get("client_id"));
+      if (!app || app.secret !== form.get("client_secret")) {
+        return send(res, 401, { error: "invalid_client", error_description: "Unknown client." });
+      }
+      const registeredScopes = app.scopes.split(" ");
+      if (!(form.get("scope") ?? "").split(" ").every((s) => registeredScopes.includes(s))) {
+        return send(res, 400, { error: "invalid_scope" });
+      }
+      return send(res, 200, { access_token: random(), token_type: "Bearer" });
+    }
     if (grant === "authorization_code") {
       const entry = codes.get(form.get("code"));
       codes.delete(form.get("code"));
@@ -819,7 +853,13 @@ export function certificate() {
     try {
       execFileSync(
         "mkcert",
-        ["-cert-file", cert, "-key-file", key, "localhost", "127.0.0.1", "::1"],
+        [
+          "-cert-file",
+          cert,
+          "-key-file",
+          key,
+          ...new Set([PUBLIC_HOST, "localhost", "127.0.0.1", "::1"]),
+        ],
         { stdio: "ignore" },
       );
     } catch {

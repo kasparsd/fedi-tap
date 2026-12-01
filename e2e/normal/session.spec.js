@@ -59,7 +59,7 @@ test("an expired session keeps a post draft too, and it returns after signing in
   ]);
   await expect(page.locator("#tab-post")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#post-text")).toHaveValue("A post draft");
-  await expect(page.locator("#post-status")).toHaveText("Post draft restored.");
+  await expect(page.locator("#post-restored")).toHaveText("Post draft restored.");
 });
 
 test("opening a link with an expired session asks to sign in again", async ({ page }) => {

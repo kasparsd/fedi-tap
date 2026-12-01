@@ -59,19 +59,24 @@ async function reset(page) {
 
   await action("reply").click();
   await page.fill("#reply-text", "Great write-up! How long does the trimmer run on the new pack?");
+  // The form opens under the actions: scroll so all of it is on screen.
+  await page.locator("#reply-cancel").evaluate((button) => button.scrollIntoView({ block: "end" }));
   await shot("reply");
 
   await page.click("#reply-send");
   await page.locator("#reply-form").waitFor({ state: "detached" });
   await action("like").click();
   await page.locator('button[data-action="like"][aria-pressed="true"]').first().waitFor();
-  await page.evaluate(() => document.activeElement?.blur());
+  await page.evaluate(() => {
+    document.activeElement?.blur();
+    scrollTo(0, 0);
+  });
   await shot("done");
   await context.close();
 }
 
-// README: the Post tab, on a Mastodon-API account so the choice of who sees it, the counter and the images
-// show (a WordPress account has no image upload).
+// README: the Post tab, on a Mastodon-API account so the limit and the images show (a WordPress account has
+// no image upload).
 {
   const { defaultBrowserType, ...iPhone } = devices["iPhone 15 Pro"];
   const context = await browser.newContext({

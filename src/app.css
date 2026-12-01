@@ -1,15 +1,16 @@
 /* FediTap components (see components.md, section Scale). System fonts and colours only; light and dark
    come from color-scheme. Elements are styled first. Classes exist only where an element alone
    cannot do the job: .row .field .actions .byline .list .post .quiet .primary .destructive .button .sheet
-   plus the header and its accounts (see Header)
+   plus the header and its accounts (see Header) and the composer (see Composer)
    Two font sizes (1rem, --small), two weights (400, 600), four spaces, one radius, one border, one focus ring. */
 
 /* Tokens */
 :root {
   color-scheme: light dark;
   accent-color: var(--accent);
+  --leading: 1.45; /* the height of a line of text, in its own font size */
   font:
-    1rem / 1.45 system-ui,
+    1rem / var(--leading) system-ui,
     sans-serif;
   --quiet: color-mix(in srgb, CanvasText 65%, Canvas); /* supportive text */
   --line: color-mix(in srgb, CanvasText 45%, Canvas); /* borders and separators */
@@ -211,7 +212,7 @@ select:dir(rtl) {
 }
 textarea {
   resize: vertical;
-  field-sizing: content; /* grows with what is typed where supported; rows is the least it has */
+  field-sizing: content; /* grows with what is typed where supported, which ignores rows: set a min-block-size */
   max-block-size: 50dvh;
 }
 label + :is(input, textarea, select, .row),
@@ -401,7 +402,6 @@ button[aria-pressed="true"]:active:not([aria-disabled="true"]) {
 }
 .actions svg,
 .byline svg,
-.tabs svg,
 .compose svg {
   inline-size: 1.25rem;
   block-size: 1.25rem;
@@ -413,8 +413,7 @@ button[aria-pressed="true"]:active:not([aria-disabled="true"]) {
   stroke-linejoin: round;
 }
 .actions [aria-pressed="true"] svg,
-.byline [aria-pressed="true"] svg,
-.tabs [aria-selected="true"] svg {
+.byline [aria-pressed="true"] svg {
   fill: currentColor;
 }
 
@@ -828,8 +827,8 @@ dialog.sheet {
 
 /* Tabs: React and Post, the two things to do, above everything else. A segmented control: one track with the
    standard corner radius holds both choices, and the selected one is a segment inside it, its corners the
-   track's less the inset so the two run parallel (as a button nested in a field does), in the page colour with an accent ring, a bold
-   accent label and a filled icon, so it stands out by shape and weight as well as colour. The design has no
+   track's less the inset so the two run parallel (as a button nested in a field does), in the page colour with an accent ring and a
+   bold accent label, so it stands out by shape and weight as well as colour. The design has no
    shadows, so the ring (drawn inside, not a shadow) does the lifting. The other is quiet text on the track.
    They are buttons with role=tab underneath: the selectors below are stronger than the button rules. */
 .tabs {
@@ -844,7 +843,6 @@ dialog.sheet {
 .tabs > button:hover:not([aria-disabled="true"]),
 .tabs > button:active:not([aria-disabled="true"]) {
   flex: 1;
-  gap: 0.5rem;
   min-block-size: 2.5rem;
   border: 0;
   border-radius: calc(var(--radius) - 0.25rem);
@@ -873,31 +871,123 @@ dialog.sheet {
   font-weight: 600;
 }
 
-/* The composer's images, one thing per line: the preview, its description, its file name and Remove, then the
-   next image. Nothing sits beside anything else. */
+/* Composer. <div class="box"><textarea></textarea><ul class="images">…</ul><div class="bar">…</div></div>
+   <div class="settings"><label for="v">Visibility</label><select id="v">…</select></div>
+   The writing box is one bordered field holding the words, the images and the bar; only it groups anything.
+   The focus ring goes round all of it while the words have focus. */
+.box {
+  border: var(--rule);
+  border-radius: var(--radius);
+}
+.box:has(> textarea:focus-visible) {
+  outline: var(--focus);
+  outline-offset: 2px;
+}
+.box > textarea {
+  min-block-size: calc(6lh + 2 * var(--space-1));
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+}
+/* Where the box can't grow with the words, it can be pulled taller. */
+@supports not (field-sizing: content) {
+  .box > textarea {
+    resize: vertical;
+  }
+}
+/* The images, one after another between rules: each its preview, then its description. */
 .images {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
   padding: 0;
   list-style: none;
 }
 .images > li {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
   gap: var(--space-1);
+  padding: var(--space-1);
+  border-block-start: var(--rule);
 }
-.images button {
-  inline-size: 100%;
+.images textarea {
+  min-block-size: calc(2lh + 2 * var(--space-1) + 2px);
+}
+/* The preview carries its file name at the bottom end and Remove at the top end, each on the page colour so
+   it reads on any picture. */
+.preview {
+  position: relative;
 }
 .thumb {
-  inline-size: 5rem;
-  block-size: 5rem;
-  flex: none;
-  align-self: flex-start;
+  display: block;
+  inline-size: 100%;
+  block-size: 10rem;
+  object-fit: contain;
   border: var(--rule);
   border-radius: var(--radius);
+  background: var(--fill);
+}
+.preview > .file-name {
+  position: absolute;
+  inset-block-end: var(--space-1);
+  inset-inline-end: var(--space-1);
+  max-inline-size: calc(100% - 2 * var(--space-1));
+  margin: 0;
+  padding-inline: var(--space-1);
+  overflow: hidden;
+  border-radius: calc(var(--radius) / 2);
+  background: Canvas;
+  font-size: var(--small);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.preview > .remove {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+  inline-size: var(--target);
+  block-size: var(--target);
+  margin: 0;
+  padding: 0;
+  background: Canvas;
+}
+.preview > .remove:active:not([aria-disabled="true"]) {
+  background: var(--fill-pressed);
+}
+/* Add images at the start, the length at the end. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: var(--space-1);
+}
+.images + .bar {
+  border-block-start: var(--rule);
+}
+.bar > .quiet {
+  margin-inline-start: auto;
+  padding-inline-end: var(--space-1);
+}
+/* Settings: a label and its select to a row, the selects one width at the trailing end. Where the two
+   don't fit side by side (a narrow screen, large text), the select takes the next line, at full width. */
+.settings {
+  display: grid;
+  gap: var(--space-1);
+}
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.setting > label {
+  flex: 1000 1 5rem;
+  margin: 0;
+}
+.setting > select {
+  flex: 1 1 15rem;
+  min-inline-size: 0;
+  margin: 0;
 }
 
 /* Message slots that hold nothing take no space (they are not live regions; the alert inside them is). */
@@ -949,6 +1039,15 @@ section:empty {
   inline-size: var(--space-1);
 }
 .group-label::after {
+  flex: 1;
+}
+/* The reply's own label sits as far under the action buttons as the other group labels do: the form already
+   brings two steps of it. */
+.compose .group-label {
+  margin-block-start: var(--space-1);
+}
+/* Keep and Discard share the line. */
+.notice > .row > button {
   flex: 1;
 }
 
@@ -1082,10 +1181,55 @@ section:empty {
    the rest behind a disclosure. The outline and heading carry the danger colour; the explanation stays
    readable in the text colour. <section class="problem"><p role="alert"><strong>Title</strong> Cause.</p>
    <details><summary>Details</summary>...</details></section> */
-.problem {
+.problem,
+.notice {
   padding: var(--space-2);
   border: 1px solid var(--danger);
   border-radius: var(--radius);
+}
+/* Notice: the same card for what isn't a failure, with an accent outline and an "i" in a circle, so it
+   can't be taken for a field. Its words are in the text colour. An empty one (a live region waiting for
+   words) takes no room. <p class="notice" role="status">...</p> */
+.notice {
+  border-color: var(--accent);
+}
+.notice:not(:empty) {
+  position: relative;
+  padding-inline-start: calc(2 * var(--space-2) + 1.25rem);
+}
+.notice:not(:empty)::before {
+  content: "i";
+  position: absolute;
+  /* Centred on the first line of the 1rem text. (`lh` here would be this circle's own line.) */
+  inset-block-start: calc(var(--space-2) + (var(--leading) * 1rem - 1.25rem) / 2);
+  inset-inline-start: var(--space-2);
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: calc(1.25rem - 4px);
+  text-align: center;
+}
+/* Keeps the letter out of what a screen reader says, where that is understood. */
+@supports (content: "i" / "") {
+  .notice:not(:empty)::before {
+    content: "i" / "";
+  }
+}
+.notice[role="status"],
+.notice > [role="status"] {
+  color: CanvasText;
+  font-size: 1rem;
+}
+.notice > * + * {
+  margin-block-start: var(--space-1);
+}
+.notice:empty {
+  margin: 0;
+  border: 0;
 }
 .problem > * + * {
   margin-block-start: var(--space-1);

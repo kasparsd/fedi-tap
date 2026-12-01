@@ -124,6 +124,24 @@ test.describe("signing in", () => {
     await openLink(page, "/notes/1");
   });
 
+  test("the mock's approval page preselects the typed account and offers only ones that work", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const origin = new URL(page.url()).origin;
+    const users = page.locator("select[name=user]");
+    for (const [name, mastodonOffered] of [
+      ["erin", false],
+      ["mario", true],
+    ]) {
+      await page.goto("/");
+      await page.fill("#account-input", `${origin}/users/${name}`);
+      await Promise.all([page.waitForURL(/oauth\/authorize/), page.click("#continue")]);
+      await expect(users).toHaveValue(name);
+      await expect(users.locator('option[value="mario"]')).toHaveCount(mastodonOffered ? 1 : 0);
+    }
+  });
+
   test("popular servers are suggested as you type", async ({ page }) => {
     await page.goto("/");
     await page.fill("#account-input", "mastodon.");
