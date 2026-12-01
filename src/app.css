@@ -8,8 +8,9 @@
 :root {
   color-scheme: light dark;
   accent-color: var(--accent);
+  --leading: 1.45; /* the height of a line of text, in its own font size */
   font:
-    1rem / 1.45 system-ui,
+    1rem / var(--leading) system-ui,
     sans-serif;
   --quiet: color-mix(in srgb, CanvasText 65%, Canvas); /* supportive text */
   --line: color-mix(in srgb, CanvasText 45%, Canvas); /* borders and separators */
@@ -1199,7 +1200,8 @@ section:empty {
 .notice:not(:empty)::before {
   content: "i";
   position: absolute;
-  inset-block-start: calc(var(--space-2) + 0.5lh - 0.625rem);
+  /* Centred on the first line of the 1rem text. (`lh` here would be this circle's own line.) */
+  inset-block-start: calc(var(--space-2) + (var(--leading) * 1rem - 1.25rem) / 2);
   inset-inline-start: var(--space-2);
   inline-size: 1.25rem;
   block-size: 1.25rem;
