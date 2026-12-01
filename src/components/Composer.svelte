@@ -3,6 +3,7 @@
   // (`mode="post"`, always open in the Post tab). One writing box holds the words, the images and the bar
   // with Add images and the length; who can see it and the language follow as two rows. It is part of the
   // page, not a sheet, so what is above it stays in view and in reach.
+  import { tick } from "svelte";
   import { languageOptions, megabytes, pastedImages } from "../lib/compose.js";
   import {
     addImages,
@@ -11,8 +12,8 @@
     characters,
     closeReply,
     describeImage,
+    discardDraft,
     draftReady,
-    explainNoImages,
     imageCountOf,
     isBusy,
     maxImages,
@@ -45,14 +46,29 @@
     if (!count.max) return `${count.used} ${count.used === 1 ? "character" : "characters"}`;
     return over ? `${count.used - count.max} over the limit of ${count.max}.` : `${count.used} of ${count.max}`;
   });
-  const note = $derived(app.imageNotes[mode]);
+  // Where the API takes no images that is always said; otherwise, what last happened to them.
+  const note = $derived(
+    takesImages ? app.imageNotes[mode] : { text: "This server has no image upload.", unseen: false },
+  );
   const visibilityHint = $derived(visibilityNote(mode));
   const languages = languageOptions(navigator.language);
   let picker = $state();
 
-  function addOrExplain() {
-    if (!takesImages) void explainNoImages(mode);
-    else if (!full) picker.click();
+  // Discarding a restored draft asks first, in the same card: the words can't be brought back.
+  const restored = $derived(app.restored[mode]);
+  let confirming = $state(false);
+  $effect(() => {
+    if (!restored) confirming = false;
+  });
+
+  async function ask(question) {
+    confirming = question;
+    await tick();
+    document.getElementById(question ? `${mode}-keep` : `${mode}-discard`)?.focus();
+  }
+
+  function pick() {
+    if (!full) picker.click();
   }
 
   // An image pasted anywhere in the form is attached; anything else pastes as usual.
@@ -61,7 +77,7 @@
     if (!pasted.length) return;
     event.preventDefault();
     if (takesImages) addImages(mode, pasted);
-    else void explainNoImages(mode);
+    else document.getElementById(`${mode}-image-note`)?.scrollIntoView({ block: "nearest" });
   }
 </script>
 
@@ -164,8 +180,10 @@
         <button
           type="button"
           id="{mode}-add-image"
-          aria-disabled={!takesImages || full ? "true" : undefined}
-          onclick={addOrExplain}
+          disabled={!takesImages}
+          aria-disabled={full ? "true" : undefined}
+          aria-describedby={takesImages ? undefined : `${mode}-image-note`}
+          onclick={pick}
         >
           <ActionIcon name="image" />
           {full ? `${imageCountOf(maxImages())} added` : images.length ? "Add more images" : "Add images"}
@@ -211,6 +229,17 @@
 
     <p id="{mode}-visibility-note" class="notice" role="status">{visibilityHint}</p>
 
+    <div class={restored ? "notice" : undefined}>
+      <p id="{mode}-restored" role="status">{restored && confirming ? "Discard this draft?" : restored}</p>
+      {#if restored && confirming}
+        <div class="row">
+          <button type="button" id="{mode}-keep" onclick={() => ask(false)}>Keep</button>
+          <button type="button" class="destructive" onclick={() => discardDraft(mode)}>Discard</button>
+        </div>
+      {:else if restored}
+        <button type="button" id="{mode}-discard" onclick={() => ask(true)}>Discard draft</button>
+      {/if}
+    </div>
     <Messages section={mode} />
     <!-- One button per line: the main one first, then Cancel. -->
     <button

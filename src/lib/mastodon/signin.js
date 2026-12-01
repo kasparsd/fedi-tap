@@ -65,11 +65,37 @@ async function register(endpoint, page, scope) {
   };
 }
 
-/** The app registered on this server for this page: reused when it fits, else registered once. */
-function appFor(origin, registration, page, scope) {
+/**
+ * Whether the server says it no longer knows a saved app, asked by requesting a token for the app alone.
+ * A server that forgot it would otherwise refuse the sign-in on its own page, where this one never hears of
+ * it, every time. Only that exact answer counts: a server that is offline, slow or says anything else keeps
+ * the registration.
+ */
+async function forgotten(tokenAddress, client) {
+  try {
+    const { result } = await requestToken(tokenAddress, {
+      grant_type: "client_credentials",
+      client_id: client.client_id,
+      client_secret: client.client_secret,
+      redirect_uri: client.redirect_uri,
+      // One of the registered scopes, the least that has to be asked for.
+      scope: client.scope.split(" ")[0],
+    });
+    return result?.error === "invalid_client";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The app registered on this server for this page: reused when it fits and the server still knows it, else
+ * registered anew.
+ */
+function appFor(origin, { registration, token }, page, scope) {
   return useStore(async (store) => {
     const known = store.clients[origin];
-    if (known?.redirect_uri === page && known.scope === scope) return known;
+    const fits = known?.redirect_uri === page && known.scope === scope;
+    if (fits && !(await forgotten(token, known))) return known;
     const client = await register(registration, page, scope);
     store.clients[origin] = client;
     saveStore(store);
@@ -86,7 +112,8 @@ export async function prepare({ id, profile, webfinger }) {
   const registration =
     homeEndpoint(metadata?.registration_endpoint, origin)?.href ?? `${origin}/api/v1/apps`;
   const page = pageAddress().href;
-  const client = await appFor(origin, registration, page, chooseScope(metadata));
+  const addresses = { registration, token: endpoints.token };
+  const client = await appFor(origin, addresses, page, chooseScope(metadata));
   return {
     endpoints: {
       ...endpoints,

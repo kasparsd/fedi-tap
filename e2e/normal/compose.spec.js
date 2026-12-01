@@ -185,17 +185,15 @@ test.describe("post", () => {
     await expect(page.locator("#post-language")).toHaveValue("");
   });
 
-  test("an ActivityPub account posts with a language; Add images is off and says why", async ({
+  test("an ActivityPub account posts with a language; Add images is off, with a notice why", async ({
     page,
   }) => {
     await signIn(page, "alice");
     await tab(page, "Post").click();
     const add = page.locator("#post-add-image");
-    await expect(add).toHaveAttribute("aria-disabled", "true");
-    await expect(page.locator("#post-status")).toHaveText("");
-    // Playwright won't click an aria-disabled button; a person can, and that's the tap being tested.
-    await add.click({ force: true });
-    await expect(page.locator("#post-image-note")).toHaveText("This server has no image upload.");
+    await expect(add).toBeDisabled();
+    await expect(add).toHaveAccessibleDescription("This server has no image upload.");
+    await expect(page.locator("#post-image-note")).toBeVisible();
     await page.fill("#post-text", "Look");
     await page.selectOption("#post-language", "fr");
     await page.click("#post-send");
@@ -334,7 +332,7 @@ test.describe("images", () => {
     await expect(page.locator("#reply-images li")).toHaveCount(1);
   });
 
-  test("a pasted image says why when the server has no image upload", async ({ page }) => {
+  test("a pasted image is not attached where the server has no image upload", async ({ page }) => {
     await signIn(page, "alice");
     await tab(page, "Post").click();
     await paste(page, "#post-text", { files: ["shot.png"] });
@@ -508,7 +506,7 @@ test.describe("drafts and accounts", () => {
     await circle(page, "alice").click();
     await expect(page.locator("#account-active")).toHaveAccessibleName(/^alice@/);
     await expect(page.locator("#post-images")).toHaveCount(0);
-    await expect(page.locator("#post-add-image")).toHaveAttribute("aria-disabled", "true");
+    await expect(page.locator("#post-add-image")).toBeDisabled();
     await expect(page.locator("#post-status")).toContainText("An image was removed");
     // Nothing left to send: an image-only draft doesn't enable Post.
     await expect(page.locator("#post-send")).toBeDisabled();
@@ -527,7 +525,7 @@ test.describe("drafts and accounts", () => {
     );
     await page.reload();
     await expect(page.locator("#post-text")).toHaveValue("A long draft I would hate to lose");
-    await expect(page.locator("#post-status")).toHaveText(
+    await expect(page.locator("#post-restored")).toHaveText(
       "Post draft restored. Its image wasn’t kept: add it again.",
     );
     // Sending clears what was kept.
@@ -546,7 +544,7 @@ test.describe("drafts and accounts", () => {
     await page.waitForTimeout(700);
     await page.reload();
     await expect(page.locator("#target-card")).toBeVisible();
-    await expect(page.locator("#action-status")).toHaveText("Reply draft restored.");
+    await expect(page.locator("#reply-restored")).toHaveText("Reply draft restored.");
     await action(page, "Reply").click();
     await expect(page.locator("#reply-text")).toHaveValue("My reply, mid-thought");
     // Another post doesn't get it.
@@ -833,7 +831,7 @@ test.describe("drafts are never lost or left behind", () => {
     await page.fill("#post-url", mockUrl(page, "/notes/1"));
     await page.click("#open-link");
     await expect(page.locator("#target-card")).toBeVisible();
-    await expect(page.locator("#action-status")).toHaveText("Reply draft restored.");
+    await expect(page.locator("#reply-restored")).toHaveText("Reply draft restored.");
     await action(page, "Reply").click();
     await expect(page.locator("#reply-text")).toHaveValue("Do not lose me");
   });
@@ -848,6 +846,44 @@ test.describe("drafts are never lost or left behind", () => {
     // Leaving again straight away must not erase it.
     await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
     expect((await stored(page)).post.text).toBe("Mid-thought");
+  });
+
+  test("a restored draft can be discarded from its notice, after asking", async ({ page }) => {
+    await signIn(page, "mario");
+    await tab(page, "Post").click();
+    await page.fill("#post-text", "Never mind");
+    // Words just typed have no notice, so nothing to discard from.
+    await expect(page.getByRole("button", { name: "Discard draft" })).toHaveCount(0);
+    await page.selectOption("#post-language", "lv");
+    await page.reload();
+    const notice = page
+      .locator("#post-form .notice")
+      .filter({ has: page.locator("#post-restored") });
+    await expect(page.locator("#post-restored")).toHaveText("Post draft restored.");
+    await notice.getByRole("button", { name: "Discard draft" }).click();
+    await expect(page.locator("#post-restored")).toHaveText("Discard this draft?");
+    await expect(notice.getByRole("button", { name: "Keep" })).toBeFocused();
+    await notice.getByRole("button", { name: "Keep" }).click();
+    await expect(page.locator("#post-text")).toHaveValue("Never mind");
+    await notice.getByRole("button", { name: "Discard draft" }).click();
+    await notice.getByRole("button", { name: "Discard", exact: true }).click();
+    await expect(page.locator("#post-text")).toHaveValue("");
+    await expect(page.locator("#post-text")).toBeFocused();
+    await expect(page.locator("#post-language")).toHaveValue("");
+    await expect(page.locator("#post-restored")).toHaveText("");
+    await page.reload();
+    await expect(page.locator("#post-text")).toHaveValue("");
+    await expect(page.locator("#post-restored")).toHaveText("");
+  });
+
+  test("the restored notice goes once the draft is emptied by hand", async ({ page }) => {
+    await signIn(page, "mario");
+    await tab(page, "Post").click();
+    await page.fill("#post-text", "Old words");
+    await page.reload();
+    await expect(page.locator("#post-restored")).toHaveText("Post draft restored.");
+    await page.fill("#post-text", "");
+    await expect(page.locator("#post-restored")).toHaveText("");
   });
 
   test("removing the last account clears the drafts", async ({ page }) => {

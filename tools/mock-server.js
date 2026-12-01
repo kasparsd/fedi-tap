@@ -188,7 +188,7 @@ function actorObject(name, { forLogin = false } = {}) {
   return {
     ...base,
     ...(photoOf(name) && { icon: { type: "Image", url: photoOf(name) } }),
-    webfinger: `${name}@localhost`,
+    webfinger: `${name}@${PUBLIC_HOST}`,
     inbox: `${author.id}/inbox`,
     outbox: `${author.id}/outbox`,
     followers: `${author.id}/followers`,
@@ -350,7 +350,7 @@ function devIndex() {
 <p>Mock ActivityPub + OAuth on <code>${ORIGIN}</code>. Sign in by entering one of these <b>profile URLs</b>:</p>
 <ul>${users}</ul>
 <p><code>mario</code> and <code>gone</code> are Mastodon-style accounts: no ActivityPub API, so the app signs in through the Mastodon API instead.</p>
-<p>Or enter <code>alice@localhost</code> to see the WebFinger fallback (the mock has no WebFinger on port 443).</p>
+<p>Or enter <code>alice@${PUBLIC_HOST}</code> to see the WebFinger fallback (the mock has no WebFinger on port 443).</p>
 <h2>Open the app</h2><ul>${links}</ul>
 <h2>Tools</h2><ul>
 <li><a href="/_dev/activities">Received activities (JSON)</a></li>
@@ -460,11 +460,11 @@ function countPost(text) {
 async function mastodon(req, res, url) {
   const path = url.pathname;
   if (path === "/api/v1/instance") {
-    return send(res, 200, { uri: "localhost", title: "Mock Mastodon", version: "4.3.0" });
+    return send(res, 200, { uri: PUBLIC_HOST, title: "Mock Mastodon", version: "4.3.0" });
   }
   if (path === "/api/v2/instance") {
     return send(res, 200, {
-      domain: "localhost",
+      domain: PUBLIC_HOST,
       title: "Mock Mastodon",
       version: "4.3.0",
       configuration: {
@@ -675,7 +675,12 @@ async function route(req, res) {
             fep("Follow", `${ORIGIN}/interactions?uri={object}&intent=follow`),
             fep("Object", open),
           ];
-    return send(res, 200, { subject: `acct:${name}@localhost`, links }, "application/jrd+json");
+    return send(
+      res,
+      200,
+      { subject: `acct:${name}@${PUBLIC_HOST}`, links },
+      "application/jrd+json",
+    );
   }
 
   if (path === "/.well-known/oauth-authorization-server") {
@@ -700,7 +705,7 @@ async function route(req, res) {
       authorization_response_iss_parameter_supported: true,
       client_id_metadata_document_supported: flags.cimd,
       code_challenge_methods_supported: ["S256"],
-      grant_types_supported: ["authorization_code", "refresh_token"],
+      grant_types_supported: ["authorization_code", "refresh_token", "client_credentials"],
     });
   }
 
@@ -748,6 +753,18 @@ async function route(req, res) {
     await sleep(DELAY_MS);
     const form = new URLSearchParams(await readBody(req));
     const grant = form.get("grant_type");
+    // A token for a registered app alone: how a page asks whether the server still knows its app.
+    if (grant === "client_credentials") {
+      const app = apps.get(form.get("client_id"));
+      if (!app || app.secret !== form.get("client_secret")) {
+        return send(res, 401, { error: "invalid_client", error_description: "Unknown client." });
+      }
+      const registeredScopes = app.scopes.split(" ");
+      if (!(form.get("scope") ?? "").split(" ").every((s) => registeredScopes.includes(s))) {
+        return send(res, 400, { error: "invalid_scope" });
+      }
+      return send(res, 200, { access_token: random(), token_type: "Bearer" });
+    }
     if (grant === "authorization_code") {
       const entry = codes.get(form.get("code"));
       codes.delete(form.get("code"));

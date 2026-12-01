@@ -8,10 +8,16 @@ A review of the first version led to these changes: a visibility is never widene
 
 At the owner's request, an image over the server's size is now kept and can be resized in the browser, and notices in the page use the standard card. Sending a reply now returns focus to Reply instead of Like.
 
+After the owner tried it on an iPhone: notices got an accent outline and an icon, as the quiet card looked like a field, and a restored draft can be discarded from its notice (a restored reply now opens its form). Resizing a 4.2 MB phone photo worked.
+
+Also in this pull request, after a phone was left with an app the restarted mock server no longer knew: a saved app registration is checked with its server before sign-in and replaced if forgotten, and removed with the last account there. Mastodon's [token documentation](https://docs.joinmastodon.org/methods/oauth/) states the `invalid_client` answer; other servers weren't confirmed.
+
+Where an account's server has no image upload, Add images is disabled and a notice says so, instead of explaining only when tapped.
+
 ## Validation
 
-- `npm run validate`: passed (215 unit tests).
-- `npm run e2e` (all four projects, Chromium): 130 passed.
+- `npm run validate`: passed (222 unit tests).
+- `npm run e2e` (all four projects, Chromium): 133 of 134 passed; the one failure expected the old disabled state, and the compose spec passed once updated.
 - Looked at the new post and the reply against the mock server at 390 and 320 px, light and dark, with and without image upload.
 - The owner tried it on an iPhone over the local network: an oversized photo was refused with the line under the writing box.
 - Looked at the "Image too large" card, the resized notice and a status notice in dark mode at 390 px.
@@ -19,4 +25,4 @@ At the owner's request, an image over the server's size is now kept and can be r
 
 ## Not verified
 
-- No real server, no screen reader, no desktop Safari or Firefox. Resizing hasn't been tried on a phone, with a real photo's orientation, or with a very large one. The writing box's focus ring relies on `:has()`.
+- No real server, no screen reader, no desktop Safari or Firefox. Pasting an image on iPhone, and resizing a very large photo, aren't verified. The writing box's focus ring relies on `:has()`.

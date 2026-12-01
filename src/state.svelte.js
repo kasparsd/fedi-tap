@@ -26,7 +26,15 @@ import { isStale, refreshProfile } from "./lib/refresh.js";
 import { canResize, resizeImage } from "./lib/resize.js";
 import { setRequestSignal } from "./lib/signal.js";
 import { authorize, completeSignIn } from "./lib/signin.js";
-import { readStore, resetStore, STORE_KEY, saveStore, useStore, withAccount } from "./lib/store.js";
+import {
+  forgetUnusedClient,
+  readStore,
+  resetStore,
+  STORE_KEY,
+  saveStore,
+  useStore,
+  withAccount,
+} from "./lib/store.js";
 import { checkSupport } from "./lib/support.js";
 import { randomString } from "./lib/token.js";
 import { httpsUrl, sharedLink } from "./lib/url.js";
@@ -104,6 +112,8 @@ class AppState {
   // The visibility of the last new post sent from this browser; null before the first.
   lastVisibility = $state.raw(savedVisibility());
   imageNotes = $state.raw({ reply: NO_NOTE, post: NO_NOTE });
+  // What a composer says about a draft brought back from an earlier visit, while it offers to discard it.
+  restored = $state.raw({ reply: "", post: "" });
 
   // The running task, if any: controls are off and the pressed button says what it is doing.
   // `showProgress` and `slow` turn on after a delay, so a quick request shows nothing extra.
@@ -383,6 +393,7 @@ function resetPreview(keepMessages = false) {
   // A reply belongs to its post; a new post does not.
   setDrafts({ ...app.drafts, reply: blankDraft() });
   clearImageNote("reply");
+  setRestored("reply", "");
   clearMessages("reply");
   if (!keepMessages) {
     clearMessages("actions");
@@ -690,6 +701,8 @@ export async function confirmRemove() {
         // The first circle takes over from a removed current account.
         const next = currentId(store) === actorId ? otherIds(store)[0] : currentId(store);
         delete store.accounts[actorId];
+        // The app registered on a server goes with the last account there, secret and all.
+        forgetUnusedClient(store, actorId);
         loadedFor.delete(actorId);
         store.selectedActorId = next ?? null;
         store.others = otherIds(store);
@@ -739,6 +752,7 @@ export async function findTarget({ keepNotice = false } = {}) {
   app.replyOpen = false;
   setDrafts({ ...app.drafts, reply: blankDraft() });
   clearImageNote("reply");
+  setRestored("reply", "");
   app.targetInvalid = false;
   app.targetDescribedBy = null;
   const target = httpsUrl(app.targetValue.trim());
@@ -1096,8 +1110,29 @@ async function writeWithLink(link) {
   field?.setSelectionRange(field.value.length, field.value.length);
 }
 
+/** Throws a draft away, with whatever was said about it, and puts the cursor back in the empty box. */
+export async function discardDraft(mode) {
+  if (app.busy) return;
+  setDrafts({ ...app.drafts, [mode]: blankDraft() });
+  clearMessages(mode);
+  clearImageNote(mode);
+  setRestored(mode, "");
+  await tick();
+  byId(`${mode}-text`)?.focus();
+}
+
 export function onComposeInput(mode, text) {
   patchDraft(mode, { text });
+  forgetRestoredIfEmpty(mode);
+}
+
+function setRestored(mode, text) {
+  app.restored = { ...app.restored, [mode]: text };
+}
+
+// A restored draft that has been emptied by hand has nothing left to discard.
+function forgetRestoredIfEmpty(mode) {
+  if (!hasContent(app.drafts[mode])) setRestored(mode, "");
 }
 
 export function setLanguage(mode, language) {
@@ -1120,8 +1155,6 @@ async function noteImages(mode, text, unseen = false) {
 function clearImageNote(mode) {
   app.imageNotes = { ...app.imageNotes, [mode]: NO_NOTE };
 }
-
-export const explainNoImages = (mode) => noteImages(mode, "This server has no image upload.");
 
 export const imageCountOf = (count) => `${count} ${count === 1 ? "image" : "images"}`;
 
@@ -1157,6 +1190,7 @@ export function addImages(mode, files) {
 export async function removeImage(mode, key) {
   patchDraft(mode, { images: app.drafts[mode].images.filter((image) => image.key !== key) });
   clearImageNote(mode);
+  forgetRestoredIfEmpty(mode);
   await tick();
   byId(`${mode}-add-image`)?.focus();
 }
@@ -1261,6 +1295,7 @@ export async function sendCompose(mode) {
     if (mode === "post") rememberVisibility(visibility);
     setDrafts({ ...app.drafts, [mode]: blankDraft() });
     clearImageNote(mode);
+    setRestored(mode, "");
     if (mode === "reply") {
       app.replyOpen = false;
       setMessage("actions", { status: message });
@@ -1296,14 +1331,14 @@ function restoreSavedDrafts(saved) {
     const { text, language, visibility, key } = saved.post;
     patchDraft("post", { text, language, visibility, key });
     if (text.trim() || saved.post.images) {
-      setMessage("post", { status: `Post draft restored.${missingImages(saved.post.images)}` });
+      setRestored("post", `Post draft restored.${missingImages(saved.post.images)}`);
     }
   }
   heldReply = saved.reply;
 }
 
 /**
- * Gives the held reply draft back when its post opens; opening another post drops it, as it was written
+ * Gives the held reply draft back, in an open reply form, when its post opens; opening another post drops it, as it was written
  * for a different one. A post that didn't open (a slow or failing server, a reconnect) leaves it held, in
  * storage, for the next visit.
  */
@@ -1313,9 +1348,9 @@ function adoptHeldReply() {
     const { text, language, visibility, key } = heldReply;
     patchDraft("reply", { text, language, visibility, key });
     if (text.trim() || heldReply.images) {
-      setMessage("actions", {
-        status: `Reply draft restored.${missingImages(heldReply.images)}`,
-      });
+      // The form opens, so the draft and what is said about it are in view.
+      app.replyOpen = true;
+      setRestored("reply", `Reply draft restored.${missingImages(heldReply.images)}`);
     }
   }
   heldReply = null;
@@ -1328,6 +1363,7 @@ function forgetDrafts() {
   setDrafts({ reply: blankDraft(), post: blankDraft() });
   clearImageNote("reply");
   clearImageNote("post");
+  app.restored = { reply: "", post: "" };
   app.lastVisibility = null;
   try {
     localStorage.removeItem(VISIBILITY_KEY);

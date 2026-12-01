@@ -1045,6 +1045,10 @@ section:empty {
 .compose .group-label {
   margin-block-start: var(--space-1);
 }
+/* Keep and Discard share the line. */
+.notice > .row > button {
+  flex: 1;
+}
 
 /* Pill: a status or notice laid over the bottom of the screen, one look for all of them (Toast, and the
    slow-server notice with its Cancel). Inverted colours so it stands apart from the page in light and dark.
@@ -1182,14 +1186,44 @@ section:empty {
   border: 1px solid var(--danger);
   border-radius: var(--radius);
 }
-/* Notice: the same card for what isn't a failure, outlined quietly, its words in the text colour. An empty
-   one (a live region waiting for words) takes no room. <p class="notice" role="status">...</p> */
+/* Notice: the same card for what isn't a failure, with an accent outline and an "i" in a circle, so it
+   can't be taken for a field. Its words are in the text colour. An empty one (a live region waiting for
+   words) takes no room. <p class="notice" role="status">...</p> */
 .notice {
-  border-color: var(--line);
+  border-color: var(--accent);
 }
-.notice[role="status"] {
+.notice:not(:empty) {
+  position: relative;
+  padding-inline-start: calc(2 * var(--space-2) + 1.25rem);
+}
+.notice:not(:empty)::before {
+  content: "i";
+  position: absolute;
+  inset-block-start: calc(var(--space-2) + 0.5lh - 0.625rem);
+  inset-inline-start: var(--space-2);
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: calc(1.25rem - 4px);
+  text-align: center;
+}
+/* Keeps the letter out of what a screen reader says, where that is understood. */
+@supports (content: "i" / "") {
+  .notice:not(:empty)::before {
+    content: "i" / "";
+  }
+}
+.notice[role="status"],
+.notice > [role="status"] {
   color: CanvasText;
   font-size: 1rem;
+}
+.notice > * + * {
+  margin-block-start: var(--space-1);
 }
 .notice:empty {
   margin: 0;
