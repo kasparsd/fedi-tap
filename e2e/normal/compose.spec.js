@@ -195,7 +195,7 @@ test.describe("post", () => {
     await expect(page.locator("#post-status")).toHaveText("");
     // Playwright won't click an aria-disabled button; a person can, and that's the tap being tested.
     await add.click({ force: true });
-    await expect(page.locator("#post-status")).toHaveText("This server has no image upload.");
+    await expect(page.locator("#post-image-note")).toHaveText("This server has no image upload.");
     await page.fill("#post-text", "Look");
     await page.selectOption("#post-language", "fr");
     await page.click("#post-send");
@@ -236,6 +236,38 @@ test.describe("post", () => {
   });
 });
 
+// A paste as the browser would deliver it: a real 1×1 PNG per name, with text beside it if given.
+const paste = (page, selector, { files, text }) =>
+  page.evaluate(
+    (clip) => {
+      const data = new DataTransfer();
+      const bytes = Uint8Array.from(atob(clip.png), (char) => char.charCodeAt(0));
+      for (const name of clip.files) data.items.add(new File([bytes], name, { type: "image/png" }));
+      if (clip.text) data.items.add(clip.text, "text/plain");
+      const event = new ClipboardEvent("paste", {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      });
+      return !document.querySelector(clip.into).dispatchEvent(event);
+    },
+    { into: selector, files, text, png: image("pasted.png").buffer.toString("base64") },
+  );
+
+// A real picture over the mock's 2 MB limit: noise doesn't compress.
+async function noisyImage(page, name) {
+  const png = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 1000, height: 1000 });
+    const context = canvas.getContext("2d");
+    const pixels = context.createImageData(1000, 1000);
+    for (let i = 0; i < pixels.data.length; i += 1)
+      pixels.data[i] = i % 4 === 3 ? 255 : Math.floor(Math.random() * 256);
+    context.putImageData(pixels, 0, 0);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  return { name, mimeType: "image/png", buffer: Buffer.from(png, "base64") };
+}
+
 test.describe("images", () => {
   test("uploads each image with its description and attaches them", async ({ page }) => {
     await signIn(page, "mario");
@@ -274,9 +306,40 @@ test.describe("images", () => {
       ["a", "b", "c", "d", "e"].map((name) => image(`${name}.png`)),
     );
     await expect(page.locator("#post-images li")).toHaveCount(4);
-    await expect(page.locator("#post-status")).toHaveText("A post holds 4 images at most.");
+    await expect(page.locator("#post-image-note")).toHaveText("A post holds 4 images at most.");
     await expect(page.locator("#post-add-image")).toHaveAttribute("aria-disabled", "true");
     await expect(page.locator("#post-add-image")).toContainText("4 images added");
+  });
+
+  test("a pasted image is attached; pasted words stay words", async ({ page }) => {
+    await signIn(page, "mario");
+    await tab(page, "Post").click();
+    // Whether the form took the paste over; what the browser would then type is its own business.
+    expect(await paste(page, "#post-text", { files: ["shot.png"] })).toBe(true);
+    await expect(page.locator("#post-images li")).toHaveCount(1);
+    await expect(page.locator("#post-images .file-name")).toHaveText("shot.png");
+    await expect(page.locator("#post-image-note")).toHaveText("1 image added.");
+    expect(await paste(page, "#post-text", { files: ["words.png"], text: "Hello" })).toBe(false);
+    await expect(page.locator("#post-images li")).toHaveCount(1);
+    // Into an image's description works the same.
+    await paste(page, "#post-images textarea", { files: ["two.png"] });
+    await expect(page.locator("#post-images li")).toHaveCount(2);
+  });
+
+  test("a pasted image goes to the reply it is pasted into", async ({ page }) => {
+    await signIn(page, "mario");
+    await openLink(page, "/notes/1");
+    await action(page, "Reply").click();
+    await paste(page, "#reply-text", { files: ["me.png"] });
+    await expect(page.locator("#reply-images li")).toHaveCount(1);
+  });
+
+  test("a pasted image says why when the server has no image upload", async ({ page }) => {
+    await signIn(page, "alice");
+    await tab(page, "Post").click();
+    await paste(page, "#post-text", { files: ["shot.png"] });
+    await expect(page.locator("#post-image-note")).toHaveText("This server has no image upload.");
+    await expect(page.locator("#post-images")).toHaveCount(0);
   });
 
   test("a reply can carry an image too", async ({ page }) => {
@@ -305,10 +368,11 @@ test.describe("who can see a new post", () => {
     await page.click("#tab-post");
     const visibility = page.locator("#post-visibility");
     await expect(visibility).toHaveValue("public");
-    // A choice that isn't sent isn't remembered.
+    // A choice that isn't sent stays with the draft, and isn't remembered as the last one.
     await visibility.selectOption("direct");
     await page.reload();
-    await expect(visibility).toHaveValue("public");
+    await expect(visibility).toHaveValue("direct");
+    expect(await page.evaluate(() => localStorage.getItem("feditap.visibility"))).toBeNull();
     await page.fill("#post-text", "For followers");
     await visibility.selectOption("private");
     await page.click("#post-send");
@@ -326,19 +390,62 @@ test.describe("who can see a new post", () => {
     expect(second.visibility).toBe("unlisted");
   });
 
-  test("a choice the next account can't send is narrowed or reset, and said", async ({ page }) => {
+  test("a choice the next account can't send is never widened: it asks, and keeps the choice", async ({
+    page,
+  }) => {
     await signIn(page, "mario");
     await addAccount(page, "alice");
     await circle(page, "mario").click();
     await page.click("#tab-post");
     await page.selectOption("#post-visibility", "direct");
+    await page.fill("#post-text", "Just for you");
     // A second switch this soon after the first is taken for a double tap.
     await page.waitForTimeout(500);
     await circle(page, "alice").click();
-    await expect(page.locator("#post-visibility")).toHaveValue("public");
-    await expect(page.locator("#post-status")).toHaveText(
-      "Visibility changed to Public: this account’s server can’t send the one chosen.",
+    await expect(page.locator("#post-visibility")).toHaveValue("");
+    await expect(page.locator("#post-visibility-note")).toHaveText(
+      "“Mentioned people only” can’t be used here. Choose who can see this.",
     );
+    await expect(page.locator("#post-send")).toBeDisabled();
+    // A reload on this account doesn't widen it either.
+    await page.reload();
+    await expect(page.locator("#post-text")).toHaveValue("Just for you");
+    await expect(page.locator("#post-send")).toBeDisabled();
+    await circle(page, "mario").click();
+    await expect(page.locator("#post-visibility")).toHaveValue("direct");
+    await expect(page.locator("#post-visibility-note")).toHaveText("");
+    await expect(page.locator("#post-send")).toBeEnabled();
+  });
+
+  test("the last visibility sent isn't widened for an account that can't send it", async ({
+    page,
+  }) => {
+    await signIn(page, "mario");
+    await addAccount(page, "alice");
+    await circle(page, "mario").click();
+    await page.click("#tab-post");
+    await page.selectOption("#post-visibility", "direct");
+    await page.fill("#post-text", "Psst");
+    await page.click("#post-send");
+    await expect(page.locator("#post-status")).toContainText("(mentioned people only)");
+    await circle(page, "alice").click();
+    await page.fill("#post-text", "Next");
+    await expect(page.locator("#post-send")).toBeDisabled();
+    await page.selectOption("#post-visibility", "private");
+    await expect(page.locator("#post-send")).toBeEnabled();
+  });
+
+  test("a chosen visibility and language survive a reload before anything is written", async ({
+    page,
+  }) => {
+    await signIn(page, "mario");
+    await page.click("#tab-post");
+    await page.selectOption("#post-visibility", "private");
+    await page.selectOption("#post-language", "lv");
+    await page.reload();
+    await expect(page.locator("#post-visibility")).toHaveValue("private");
+    await expect(page.locator("#post-language")).toHaveValue("lv");
+    await expect(page.locator("#post-status")).toHaveText("");
   });
 
   test("an ActivityPub account offers only what it can address", async ({ page }) => {
@@ -547,21 +654,57 @@ test.describe("the server's limits", () => {
     await expect(page.locator("#post-send")).toBeEnabled();
   });
 
-  test("an image over the server's size is refused before it is sent, by name", async ({
+  test("an image over the server's size is shown, and can be resized and sent", async ({
     page,
   }) => {
     await signIn(page, "mario");
     await tab(page, "Post").click();
-    await page.setInputFiles("#post-file", [
-      { name: "big.png", mimeType: "image/png", buffer: Buffer.alloc(3 * 1048576, 97) },
-      image("small.png"),
-    ]);
-    await expect(page.locator("#post-status")).toHaveText(
-      "big.png is 3 MB; your server takes images up to 2 MB.",
+    await page.setInputFiles("#post-file", [await noisyImage(page, "big.png"), image("small.png")]);
+    await expect(page.locator("#post-images li")).toHaveCount(2);
+    const card = page.locator("#post-images li").first().locator(".problem");
+    await expect(card).toContainText("Image too large");
+    await expect(card).toContainText("your server takes images up to 2 MB.");
+    await expect(page.locator("#post-send")).toBeDisabled();
+    await page.getByLabel("Description of image 1").fill("Static");
+    await page.getByRole("button", { name: "Resize image 1" }).click();
+    const resized = page.locator("#post-images .notice");
+    await expect(resized).toContainText(/Resized from [\d.]+ MB to [\d.]+ MB\./);
+    await expect(resized).toBeFocused();
+    await expect(card).toHaveCount(0);
+    await expect(page.getByLabel("Description of image 1")).toHaveValue("Static");
+    await page.click("#post-send");
+    await expect(page.locator("#post-status")).toContainText("Posted as @mario");
+    const [first] = await received(page);
+    expect(first).toMatchObject({ file: "big.png", description: "Static" });
+  });
+
+  test("a too large GIF can only be removed", async ({ page }) => {
+    await signIn(page, "mario");
+    await tab(page, "Post").click();
+    await page.setInputFiles("#post-file", {
+      name: "dance.gif",
+      mimeType: "image/gif",
+      buffer: Buffer.alloc(3 * 1048576, 97),
+    });
+    await expect(page.locator("#post-images .problem")).toContainText(
+      "Resizing isn’t possible for this kind",
     );
-    await expect(page.locator("#post-images li")).toHaveCount(1);
-    await expect(page.getByLabel("Description of image 1")).toBeVisible();
-    await expect(page.locator("#post-images")).toContainText("small.png");
+    await expect(page.getByRole("button", { name: "Resize image 1" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Remove image 1" }).click();
+    await expect(page.locator("#post-images")).toHaveCount(0);
+  });
+
+  test("a picture that can't be read says it couldn't be resized", async ({ page }) => {
+    await signIn(page, "mario");
+    await tab(page, "Post").click();
+    await page.setInputFiles("#post-file", {
+      name: "broken.png",
+      mimeType: "image/png",
+      buffer: Buffer.alloc(3 * 1048576, 97),
+    });
+    await page.getByRole("button", { name: "Resize image 1" }).click();
+    await expect(page.locator("#post-images .problem")).toContainText("It couldn’t be resized");
+    await expect(page.locator("#post-send")).toBeDisabled();
   });
 
   test("a kind of image the server doesn't take is refused by name", async ({ page }) => {
@@ -572,7 +715,7 @@ test.describe("the server's limits", () => {
       mimeType: "image/heic",
       buffer: PNG,
     });
-    await expect(page.locator("#post-status")).toHaveText(
+    await expect(page.locator("#post-image-note")).toHaveText(
       "photo.heic is a HEIC image, which your server doesn’t take.",
     );
     await expect(page.locator("#post-images")).toHaveCount(0);

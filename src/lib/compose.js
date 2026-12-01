@@ -57,14 +57,13 @@ export function stricterVisibility(first, second) {
 
 /**
  * The visibility to use when `wanted` was chosen (now or for an earlier post) and `allowed` is what can be
- * sent: `wanted` itself, else the widest allowed one that is no wider than it, else `fallback`. Nothing
- * wanted is `fallback`.
+ * sent: `wanted` itself, else the widest allowed one that is narrower, else null, as a post is never shown
+ * to more people than were chosen without asking. Nothing wanted is `fallback`.
  */
 export function usableVisibility(wanted, allowed, fallback) {
-  if (!wanted) return fallback;
   const rank = REACH_ORDER.indexOf(wanted);
   if (rank < 0) return fallback;
-  return REACH_ORDER.slice(rank).find((value) => allowed.includes(value)) ?? fallback;
+  return REACH_ORDER.slice(rank).find((value) => allowed.includes(value)) ?? null;
 }
 
 /**
@@ -105,13 +104,17 @@ export function countGraphemes(text) {
   return segmenter ? [...segmenter.segment(text)].length : Array.from(text).length;
 }
 
-const megabytes = (bytes) => `${Number((bytes / 1048576).toFixed(1))} MB`;
+export const megabytes = (bytes) => `${Number((bytes / 1048576).toFixed(1))} MB`;
 
-/** Why a picked image can't be used with this server's limits, or "" when it can (or none are known). */
-export function imageProblem(file, limits) {
-  if (limits?.imageBytes && file.size > limits.imageBytes) {
-    return `${file.name} is ${megabytes(file.size)}; your server takes images up to ${megabytes(limits.imageBytes)}.`;
-  }
+/** Whether an image is over the size the server takes, when it has said; resizing can then help. */
+export const tooLarge = (file, limits) =>
+  Boolean(limits?.imageBytes) && file.size > limits.imageBytes;
+
+/**
+ * Why a picked image can't be used with this server's limits at all, or "" when it can (or none are
+ * known). One that is only too large is kept, to be resized.
+ */
+export function kindProblem(file, limits) {
   if (limits?.mimeTypes && file.type && !limits.mimeTypes.includes(file.type)) {
     const kind = file.type.split("/")[1]?.toUpperCase() ?? file.type;
     return `${file.name} is a ${kind} image, which your server doesn’t take.`;
@@ -121,3 +124,17 @@ export function imageProblem(file, limits) {
 
 /** Whether a picked file can be attached: images only. */
 export const isImage = (file) => file?.type?.startsWith("image/") === true;
+
+/**
+ * The images a paste should attach: those on the clipboard, unless words came with them. Word processors
+ * put a picture of the copied text beside it, and there the words are what is meant. A copied file may
+ * come with its own name as text, which doesn't count.
+ */
+export function pastedImages(clipboard) {
+  const files = [...(clipboard?.files ?? [])];
+  const names = files.map((file) => file.name);
+  const words = (clipboard?.getData("text/plain") ?? "")
+    .split(/[\r\n]+/)
+    .map((line) => line.trim());
+  return words.every((line) => !line || names.includes(line)) ? files.filter(isImage) : [];
+}

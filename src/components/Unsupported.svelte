@@ -3,13 +3,15 @@
 </script>
 
 <section id="unsupported">
-  <p role="alert">
-    <strong id="unsupported-title">{app.unsupported.title}</strong>
-    <span id="unsupported-text">{app.unsupported.message}</span>
-  </p>
-  {#if app.unsupported.reset}
-    <button type="button" id="reset-data" class="primary" onclick={resetData}>Reset</button>
-  {/if}
+  <div class="problem">
+    <p role="alert">
+      <strong id="unsupported-title">{app.unsupported.title}</strong>
+      <span id="unsupported-text">{app.unsupported.message}</span>
+    </p>
+    {#if app.unsupported.reset}
+      <button type="button" id="reset-data" class="primary" onclick={resetData}>Reset</button>
+    {/if}
+  </div>
   <h2>Try this</h2>
   <ul>
     <li>Allow website data for this page.</li>

@@ -7,12 +7,14 @@ import { activityKey, backendFor, can } from "./lib/backend.js";
 import {
   countCharacters,
   countGraphemes,
-  imageProblem,
   isImage,
+  kindProblem,
   knownLanguage,
   MAX_IMAGES,
+  megabytes,
   replyChoices,
   stricterVisibility,
+  tooLarge,
   usableVisibility,
   VISIBILITIES,
   withLink,
@@ -21,6 +23,7 @@ import { ACTIONS, DRAFTS_KEY, TAB_KEY, VISIBILITY_KEY } from "./lib/constants.js
 import { repostable } from "./lib/discovery.js";
 import { Problem, problemOf } from "./lib/problem.js";
 import { isStale, refreshProfile } from "./lib/refresh.js";
+import { canResize, resizeImage } from "./lib/resize.js";
 import { setRequestSignal } from "./lib/signal.js";
 import { authorize, completeSignIn } from "./lib/signin.js";
 import { readStore, resetStore, STORE_KEY, saveStore, useStore, withAccount } from "./lib/store.js";
@@ -46,6 +49,7 @@ const EMPTY = { status: "", problem: null };
 // sending the same draft again can't post it twice.
 const blankDraft = () => ({ text: "", images: [], language: "", visibility: null, key: null });
 const TABS = ["react", "post"];
+const NO_NOTE = { text: "", unseen: false };
 const REACH_VALUES = VISIBILITIES.map((choice) => choice.value);
 
 function savedTab() {
@@ -99,6 +103,7 @@ class AppState {
   drafts = $state.raw({ reply: blankDraft(), post: blankDraft() });
   // The visibility of the last new post sent from this browser; null before the first.
   lastVisibility = $state.raw(savedVisibility());
+  imageNotes = $state.raw({ reply: NO_NOTE, post: NO_NOTE });
 
   // The running task, if any: controls are off and the pressed button says what it is doing.
   // `showProgress` and `slow` turn on after a delay, so a quick request shows nothing extra.
@@ -296,30 +301,21 @@ function refresh() {
   return app.current;
 }
 
-// A new account has its own limits and may not take images, or send a visibility that was chosen. Nothing is
-// changed silently: what can't be used is removed or narrowed, and the Post tab says so. A chosen visibility
-// is kept when the new account can send it.
+// A new account has its own limits and may not take images: what it can't take is removed, and the Post tab
+// says so. A chosen visibility stays in the draft; the composer says when this account sends it differently
+// or not at all (`visibilityNote`).
 function adaptDrafts() {
   setDrafts({
     reply: { ...app.drafts.reply, key: null },
     post: { ...app.drafts.post, key: null },
   });
+  clearImageNote("reply");
+  clearImageNote("post");
   if (!app.current) return;
-  // What this switch changed, to be said in one line.
-  const changes = [];
-  const chosen = app.drafts.post.visibility;
-  if (chosen && !allowedVisibilities().includes(chosen)) {
-    const visibility = usableVisibility(chosen, allowedVisibilities(), "public");
-    patchDraft("post", { visibility });
-    changes.push(
-      `Visibility changed to ${visibilityLabel(visibility)}: this account’s server can’t send the one chosen.`,
-    );
-    setMessage("post", { status: changes[0] });
-  }
   const room = can(app.current, "images") ? maxImages() : 0;
   let removed = 0;
   const trimmed = (draft) => {
-    const kept = draft.images.filter((image) => !imageProblem(image.file, limits())).slice(0, room);
+    const kept = draft.images.filter((image) => !kindProblem(image.file, limits())).slice(0, room);
     removed += draft.images.length - kept.length;
     return { ...draft, images: kept };
   };
@@ -328,7 +324,7 @@ function adaptDrafts() {
   if (!removed) return;
   setDrafts({ reply, post });
   const note = `${removed === 1 ? "An image was" : `${removed} images were`} removed: this account’s server can’t take ${removed === 1 ? "it" : "them"}.`;
-  setMessage("post", { status: [...changes, note].join(" ") });
+  setMessage("post", { status: note });
 }
 
 // Accounts already refreshed, or being refreshed, since the page loaded.
@@ -386,6 +382,7 @@ function resetPreview(keepMessages = false) {
   app.replyOpen = false;
   // A reply belongs to its post; a new post does not.
   setDrafts({ ...app.drafts, reply: blankDraft() });
+  clearImageNote("reply");
   clearMessages("reply");
   if (!keepMessages) {
     clearMessages("actions");
@@ -741,6 +738,7 @@ export async function findTarget({ keepNotice = false } = {}) {
   clearMessages("reply");
   app.replyOpen = false;
   setDrafts({ ...app.drafts, reply: blankDraft() });
+  clearImageNote("reply");
   app.targetInvalid = false;
   app.targetDescribedBy = null;
   const target = httpsUrl(app.targetValue.trim());
@@ -923,7 +921,9 @@ let heldReply = null;
 
 /**
  * Saves the drafts now (before leaving the page); saves nothing for an empty draft. A draft keeps its
- * idempotency key, so a resend after a reload can't post twice, and its language and chosen visibility.
+ * idempotency key, so a resend after a reload can't post twice, and its language and chosen visibility. A
+ * post with words or images also keeps the visibility it showed, so that another tab sending a post can't
+ * change who sees this one.
  */
 export function flushDrafts() {
   clearTimeout(persistTimer);
@@ -931,7 +931,7 @@ export function flushDrafts() {
   draftsDirty = false;
   const { reply, post } = app.drafts;
   const saved = {};
-  if (reply.text.trim() || reply.images.length) {
+  if (hasContent(reply) || reply.language || reply.visibility) {
     saved.reply = {
       target: app.resolvedFor,
       text: reply.text,
@@ -943,13 +943,13 @@ export function flushDrafts() {
   } else if (heldReply) {
     saved.reply = heldReply;
   }
-  if (post.text.trim() || post.images.length) {
+  if (hasContent(post) || post.language || post.visibility) {
     saved.post = {
       text: post.text,
       images: post.images.length,
       key: post.key,
       language: post.language,
-      visibility: post.visibility,
+      visibility: post.visibility ?? (hasContent(post) ? (app.lastVisibility ?? "public") : null),
     };
   }
   try {
@@ -960,12 +960,15 @@ export function flushDrafts() {
   }
 }
 
+const hasContent = (draft) => Boolean(draft.text.trim()) || draft.images.length > 0;
+
 /** The drafts saved by an earlier visit, checked for shape; nothing for a missing or damaged record. */
 function readSavedDrafts() {
   try {
     const saved = JSON.parse(localStorage.getItem(DRAFTS_KEY)) ?? {};
     const keep = (draft) =>
-      typeof draft?.text === "string" && (draft.text.trim() || draft.images > 0)
+      typeof draft?.text === "string" &&
+      (draft.text.trim() || draft.images > 0 || draft.language || draft.visibility)
         ? {
             target: String(draft.target ?? ""),
             text: draft.text,
@@ -987,14 +990,13 @@ const allowedVisibilities = () =>
 
 const visibilityLabel = (value) => VISIBILITIES.find((choice) => choice.value === value)?.label;
 
-/** Who can see the new post: the choice made for it, else that of the last post sent, else everyone. */
-function postVisibility() {
-  return usableVisibility(
-    app.drafts.post.visibility ?? app.lastVisibility,
-    allowedVisibilities(),
-    "public",
-  );
-}
+/** What was asked for: the choice made for the draft, else for a new post that of the last one sent. */
+const wantedVisibility = (mode) =>
+  app.drafts[mode].visibility ?? (mode === "post" ? app.lastVisibility : null);
+
+/** Who can see the new post; null when the account can send nothing as narrow as what was asked for. */
+const postVisibility = () =>
+  usableVisibility(wantedVisibility("post"), allowedVisibilities(), "public");
 
 /**
  * Where a reply starts: never wider than the post it answers, and never wider than the account's own
@@ -1011,9 +1013,9 @@ function replyStart() {
 const replyValues = () =>
   replyChoices(app.resolved?.visibility, replyStart(), allowedVisibilities());
 
-/** Who can see the reply: the choice made for it while it can still be sent, else where it starts. */
+/** Who can see the reply: the choice made for it, else where it starts; null as for a new post. */
 function replyVisibility() {
-  return usableVisibility(app.drafts.reply.visibility, replyValues(), replyStart());
+  return usableVisibility(wantedVisibility("reply"), replyValues(), replyStart());
 }
 
 export const visibilityOf = (mode) => (mode === "post" ? postVisibility() : replyVisibility());
@@ -1022,6 +1024,17 @@ export const visibilityOf = (mode) => (mode === "post" ? postVisibility() : repl
 export function visibilityChoices(mode) {
   const values = mode === "post" ? allowedVisibilities() : replyValues();
   return VISIBILITIES.filter((choice) => values.includes(choice.value));
+}
+
+/** Why the composer shows something other than what was asked for, or "" when it shows just that. */
+export function visibilityNote(mode) {
+  const wanted = wantedVisibility(mode);
+  const shown = visibilityOf(mode);
+  if (!wanted || wanted === shown) return "";
+  const missing = `“${visibilityLabel(wanted)}” can’t be used here.`;
+  return shown
+    ? `${missing} Changed to “${visibilityLabel(shown)}”.`
+    : `${missing} Choose who can see this.`;
 }
 
 export function setVisibility(mode, value) {
@@ -1091,26 +1104,41 @@ export function setLanguage(mode, language) {
   patchDraft(mode, { language });
 }
 
-/** A tap on Add images where the API takes none says why; the line is cleared first, so it is said again. */
-export async function explainNoImages(mode) {
-  clearMessages(mode);
+/**
+ * Says something about a draft's images, beside the button that adds them and apart from the section's
+ * messages, so a failed send's warning stays. The line is cleared first, so the same words are said again.
+ * What went well is only for screen readers (`unseen`); the images themselves show it.
+ */
+async function noteImages(mode, text, unseen = false) {
+  clearImageNote(mode);
   await tick();
-  setMessage(mode, { status: "This server has no image upload." });
+  app.imageNotes = { ...app.imageNotes, [mode]: { text, unseen } };
+  await tick();
+  if (text && !unseen) byId(`${mode}-image-note`)?.scrollIntoView({ block: "nearest" });
 }
+
+function clearImageNote(mode) {
+  app.imageNotes = { ...app.imageNotes, [mode]: NO_NOTE };
+}
+
+export const explainNoImages = (mode) => noteImages(mode, "This server has no image upload.");
+
+export const imageCountOf = (count) => `${count} ${count === 1 ? "image" : "images"}`;
 
 let imageCount = 0;
 
 /**
  * Adds the picked files as images, up to what the server's post holds, and says what was left out: what
- * isn't an image, what is too big or of a kind the server doesn't take (when it has said), and what
- * wouldn't fit.
+ * isn't an image, what is of a kind the server doesn't take (when it has said), and what wouldn't fit. One
+ * that is too large is added, and says so itself.
  */
 export function addImages(mode, files) {
+  if (app.busy) return;
   const picked = [...files];
   const images = picked.filter(isImage);
   const notes = [];
   const usable = images.filter((file) => {
-    const problem = imageProblem(file, limits());
+    const problem = kindProblem(file, limits());
     if (problem) notes.push(problem);
     return !problem;
   });
@@ -1120,28 +1148,65 @@ export function addImages(mode, files) {
     return { key: imageCount, file, alt: "" };
   });
   if (added.length) patchDraft(mode, { images: [...app.drafts[mode].images, ...added] });
-  if (usable.length > room) notes.push(`A post holds ${maxImages()} images at most.`);
+  if (usable.length > room) notes.push(`A post holds ${imageCountOf(maxImages())} at most.`);
   if (images.length < picked.length) notes.push("Only images can be added.");
-  clearMessages(mode);
-  if (notes.length) setMessage(mode, { status: notes.join(" ") });
+  if (notes.length) void noteImages(mode, notes.join(" "));
+  else if (added.length) void noteImages(mode, `${imageCountOf(added.length)} added.`, true);
 }
 
 export async function removeImage(mode, key) {
   patchDraft(mode, { images: app.drafts[mode].images.filter((image) => image.key !== key) });
-  clearMessages(mode);
+  clearImageNote(mode);
   await tick();
   byId(`${mode}-add-image`)?.focus();
 }
 
-export function describeImage(mode, key, alt) {
-  patchDraft(mode, {
-    images: app.drafts[mode].images.map((image) => (image.key === key ? { ...image, alt } : image)),
-  });
+export const describeImage = (mode, key, alt) => patchImage(mode, key, { alt });
+
+/** What stands between an image and the server's size limit: null, or what to say and offer. */
+export function oversize(image) {
+  if (!tooLarge(image.file, limits())) return null;
+  return {
+    size: megabytes(image.file.size),
+    max: megabytes(limits().imageBytes),
+    resizable: canResize(image.file) && !image.failed,
+    failed: Boolean(image.failed),
+  };
 }
 
-/** Whether a draft has anything to send: words, or an image. */
+const patchImage = (mode, key, patch) => {
+  patchDraft(mode, {
+    images: app.drafts[mode].images.map((image) =>
+      image.key === key ? { ...image, ...patch } : image,
+    ),
+  });
+};
+
+/** Replaces an image that is over the server's limit with a smaller copy of it. */
+export async function shrinkImage(mode, key) {
+  const image = app.drafts[mode].images.find((each) => each.key === key);
+  const max = limits()?.imageBytes;
+  if (app.busy || !image || image.resizing || !max) return;
+  patchImage(mode, key, { resizing: true });
+  let patch;
+  try {
+    const file = await resizeImage(image.file, max);
+    patch = { file, resizedFrom: image.file.size };
+  } catch {
+    patch = { failed: true };
+  }
+  // The image may have been removed, or the draft replaced, meanwhile.
+  if (!app.drafts[mode].images.some((each) => each.key === key)) return;
+  patchImage(mode, key, { ...patch, resizing: false });
+  await tick();
+  byId(`${mode}-image-${key}-notice`)?.focus();
+}
+
+/** Whether a draft can be sent: it has words or an image, someone to be seen by and no image too large. */
 export const draftReady = (mode) =>
   !overLimit(mode) &&
+  Boolean(visibilityOf(mode)) &&
+  !(canAttachImages() && app.drafts[mode].images.some((image) => oversize(image))) &&
   (Boolean(app.drafts[mode].text.trim()) ||
     (canAttachImages() && app.drafts[mode].images.length > 0));
 
@@ -1195,9 +1260,13 @@ export async function sendCompose(mode) {
   if (sent) {
     if (mode === "post") rememberVisibility(visibility);
     setDrafts({ ...app.drafts, [mode]: blankDraft() });
+    clearImageNote(mode);
     if (mode === "reply") {
       app.replyOpen = false;
       setMessage("actions", { status: message });
+      // Back to Reply, as Cancel does: the first action is Like, where a second Enter would like the post.
+      await tick();
+      if (document.activeElement === document.body) focusFirst(byId("write-reply"));
     }
   } else if (mode === "post" || app.replyOpen) void focusProblem(mode);
   void settleFocus();
@@ -1219,19 +1288,16 @@ const missingImages = (count) =>
 
 /**
  * Puts a saved post draft back at once, before anything is looked up, with its language and its chosen
- * visibility (narrowed if the account can't send it), and says so (and says when images weren't kept). A
- * saved reply draft is only held: it belongs to a post that has to open first.
+ * visibility, and says so when there is something written (and when images weren't kept). A saved reply
+ * draft is only held: it belongs to a post that has to open first.
  */
 function restoreSavedDrafts(saved) {
   if (saved.post) {
     const { text, language, visibility, key } = saved.post;
-    patchDraft("post", {
-      text,
-      language,
-      visibility: visibility && usableVisibility(visibility, allowedVisibilities(), "public"),
-      key,
-    });
-    setMessage("post", { status: `Post draft restored.${missingImages(saved.post.images)}` });
+    patchDraft("post", { text, language, visibility, key });
+    if (text.trim() || saved.post.images) {
+      setMessage("post", { status: `Post draft restored.${missingImages(saved.post.images)}` });
+    }
   }
   heldReply = saved.reply;
 }
@@ -1246,9 +1312,11 @@ function adoptHeldReply() {
   if (heldReply.target === app.resolvedFor) {
     const { text, language, visibility, key } = heldReply;
     patchDraft("reply", { text, language, visibility, key });
-    setMessage("actions", {
-      status: `Reply draft restored.${missingImages(heldReply.images)}`,
-    });
+    if (text.trim() || heldReply.images) {
+      setMessage("actions", {
+        status: `Reply draft restored.${missingImages(heldReply.images)}`,
+      });
+    }
   }
   heldReply = null;
 }
@@ -1258,6 +1326,8 @@ function forgetDrafts() {
   heldReply = null;
   clearTimeout(persistTimer);
   setDrafts({ reply: blankDraft(), post: blankDraft() });
+  clearImageNote("reply");
+  clearImageNote("post");
   app.lastVisibility = null;
   try {
     localStorage.removeItem(VISIBILITY_KEY);

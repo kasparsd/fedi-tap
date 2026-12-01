@@ -17,7 +17,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 export const PORT = Number(process.env.PORT || 8443);
 const DELAY_MS = Number(process.env.DELAY_MS ?? 400);
-const ORIGIN = `https://localhost:${PORT}`;
+// The name other devices reach this server by, to try the app on a phone (PUBLIC_HOST=192.168.1.20).
+const PUBLIC_HOST = process.env.PUBLIC_HOST || "localhost";
+const ORIGIN = `https://${PUBLIC_HOST}:${PORT}`;
 // Pages that may act as the OAuth client: this server's own, and the published one when PAGE is set
 // (PAGE=https://kasparsd.github.io/fedi-tap/), to try the real page and Shortcut against this server.
 const PAGE = process.env.PAGE ? new URL(process.env.PAGE).href : `${ORIGIN}/`;
@@ -286,11 +288,12 @@ function send(res, status, body, type = "application/json", extra = {}) {
   res.end(payload);
 }
 
-async function readBody(req) {
+async function readBytes(req) {
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
 }
+const readBody = async (req) => (await readBytes(req)).toString("utf8");
 
 // `gone` tokens only work for verify_credentials, as if revoked right after sign-in.
 function bearer(req, { allowGone = false } = {}) {
@@ -508,7 +511,8 @@ async function mastodon(req, res, url) {
   }
   if (path === "/api/v2/media" && req.method === "POST") {
     // A multipart body, read only for the file's name and description (the bytes are not kept).
-    const body = await readBody(req);
+    const bytes = await readBytes(req);
+    const body = bytes.toString("utf8");
     const field = (name) =>
       new RegExp(
         `name="${name}"(?:; filename="([^"]*)")?\\r\\n(?:Content-Type: [^\\r]*\\r\\n)?\\r\\n([^]*?)\\r\\n--`,
@@ -516,7 +520,7 @@ async function mastodon(req, res, url) {
     const file = field("file");
     const description = field("description")?.[2] ?? "";
     // As a server that checks what it is sent: too big, or not an image it knows.
-    if (Buffer.byteLength(body) > LIMITS.imageBytes + 2000) {
+    if (bytes.length > LIMITS.imageBytes + 2000) {
       return send(res, 422, { error: "Validation failed: File is too large" });
     }
     if (file?.[1]?.startsWith("bad")) {
@@ -819,7 +823,13 @@ export function certificate() {
     try {
       execFileSync(
         "mkcert",
-        ["-cert-file", cert, "-key-file", key, "localhost", "127.0.0.1", "::1"],
+        [
+          "-cert-file",
+          cert,
+          "-key-file",
+          key,
+          ...new Set([PUBLIC_HOST, "localhost", "127.0.0.1", "::1"]),
+        ],
         { stdio: "ignore" },
       );
     } catch {

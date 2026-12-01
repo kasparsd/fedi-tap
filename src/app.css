@@ -889,6 +889,12 @@ dialog.sheet {
   resize: none;
   background: none;
 }
+/* Where the box can't grow with the words, it can be pulled taller. */
+@supports not (field-sizing: content) {
+  .box > textarea {
+    resize: vertical;
+  }
+}
 /* The images, one after another between rules: each its preview, then its description. */
 .images {
   padding: 0;
@@ -961,17 +967,25 @@ dialog.sheet {
   margin-inline-start: auto;
   padding-inline-end: var(--space-1);
 }
-/* Settings: a label and its select to a row, the selects one width at the trailing end. */
+/* Settings: a label and its select to a row, the selects one width at the trailing end. Where the two
+   don't fit side by side (a narrow screen, large text), the select takes the next line, at full width. */
 .settings {
   display: grid;
-  grid-template-columns: minmax(max-content, 1fr) minmax(0, 13rem);
+  gap: var(--space-1);
+}
+.setting {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
 }
-.settings > * {
+.setting > label {
+  flex: 1000 1 5rem;
   margin: 0;
 }
-.settings > label + select {
+.setting > select {
+  flex: 1 1 15rem;
+  min-inline-size: 0;
   margin: 0;
 }
 
@@ -1162,10 +1176,24 @@ section:empty {
    the rest behind a disclosure. The outline and heading carry the danger colour; the explanation stays
    readable in the text colour. <section class="problem"><p role="alert"><strong>Title</strong> Cause.</p>
    <details><summary>Details</summary>...</details></section> */
-.problem {
+.problem,
+.notice {
   padding: var(--space-2);
   border: 1px solid var(--danger);
   border-radius: var(--radius);
+}
+/* Notice: the same card for what isn't a failure, outlined quietly, its words in the text colour. An empty
+   one (a live region waiting for words) takes no room. <p class="notice" role="status">...</p> */
+.notice {
+  border-color: var(--line);
+}
+.notice[role="status"] {
+  color: CanvasText;
+  font-size: 1rem;
+}
+.notice:empty {
+  margin: 0;
+  border: 0;
 }
 .problem > * + * {
   margin-block-start: var(--space-1);

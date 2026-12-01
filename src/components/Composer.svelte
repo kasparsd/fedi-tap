@@ -3,7 +3,7 @@
   // (`mode="post"`, always open in the Post tab). One writing box holds the words, the images and the bar
   // with Add images and the length; who can see it and the language follow as two rows. It is part of the
   // page, not a sheet, so what is above it stays in view and in reach.
-  import { languageOptions } from "../lib/compose.js";
+  import { languageOptions, megabytes, pastedImages } from "../lib/compose.js";
   import {
     addImages,
     app,
@@ -13,14 +13,18 @@
     describeImage,
     draftReady,
     explainNoImages,
+    imageCountOf,
     isBusy,
     maxImages,
     onComposeInput,
+    oversize,
     removeImage,
     sendCompose,
     setLanguage,
     setVisibility,
+    shrinkImage,
     visibilityChoices,
+    visibilityNote,
     visibilityOf,
   } from "../state.svelte.js";
   import ActionIcon from "./ActionIcon.svelte";
@@ -41,12 +45,23 @@
     if (!count.max) return `${count.used} ${count.used === 1 ? "character" : "characters"}`;
     return over ? `${count.used - count.max} over the limit of ${count.max}.` : `${count.used} of ${count.max}`;
   });
+  const note = $derived(app.imageNotes[mode]);
+  const visibilityHint = $derived(visibilityNote(mode));
   const languages = languageOptions(navigator.language);
   let picker = $state();
 
   function addOrExplain() {
     if (!takesImages) void explainNoImages(mode);
     else if (!full) picker.click();
+  }
+
+  // An image pasted anywhere in the form is attached; anything else pastes as usual.
+  function onPaste(event) {
+    const pasted = pastedImages(event.clipboardData);
+    if (!pasted.length) return;
+    event.preventDefault();
+    if (takesImages) addImages(mode, pasted);
+    else void explainNoImages(mode);
   }
 </script>
 
@@ -59,8 +74,9 @@
     event.preventDefault();
     void sendCompose(mode);
   }}
+  onpaste={onPaste}
   onkeydown={(event) => {
-    if (reply && event.key === "Escape") closeReply();
+    if (reply && event.key === "Escape" && !event.isComposing) closeReply();
   }}
 >
   <fieldset id="{mode}-controls" disabled={app.busy}>
@@ -94,6 +110,32 @@
                   <ActionIcon name="close" />
                 </button>
               </div>
+              {#if takesImages && oversize(image)}
+                {@const large = oversize(image)}
+                <div class="problem" id="{mode}-image-{image.key}-notice" tabindex="-1">
+                  <p role="alert">
+                    <strong>Image too large</strong>
+                    It is {large.size}; your server takes images up to {large.max}.
+                    {#if large.failed}It couldn’t be resized, so remove it or pick a smaller one.
+                    {:else if !large.resizable}Resizing isn’t possible for this kind, so remove it or pick a smaller one.{/if}
+                  </p>
+                  {#if large.resizable}
+                    <button
+                      type="button"
+                      aria-label="Resize image {index + 1}"
+                      aria-disabled={image.resizing ? "true" : undefined}
+                      aria-busy={image.resizing ? "true" : undefined}
+                      onclick={() => shrinkImage(mode, image.key)}
+                    >
+                      {image.resizing ? "Resizing…" : "Resize image"}
+                    </button>
+                  {/if}
+                </div>
+              {:else if image.resizedFrom}
+                <p class="notice" role="status" id="{mode}-image-{image.key}-notice" tabindex="-1">
+                  Resized from {megabytes(image.resizedFrom)} to {megabytes(image.file.size)}.
+                </p>
+              {/if}
               <textarea
                 rows="2"
                 aria-label="Description of image {index + 1}"
@@ -126,39 +168,48 @@
           onclick={addOrExplain}
         >
           <ActionIcon name="image" />
-          {full ? `${maxImages()} images added` : images.length ? "Add more images" : "Add images"}
+          {full ? `${imageCountOf(maxImages())} added` : images.length ? "Add more images" : "Add images"}
         </button>
         <p id="{mode}-count" class="quiet" data-over={over ? "" : undefined}>{length}</p>
       </div>
     </div>
+    <p id="{mode}-image-note" class={note.unseen ? "sr" : "notice"} role="status">{note.text}</p>
     <!-- Told once when the limit is crossed, not on every character. -->
     <p class="sr" role="status">{over ? "Over the character limit." : ""}</p>
 
     <div class="settings">
-      <label for="{mode}-visibility">Visibility</label>
-      <select
-        id="{mode}-visibility"
-        name="visibility"
-        value={visibilityOf(mode)}
-        onchange={(event) => setVisibility(mode, event.currentTarget.value)}
-      >
-        {#each visibilityChoices(mode) as choice (choice.value)}
-          <option value={choice.value}>{choice.label}</option>
-        {/each}
-      </select>
-      <label for="{mode}-language">Language</label>
-      <select
-        id="{mode}-language"
-        name="language"
-        value={draft.language}
-        onchange={(event) => setLanguage(mode, event.currentTarget.value)}
-      >
-        <option value="">Not set</option>
-        {#each languages as language (language.code)}
-          <option value={language.code}>{language.name}</option>
-        {/each}
-      </select>
+      <div class="setting">
+        <label for="{mode}-visibility">Visibility</label>
+        <select
+          id="{mode}-visibility"
+          name="visibility"
+          value={visibilityOf(mode) ?? ""}
+          aria-describedby="{mode}-visibility-note"
+          onchange={(event) => setVisibility(mode, event.currentTarget.value)}
+        >
+          {#if !visibilityOf(mode)}<option value="" disabled>Choose…</option>{/if}
+          {#each visibilityChoices(mode) as choice (choice.value)}
+            <option value={choice.value}>{choice.label}</option>
+          {/each}
+        </select>
+      </div>
+      <div class="setting">
+        <label for="{mode}-language">Language</label>
+        <select
+          id="{mode}-language"
+          name="language"
+          value={draft.language}
+          onchange={(event) => setLanguage(mode, event.currentTarget.value)}
+        >
+          <option value="">Not set</option>
+          {#each languages as language (language.code)}
+            <option value={language.code}>{language.name}</option>
+          {/each}
+        </select>
+      </div>
     </div>
+
+    <p id="{mode}-visibility-note" class="notice" role="status">{visibilityHint}</p>
 
     <Messages section={mode} />
     <!-- One button per line: the main one first, then Cancel. -->
