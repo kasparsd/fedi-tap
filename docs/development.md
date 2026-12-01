@@ -92,7 +92,7 @@ Starts the Vite dev server (hot reload) at `https://localhost:8443/`, with the m
 
 To try it on a phone or another device on the same network, give the server the address that device uses: `HOST=0.0.0.0 PUBLIC_HOST=192.168.1.20 npm run dev`, then open `https://192.168.1.20:8443/_dev/` there. The certificate must name that address: delete `.local/dev-certs` to have mkcert make it again. A device that doesn't trust the mkcert root certificate shows a warning, which you can pass. Anyone on the network can reach the server while it runs.
 
-Sign in with a profile URL on the dev index page. Each user exercises a path:
+Sign in with a profile URL on the dev index page. The approval page preselects the account of that URL, and for an ActivityPub sign-in offers only the accounts it works for (not the Mastodon-style ones). Each user exercises a path:
 
 | User | Behavior |
 |------|----------|

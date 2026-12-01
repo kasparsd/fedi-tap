@@ -232,6 +232,9 @@ const refreshTokens = new Map(); // token -> user
 const flakyIssued = new Set();
 const activities = [];
 const apps = new Map(); // client_id -> { secret, redirect, scopes }  (Mastodon-style registered apps)
+// Whose profile a sign-in started from, to preselect on the approval page: the one fetched last before the
+// page asked for the OAuth metadata. A server named alone fetches none.
+const hint = { fetched: null, signingIn: null };
 const posted = new Map(); // Idempotency-Key -> status
 const media_uploads = new Map(); // media id -> { id, type, description }
 const flags = { apiOff: false, cimd: false }; // toggled from /_dev/: hides OAuth endpoints like a server with the API disabled
@@ -363,8 +366,15 @@ function devIndex() {
 
 function authorizePage(url) {
   const q = url.searchParams;
+  // The ActivityPub API's sign-in (the page's own client document) needs a token that can be renewed,
+  // which the Mastodon-style accounts don't get.
+  const activityPub = q.get("client_id")?.endsWith("client.json");
   const options = Object.entries(USERS)
-    .map(([name]) => `<option value="${name}">${name}</option>`)
+    .filter(([, user]) => !(activityPub && user.kind === "mastodon"))
+    .map(([name]) => {
+      const selected = name === hint.signingIn ? " selected" : "";
+      return `<option value="${name}"${selected}>${name}</option>`;
+    })
     .join("");
   const hidden = [
     "client_id",
@@ -638,6 +648,7 @@ async function route(req, res) {
   // ActivityPub actors
   const userMatch = /^\/users\/([a-z]+)$/.exec(path);
   if (userMatch && AUTHORS[userMatch[1]]) {
+    hint.fetched = userMatch[1];
     return send(
       res,
       200,
@@ -685,6 +696,8 @@ async function route(req, res) {
 
   if (path === "/.well-known/oauth-authorization-server") {
     if (flags.apiOff) return send(res, 404, { error: "not_found" });
+    hint.signingIn = hint.fetched;
+    hint.fetched = null;
     return send(res, 200, {
       issuer: ORIGIN,
       authorization_endpoint: `${ORIGIN}/oauth/authorize`,
