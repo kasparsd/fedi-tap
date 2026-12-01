@@ -1,7 +1,6 @@
 // What goes into the composer, apart from the page: the images, the language and a link added to the text.
 
 export const MAX_IMAGES = 4;
-export const LANGUAGE_KEY = "feditap.language";
 
 // ISO 639-1 codes, which Mastodon's `language` and the `contentMap` of a note both take.
 const LANGUAGES = [
@@ -27,17 +26,6 @@ export function languageOptions(locale) {
   );
 }
 
-/** The saved choice, else the first of the person's languages that is offered, else none. */
-export function startingLanguage(saved, preferred) {
-  // "Not set" is a choice too, and is remembered; only a missing or unknown value falls back.
-  if (saved === "" || knownLanguage(saved)) return saved;
-  for (const tag of preferred ?? []) {
-    const code = String(tag).toLowerCase().split("-")[0];
-    if (knownLanguage(code)) return code;
-  }
-  return "";
-}
-
 /**
  * `text` with `link` added as plain text on a line of its own: a draft that is empty becomes the link,
  * anything written stays above it. The link is only words in the post, never a reference.
@@ -47,25 +35,12 @@ export function withLink(text, link) {
   return written ? `${written}\n\n${link}\n\n` : `${link}\n\n`;
 }
 
-// Who can see a new post, in the words of the Mastodon API. A reply never uses these: it keeps the reach of the
-// post it answers.
+// Who can see a post, in the words of the Mastodon API, widest first.
 export const VISIBILITIES = [
-  {
-    value: "public",
-    label: "Public",
-    note: "Anyone can see it, and it appears in public timelines.",
-  },
-  {
-    value: "unlisted",
-    label: "Unlisted",
-    note: "Anyone can see it, but it stays out of public timelines.",
-  },
-  { value: "private", label: "Followers only", note: "Only your followers can see it." },
-  {
-    value: "direct",
-    label: "Mentioned people only",
-    note: "Only the people you mention can see it.",
-  },
+  { value: "public", label: "Public" },
+  { value: "unlisted", label: "Unlisted" },
+  { value: "private", label: "Followers only" },
+  { value: "direct", label: "Mentioned people only" },
 ];
 
 const REACH_ORDER = VISIBILITIES.map((choice) => choice.value);
@@ -81,12 +56,28 @@ export function stricterVisibility(first, second) {
 }
 
 /**
- * What a new post starts as: the account's own setting when this API offers it, else `fallback`, else
- * the first choice. `allowed` is what the API can send.
+ * The visibility to use when `wanted` was chosen (now or for an earlier post) and `allowed` is what can be
+ * sent: `wanted` itself, else the widest allowed one that is no wider than it, else `fallback`. Nothing
+ * wanted is `fallback`.
  */
-export function startingVisibility(saved, allowed, fallback) {
-  if (allowed.includes(saved)) return saved;
-  return allowed.includes(fallback) ? fallback : allowed[0];
+export function usableVisibility(wanted, allowed, fallback) {
+  if (!wanted) return fallback;
+  const rank = REACH_ORDER.indexOf(wanted);
+  if (rank < 0) return fallback;
+  return REACH_ORDER.slice(rank).find((value) => allowed.includes(value)) ?? fallback;
+}
+
+/**
+ * What a reply can be sent as: where it starts (`fallback`, already the narrower of the post's and the
+ * account's setting) and, of what the API sends, whatever is no wider than the post it answers.
+ */
+export function replyChoices(post, fallback, allowed) {
+  const rank = REACH_ORDER.indexOf(post);
+  return REACH_ORDER.filter(
+    (value) =>
+      value === fallback ||
+      (rank >= 0 && REACH_ORDER.indexOf(value) >= rank && allowed.includes(value)),
+  );
 }
 
 const segmenter =
@@ -105,8 +96,13 @@ export function countCharacters(text, urlLength = 23) {
     .trim()
     .replace(/https?:\/\/[^\s]+/giu, "x".repeat(urlLength))
     .replace(/(^|[^\w/@])@([\w.-]+)(?:@[\w.-]+\.[\w-]+)?/gu, "$1@$2");
+  return countGraphemes(flat);
+}
+
+/** How long a text is as a person sees it, for a server that states no limit (so has no way of counting). */
+export function countGraphemes(text) {
   // Without a segmenter (older browsers) code points stand in for them.
-  return segmenter ? [...segmenter.segment(flat)].length : Array.from(flat).length;
+  return segmenter ? [...segmenter.segment(text)].length : Array.from(text).length;
 }
 
 const megabytes = (bytes) => `${Number((bytes / 1048576).toFixed(1))} MB`;

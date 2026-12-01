@@ -15,7 +15,6 @@ import { unsupportedServer } from "./problem.js";
 //                                                      wider than the post it answers
 //   can                                             -> { bookmark, images }: what the API offers beyond the basics
 //   visibilities(account)                           -> who can see a new post, of public, unlisted, private, direct
-//   defaultVisibility                               -> what a new post starts as when the account hasn't said
 //   undo(account, sent, renew)                      -> void
 //   valid(account, origin)                          -> true when the saved addresses are sound
 //   prepare(found)                                  -> { endpoints, client } for the authorization request

@@ -61,6 +61,7 @@ test("a reply mentions the author and escapes what was typed", async ({ page }) 
   await action(page, "Reply").click();
   await expect(page.locator("#reply-form")).toBeVisible();
   await expect(page.locator("#reply-text")).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Your reply" })).toBeVisible();
   await expect(page.locator("#reply-send")).toBeDisabled();
   await page.fill("#reply-text", "Nice <post> & more");
   await page.click("#reply-send");
@@ -73,9 +74,8 @@ test("a reply mentions the author and escapes what was typed", async ({ page }) 
 
 test("a reply to a followers-only post stays followers-only", async ({ page }) => {
   await openLink(page, "/notes/4");
-  await expect(page.locator("#reply-note")).toHaveCount(0);
   await action(page, "Reply").click();
-  await expect(page.locator("#reply-note")).toBeVisible();
+  await expect(page.locator("#reply-visibility")).toHaveValue("private");
   await page.fill("#reply-text", "Hi");
   await page.click("#reply-send");
   await expect(page.locator("#reply-form")).toHaveCount(0);

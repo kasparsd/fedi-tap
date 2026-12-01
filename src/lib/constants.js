@@ -11,6 +11,8 @@ export const MAX_RESPONSE = 1000000;
 export const MAX_HTML = 20000;
 export const DRAFTS_KEY = "feditap.drafts";
 export const TAB_KEY = "feditap.tab";
+// The visibility of the last new post sent, which the next one starts with.
+export const VISIBILITY_KEY = "feditap.visibility";
 
 // idle: button label. done: button label once sent. doing: label while sending. sent: the result, before " as @account".
 // undone: the result of undoing. noun and verb name the action in errors.
@@ -42,7 +44,7 @@ export const ACTIONS = {
     noun: "Bookmark",
     verb: "bookmark",
   },
-  reply: { idle: "Reply", doing: "Sending…", sent: "Reply sent", noun: "Reply", verb: "reply" },
+  reply: { idle: "Reply", doing: "Posting…", sent: "Reply sent", noun: "Reply", verb: "reply" },
   post: { idle: "New post", doing: "Posting…", sent: "Posted", noun: "Post", verb: "post" },
   follow: {
     idle: "Follow",

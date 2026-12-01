@@ -151,7 +151,9 @@ test.describe("post", () => {
     await tab(page, "Post").click();
     await expect(page.locator("#post-text")).toHaveValue("");
     await expect(page.locator("#post-send")).toBeDisabled();
-    await expect(page.locator("#post-note")).toContainText("public timelines");
+    await expect(page.locator("#post-visibility")).toHaveValue("public");
+    // No language is picked for the person.
+    await expect(page.locator("#post-language")).toHaveValue("");
     await page.fill("#post-text", "Hello fediverse");
     await page.selectOption("#post-language", "lv");
     await page.click("#post-send");
@@ -170,19 +172,30 @@ test.describe("post", () => {
     await expect(page.locator("#post-text")).toBeFocused();
   });
 
-  test("remembers the language between visits", async ({ page }) => {
+  test("a language is picked for one post, not carried to the next", async ({ page }) => {
     await signIn(page, "mario");
     await tab(page, "Post").click();
+    await page.fill("#post-text", "Auf Deutsch");
     await page.selectOption("#post-language", "de");
+    await page.waitForTimeout(700);
     await page.reload();
     await expect(page.locator("#post-language")).toHaveValue("de");
+    await page.click("#post-send");
+    await expect(page.locator("#post-status")).toContainText("Posted as @mario");
+    await expect(page.locator("#post-language")).toHaveValue("");
   });
 
-  test("an ActivityPub account posts with a language and no image control", async ({ page }) => {
+  test("an ActivityPub account posts with a language; Add images is off and says why", async ({
+    page,
+  }) => {
     await signIn(page, "alice");
     await tab(page, "Post").click();
-    await expect(page.locator("#post-add-image")).toHaveCount(0);
-    await expect(page.locator("#panel-post")).toContainText("no image upload");
+    const add = page.locator("#post-add-image");
+    await expect(add).toHaveAttribute("aria-disabled", "true");
+    await expect(page.locator("#post-status")).toHaveText("");
+    // Playwright won't click an aria-disabled button; a person can, and that's the tap being tested.
+    await add.click({ force: true });
+    await expect(page.locator("#post-status")).toHaveText("This server has no image upload.");
     await page.fill("#post-text", "Look");
     await page.selectOption("#post-language", "fr");
     await page.click("#post-send");
@@ -285,24 +298,47 @@ test.describe("images", () => {
 });
 
 test.describe("who can see a new post", () => {
-  test("starts from the account's own setting, and the choice is what is sent", async ({
+  test("starts as Public, whatever the account's setting, then as the last post sent", async ({
     page,
   }) => {
     await signIn(page, "quiet");
     await page.click("#tab-post");
-    await expect(page.locator("#post-visibility")).toHaveValue("private");
-    await expect(page.locator("#post-note")).toHaveText("Only your followers can see it.");
+    const visibility = page.locator("#post-visibility");
+    await expect(visibility).toHaveValue("public");
+    // A choice that isn't sent isn't remembered.
+    await visibility.selectOption("direct");
+    await page.reload();
+    await expect(visibility).toHaveValue("public");
     await page.fill("#post-text", "For followers");
+    await visibility.selectOption("private");
     await page.click("#post-send");
     await expect(page.locator("#post-status")).toContainText("(followers only)");
+    await expect(visibility).toHaveValue("private");
+    await page.reload();
+    await expect(visibility).toHaveValue("private");
     await page.fill("#post-text", "For everyone nearby");
-    await page.selectOption("#post-visibility", "unlisted");
-    await expect(page.locator("#post-note")).toContainText("out of public timelines");
+    await visibility.selectOption("unlisted");
     await page.click("#post-send");
     await expect(page.locator("#post-status")).toContainText("(unlisted)");
+    await expect(visibility).toHaveValue("unlisted");
     const [first, second] = await received(page);
     expect(first.visibility).toBe("private");
     expect(second.visibility).toBe("unlisted");
+  });
+
+  test("a choice the next account can't send is narrowed or reset, and said", async ({ page }) => {
+    await signIn(page, "mario");
+    await addAccount(page, "alice");
+    await circle(page, "mario").click();
+    await page.click("#tab-post");
+    await page.selectOption("#post-visibility", "direct");
+    // A second switch this soon after the first is taken for a double tap.
+    await page.waitForTimeout(500);
+    await circle(page, "alice").click();
+    await expect(page.locator("#post-visibility")).toHaveValue("public");
+    await expect(page.locator("#post-status")).toHaveText(
+      "Visibility changed to Public: this account’s server can’t send the one chosen.",
+    );
   });
 
   test("an ActivityPub account offers only what it can address", async ({ page }) => {
@@ -340,11 +376,13 @@ test.describe("who can see a new post", () => {
     await expect(page.locator("#post-status")).toContainText("Posted as @mario@localhost");
   });
 
-  test("a reply says who it answers, not which account", async ({ page }) => {
-    await signIn(page, "mario");
-    await openLink(page, "/notes/1");
-    await action(page, "Reply").click();
-    await expect(page.locator("#reply-context")).toHaveText("To Dana Writer.");
+  test("the writing box starts tall and holds Add images and the length", async ({ page }) => {
+    await signIn(page, "alice");
+    await page.click("#tab-post");
+    const field = await page.locator("#post-text").boundingBox();
+    expect(field.height).toBeGreaterThan(120);
+    await expect(page.locator(".box #post-add-image")).toBeVisible();
+    await expect(page.locator(".box #post-count")).toHaveText("0 characters");
   });
 });
 
@@ -363,7 +401,7 @@ test.describe("drafts and accounts", () => {
     await circle(page, "alice").click();
     await expect(page.locator("#account-active")).toHaveAccessibleName(/^alice@/);
     await expect(page.locator("#post-images")).toHaveCount(0);
-    await expect(page.locator("#post-add-image")).toHaveCount(0);
+    await expect(page.locator("#post-add-image")).toHaveAttribute("aria-disabled", "true");
     await expect(page.locator("#post-status")).toContainText("An image was removed");
     // Nothing left to send: an image-only draft doesn't enable Post.
     await expect(page.locator("#post-send")).toBeDisabled();
@@ -501,11 +539,11 @@ test.describe("the server's limits", () => {
     await expect(page.locator("#reply-send")).toBeDisabled();
   });
 
-  test("an ActivityPub account has no limit to count against", async ({ page }) => {
+  test("an ActivityPub account has no limit, so the length alone is shown", async ({ page }) => {
     await signIn(page, "alice");
     await tab(page, "Post").click();
     await page.fill("#post-text", "a".repeat(600));
-    await expect(count(page)).toHaveCount(0);
+    await expect(count(page)).toHaveText("600 characters");
     await expect(page.locator("#post-send")).toBeEnabled();
   });
 
@@ -575,15 +613,15 @@ test.describe("the server's limits", () => {
   });
 });
 
-test.describe("replies and the account's own setting", () => {
-  test("a reply to a public post is as narrow as the account's default, and says so", async ({
-    page,
-  }) => {
+test.describe("who can see a reply", () => {
+  const options = (page) => page.locator("#reply-visibility option");
+
+  test("a reply to a public post starts as narrow as the account's default", async ({ page }) => {
     await signIn(page, "quiet");
     await openLink(page, "/notes/1");
     await action(page, "Reply").click();
-    await expect(page.locator("#reply-note")).toContainText("Replies go to followers only.");
-    await expect(page.locator("#reply-note")).toContainText("narrower than the post");
+    await expect(page.locator("#reply-visibility")).toHaveValue("private");
+    await expect(options(page)).toHaveCount(4);
     await page.fill("#reply-text", "Quietly");
     await page.click("#reply-send");
     await expect(page.locator("#reply-form")).toHaveCount(0);
@@ -592,23 +630,38 @@ test.describe("replies and the account's own setting", () => {
     await expect(page.locator("#action-status")).toContainText("(followers only)");
   });
 
-  test("an account with a public default replies as the post is", async ({ page }) => {
+  test("a reply is never offered wider than its post", async ({ page }) => {
     await signIn(page, "mario");
     await openLink(page, "/notes/4");
     await action(page, "Reply").click();
-    await expect(page.locator("#reply-note")).toHaveText("Replies go to followers only.");
+    await expect(page.locator("#reply-visibility")).toHaveValue("private");
+    await expect(options(page)).toHaveText(["Followers only", "Mentioned people only"]);
+    await page.selectOption("#reply-visibility", "direct");
     await page.fill("#reply-text", "Hi");
     await page.click("#reply-send");
     await expect(page.locator("#reply-form")).toHaveCount(0);
     const [status] = await received(page);
-    expect(status.visibility).toBe("private");
+    expect(status.visibility).toBe("direct");
+  });
+
+  test("the last post's visibility doesn't carry over to a reply", async ({ page }) => {
+    await signIn(page, "mario");
+    await page.click("#tab-post");
+    await page.fill("#post-text", "Followers");
+    await page.selectOption("#post-visibility", "private");
+    await page.click("#post-send");
+    await expect(page.locator("#post-status")).toContainText("Posted as @mario");
+    await page.click("#tab-react");
+    await openLink(page, "/notes/1");
+    await action(page, "Reply").click();
+    await expect(page.locator("#reply-visibility")).toHaveValue("public");
   });
 });
 
 test.describe("drafts are never lost or left behind", () => {
   const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("feditap.drafts")));
 
-  test("a post draft comes back with who can see it", async ({ page }) => {
+  test("a post draft comes back with its visibility", async ({ page }) => {
     await signIn(page, "mario");
     await tab(page, "Post").click();
     await page.fill("#post-text", "Only for the people I follow");
@@ -678,15 +731,6 @@ test.describe("from the second review's inline comments", () => {
     await page.goto("/?via=shortcut-paste");
     await selected(page, "React");
     await expect(page.locator("#paste-link")).toBeFocused();
-  });
-
-  test("“Not set” is a choice that is remembered", async ({ page }) => {
-    await signIn(page, "mario");
-    await tab(page, "Post").click();
-    await expect(page.locator("#post-language")).toHaveValue("en");
-    await page.selectOption("#post-language", "");
-    await page.reload();
-    await expect(page.locator("#post-language")).toHaveValue("");
   });
 
   test("an accent built from two code points counts once, as the server counts it", async ({

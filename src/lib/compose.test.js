@@ -5,9 +5,9 @@ import {
   isImage,
   knownLanguage,
   languageOptions,
-  startingLanguage,
-  startingVisibility,
+  replyChoices,
   stricterVisibility,
+  usableVisibility,
   withLink,
 } from "./compose.js";
 
@@ -32,32 +32,44 @@ describe("languages", () => {
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "en")));
   });
 
-  it("starts from the saved choice, else the first language of the person that is offered", () => {
-    expect(startingLanguage("fr", ["en-US"])).toBe("fr");
-    // "Not set" was chosen: it is remembered, not replaced by the browser's language.
-    expect(startingLanguage("", ["en-US"])).toBe("");
-    expect(startingLanguage("xx", ["tlh", "pt-BR", "en"])).toBe("pt");
-    expect(startingLanguage(null, ["tlh"])).toBe("");
-    expect(startingLanguage(null, undefined)).toBe("");
+  it("knows which codes it offers", () => {
     expect(knownLanguage("en")).toBe(true);
     expect(knownLanguage("eng")).toBe(false);
+    expect(knownLanguage("")).toBe(false);
   });
 });
 
-describe("startingVisibility", () => {
+describe("usableVisibility", () => {
   const all = ["public", "unlisted", "private", "direct"];
 
-  it("starts from the account's own setting when the API can send it", () => {
-    expect(startingVisibility("private", all, "unlisted")).toBe("private");
-    expect(startingVisibility("direct", ["public", "unlisted", "private"], "public")).toBe(
-      "public",
-    );
+  it("keeps what was chosen when it can be sent", () => {
+    expect(usableVisibility("private", all, "public")).toBe("private");
   });
 
-  it("falls back to the careful default, then to the first choice", () => {
-    expect(startingVisibility(undefined, all, "unlisted")).toBe("unlisted");
-    expect(startingVisibility("nonsense", all, "unlisted")).toBe("unlisted");
-    expect(startingVisibility(undefined, ["private"], "unlisted")).toBe("private");
+  it("narrows, never widens, while something narrow enough can be sent", () => {
+    expect(usableVisibility("unlisted", ["public", "private"], "public")).toBe("private");
+  });
+
+  it("falls back when nothing was chosen or nothing is narrow enough", () => {
+    expect(usableVisibility(null, all, "public")).toBe("public");
+    expect(usableVisibility("nonsense", all, "public")).toBe("public");
+    expect(usableVisibility("direct", ["public", "unlisted", "private"], "public")).toBe("public");
+  });
+});
+
+describe("replyChoices", () => {
+  const api = ["public", "unlisted", "private"];
+
+  it("offers the post's visibility and narrower", () => {
+    expect(replyChoices("unlisted", "unlisted", api)).toEqual(["unlisted", "private"]);
+  });
+
+  it("offers the post's even when the reply starts narrower", () => {
+    expect(replyChoices("public", "private", api)).toEqual(["public", "unlisted", "private"]);
+  });
+
+  it("always offers where the reply starts", () => {
+    expect(replyChoices("direct", "direct", api)).toEqual(["direct"]);
   });
 });
 

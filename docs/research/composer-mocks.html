@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Friendlier composer: mocks</title>
+<link rel="stylesheet" href="../../src/app.css">
+<style>
+/* Page presentation only. */
+.wrap { max-inline-size: 104rem; margin-inline: auto; padding: var(--space-2); }
+.flow { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24.375rem), 24.375rem)); gap: var(--space-3); margin-block-start: var(--space-3); align-items: start; }
+figure { margin: 0; }
+.flow > figure > figcaption { margin-block-end: var(--space-1); min-block-size: 4.5rem; font-size: var(--small); color: var(--quiet); }
+.flow > figure > figcaption b { display: block; font-size: 1rem; color: CanvasText; }
+.frame { border: var(--rule); padding: var(--space-2); }
+.frame > * + * { margin-block-start: var(--space-2); }
+.frame form > fieldset > * + * { margin-block-start: var(--space-2); }
+
+/* Proposed component rules: these are what would move into app.css. */
+
+/* The writing box: one border around the text, the images and the bar; the focus ring goes round all of it
+   while the text has focus. */
+.box { border: var(--rule); border-radius: var(--radius); }
+.box:has(> textarea:focus-visible) { outline: var(--focus); outline-offset: 2px; }
+.box > * { margin: 0; }
+/* field-sizing: content ignores rows, so the least height is set here. */
+.box > textarea { min-block-size: calc(6lh + 2 * var(--space-1)); border: 0; outline: 0; resize: none; background: none; }
+.reply .box > textarea { min-block-size: calc(4lh + 2 * var(--space-1)); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); padding: var(--space-1); }
+.bar > * { margin: 0; }
+.bar .count { margin-inline-start: auto; padding-inline-end: var(--space-1); }
+.box svg { inline-size: 1.25rem; block-size: 1.25rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.box button { gap: 0.25rem; }
+
+/* Images sit under the text, one after another, each with room to describe it. */
+.box .images { gap: 0; }
+.box .images > li { padding: var(--space-2) var(--space-1) var(--space-1); border-block-start: var(--rule); }
+.box .images > li > * { margin: 0; }
+.box .images textarea { min-block-size: calc(2lh + 2 * var(--space-1) + 2px); }
+.box .thumb { inline-size: 100%; block-size: 10rem; background: var(--fill); }
+/* Remove is a close button over the preview's top right corner: a full touch target, on the page colour. */
+.box .preview > .remove { position: absolute; inset-block-start: var(--space-1); inset-inline-end: var(--space-1); inline-size: var(--target); block-size: var(--target); margin: 0; padding: 0; background: Canvas; }
+/* The file name lies over the preview's bottom right corner, on the page colour so it reads on any picture. */
+.box .preview { position: relative; margin: 0; }
+.box .preview > figcaption { position: absolute; inset-block-end: var(--space-1); inset-inline-end: var(--space-1); max-inline-size: calc(100% - 2 * var(--space-1)); min-block-size: 0; margin: 0; padding: 0 var(--space-1); overflow: hidden; border-radius: calc(var(--radius) / 2); background: Canvas; color: CanvasText; font-size: var(--small); white-space: nowrap; text-overflow: ellipsis; }
+.box .images + .bar { border-block-start: var(--rule); }
+
+/* Settings: plain rows with no rules (only the writing box groups things), an ordinary select at the trailing
+   end, both the same width. */
+.settings > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-2); }
+.settings > div + div { margin-block-start: var(--space-1); }
+.settings > div:first-child, .settings label, .settings select, .settings label + select { margin: 0; }
+.settings select { inline-size: 13rem; max-inline-size: 100%; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Friendlier composer: mocks</h1>
+<p><b>Built 2026-12-01.</b> The design the owner approved, drawn at phone width. The app is the reference now; the rules at the top of this file were the proposal.</p>
+<div class="flow" id="flow"></div>
+</div>
+<script>
+const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21"/></svg>';
+const tabs = `<div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="false">React</button><button type="button" role="tab" aria-selected="true">Post</button></div>`;
+const path = {
+  Like: "M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6C19 16.5 12 21 12 21z",
+  Repost: "M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3",
+  Reply: "M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7A8.4 8.4 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5z",
+  Bookmark: "M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z",
+};
+const react = `<div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true">React</button><button type="button" role="tab" aria-selected="false">Post</button></div>
+  <div class="row"><div class="field"><input type="url" aria-label="Open a post or profile" value="https://social.example/@dana/1001"><button type="button">Paste</button></div><button type="button">Load</button></div>
+  <div class="card"><article class="post"><div class="byline"><div><strong>Dana Writer</strong><p class="quiet">@dana@social.example</p></div><button type="button">Follow</button></div><p>Who is going to the market tomorrow?</p></article></div>
+  <div class="actions" data-count="4">${Object.entries(path).map(([name, d]) => `<button type="button" ${name === "Reply" ? 'aria-expanded="true"' : 'aria-pressed="false"'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${name}</button>`).join("")}</div>`;
+const server = '<p><a href="#flow">View on social.example</a></p>';
+const sample = "Rīt no rīta būšu tirgū. Ja kādam vajag svaigu medu, dodiet ziņu!";
+
+const image = (n, alt) => `<li><figure class="preview"><div class="thumb" role="img" aria-label="Preview"></div><figcaption>IMG_204${n.slice(-1)}.jpg</figcaption><button type="button" class="remove" aria-label="Remove image ${n.slice(-1)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></figure>
+  <textarea id="${n}" rows="2" aria-label="Description of image ${n.slice(-1)}" placeholder="Describe the image for people who can’t see it">${alt}</textarea></li>`;
+
+function composer(n, { text = "", images = [], upload = true, limit = true, reply = false, visibility = "Public" }) {
+  const over = limit && text.length > 500;
+  const used = !limit ? `${text.length} characters` : over ? `${text.length - 500} over the limit of 500.` : `${text.length} of 500`;
+  const add = `<button type="button" ${upload ? "" : 'aria-disabled="true"'}>${icon}${images.length ? "Add more images" : "Add images"}</button>`;
+  const bar = `<div class="bar">${add}<span class="quiet count" ${over && limit ? "data-over" : ""}>${used}</span></div>`;
+  const list = images.length ? `<ul class="images">${images.map((alt, i) => image(`${n}img${i + 1}`, alt)).join("")}</ul>` : "";
+  const choices = ["Public", "Unlisted", "Followers only", "Mentioned people only"].map((v) => `<option ${v === visibility ? "selected" : ""}>${v}</option>`).join("");
+  const settings = `<div class="settings"><div><label for="${n}v">Visibility</label><select id="${n}v">${choices}</select></div>
+    <div><label for="${n}l">Language</label><select id="${n}l"><option value="">Not set</option><option>English</option><option>latviešu</option></select></div></div>`;
+  const ready = (text || images.length) && !over;
+  const send = `<button type="button" class="primary" ${ready ? "" : "disabled"}>Post</button>${reply ? '<button type="button">Cancel</button>' : ""}`;
+  return `<div class="box"><textarea aria-label="${reply ? "Your reply" : "Your post"}" placeholder="${reply ? "Write your reply" : "What’s on your mind?"}">${text}</textarea>${list}${bar}</div>
+    ${settings}${send}`;
+}
+
+const figures = [
+  ["Empty", "Visibility starts as Public, or as last used. No language is picked.", {}],
+  ["Written", "A language picked by the person is the only way one gets set.", { text: sample }],
+  ["With images", "Under the text, above the bar, each with its preview, carrying the file name and a Remove button, then its description.", { text: sample, images: ["Medus burciņas uz tirgus letes", ""] }],
+  ["Server without image upload or limit", "Your server today: Add images is off, and a tap says why. The counter shows the length, as there is no limit.", { upload: false, limit: false }],
+  ["Over the limit", "The counter says so, and Post is off.", { text: sample.repeat(8), visibility: "Followers only" }],
+  ["Reply, under React", "The same form under the post’s actions. Visibility starts as wide as the post allows and offers only that or narrower.", { reply: true }],
+];
+
+document.getElementById("flow").innerHTML = figures.map(([title, caption, state], i) =>
+  `<figure id="m${i}"><figcaption><b>${title}</b>${caption}</figcaption><div class="frame ${state.reply ? "reply" : ""}">${state.reply ? react : tabs}<form onsubmit="return false"><fieldset>${composer("f" + i, state)}</fieldset></form>${state.reply ? server : ""}</div></figure>`
+).join("");
+</script>
+</body>
+</html>

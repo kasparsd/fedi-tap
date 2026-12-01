@@ -6,17 +6,18 @@ import { currentId, otherIds, selectAccount } from "./lib/accounts.js";
 import { activityKey, backendFor, can } from "./lib/backend.js";
 import {
   countCharacters,
+  countGraphemes,
   imageProblem,
   isImage,
-  LANGUAGE_KEY,
+  knownLanguage,
   MAX_IMAGES,
-  startingLanguage,
-  startingVisibility,
+  replyChoices,
   stricterVisibility,
+  usableVisibility,
   VISIBILITIES,
   withLink,
 } from "./lib/compose.js";
-import { ACTIONS, DRAFTS_KEY, TAB_KEY } from "./lib/constants.js";
+import { ACTIONS, DRAFTS_KEY, TAB_KEY, VISIBILITY_KEY } from "./lib/constants.js";
 import { repostable } from "./lib/discovery.js";
 import { Problem, problemOf } from "./lib/problem.js";
 import { isStale, refreshProfile } from "./lib/refresh.js";
@@ -39,10 +40,11 @@ export const SLOTS = {
   reauth: { status: "reauth-status", error: "reauth-error" },
 };
 const EMPTY = { status: "", problem: null };
-// A draft is what a composer holds: the words and the images.
+// A draft is what a composer holds: the words, the images, the language ("" is not set) and the visibility
+// chosen for it (null until one is).
 // `key` is the idempotency key of a send in flight or just failed: it stays until the draft changes, so
 // sending the same draft again can't post it twice.
-const blankDraft = () => ({ text: "", images: [], key: null });
+const blankDraft = () => ({ text: "", images: [], language: "", visibility: null, key: null });
 const TABS = ["react", "post"];
 const REACH_VALUES = VISIBILITIES.map((choice) => choice.value);
 
@@ -55,9 +57,10 @@ function savedTab() {
   }
 }
 
-function savedLanguage() {
+function savedVisibility() {
   try {
-    return localStorage.getItem(LANGUAGE_KEY);
+    const saved = localStorage.getItem(VISIBILITY_KEY);
+    return REACH_VALUES.includes(saved) ? saved : null;
   } catch {
     return null;
   }
@@ -94,9 +97,8 @@ class AppState {
   tab = $state.raw("react");
   replyOpen = $state.raw(false);
   drafts = $state.raw({ reply: blankDraft(), post: blankDraft() });
-  composeLanguage = $state.raw(startingLanguage(savedLanguage(), navigator.languages));
-  // Who can see a new post; null means the account's own setting.
-  postVisibility = $state.raw(null);
+  // The visibility of the last new post sent from this browser; null before the first.
+  lastVisibility = $state.raw(savedVisibility());
 
   // The running task, if any: controls are off and the pressed button says what it is doing.
   // `showProgress` and `slow` turn on after a delay, so a quick request shows nothing extra.
@@ -295,22 +297,24 @@ function refresh() {
 }
 
 // A new account has its own limits and may not take images, or send a visibility that was chosen. Nothing is
-// dropped silently: what can't be used is removed or reset, and the Post tab says so. A choice of who sees a
-// post is kept when the new account can send it.
+// changed silently: what can't be used is removed or narrowed, and the Post tab says so. A chosen visibility
+// is kept when the new account can send it.
 function adaptDrafts() {
   setDrafts({
     reply: { ...app.drafts.reply, key: null },
     post: { ...app.drafts.post, key: null },
   });
-  if (!app.current) {
-    app.postVisibility = null;
-    return;
-  }
-  if (app.postVisibility && !allowedVisibilities().includes(app.postVisibility)) {
-    app.postVisibility = null;
-    setMessage("post", {
-      status: "Who can see it was reset: this account’s server can’t send that.",
-    });
+  if (!app.current) return;
+  // What this switch changed, to be said in one line.
+  const changes = [];
+  const chosen = app.drafts.post.visibility;
+  if (chosen && !allowedVisibilities().includes(chosen)) {
+    const visibility = usableVisibility(chosen, allowedVisibilities(), "public");
+    patchDraft("post", { visibility });
+    changes.push(
+      `Visibility changed to ${visibilityLabel(visibility)}: this account’s server can’t send the one chosen.`,
+    );
+    setMessage("post", { status: changes[0] });
   }
   const room = can(app.current, "images") ? maxImages() : 0;
   let removed = 0;
@@ -323,9 +327,8 @@ function adaptDrafts() {
   const post = trimmed(app.drafts.post);
   if (!removed) return;
   setDrafts({ reply, post });
-  setMessage("post", {
-    status: `${removed === 1 ? "An image was" : `${removed} images were`} removed: this account’s server can’t take ${removed === 1 ? "it" : "them"}.`,
-  });
+  const note = `${removed === 1 ? "An image was" : `${removed} images were`} removed: this account’s server can’t take ${removed === 1 ? "it" : "them"}.`;
+  setMessage("post", { status: [...changes, note].join(" ") });
 }
 
 // Accounts already refreshed, or being refreshed, since the page loaded.
@@ -340,7 +343,7 @@ function showRefreshed(actorId) {
   }
   const saved = readStore().accounts[actorId];
   if (!saved) return;
-  // The photo, and what the composer starts from (the account's default visibility and the server's limits),
+  // The photo, and what the composer works from (the account's default visibility and the server's limits),
   // which move nothing on screen under a post; a choice already made in a draft is not touched.
   app.accounts = app.accounts.map((account) =>
     account.actor === actorId
@@ -920,7 +923,7 @@ let heldReply = null;
 
 /**
  * Saves the drafts now (before leaving the page); saves nothing for an empty draft. A draft keeps its
- * idempotency key, so a resend after a reload can't post twice, and a post its chosen visibility.
+ * idempotency key, so a resend after a reload can't post twice, and its language and chosen visibility.
  */
 export function flushDrafts() {
   clearTimeout(persistTimer);
@@ -934,6 +937,8 @@ export function flushDrafts() {
       text: reply.text,
       images: reply.images.length,
       key: reply.key,
+      language: reply.language,
+      visibility: reply.visibility,
     };
   } else if (heldReply) {
     saved.reply = heldReply;
@@ -943,7 +948,8 @@ export function flushDrafts() {
       text: post.text,
       images: post.images.length,
       key: post.key,
-      visibility: app.postVisibility,
+      language: post.language,
+      visibility: post.visibility,
     };
   }
   try {
@@ -965,6 +971,7 @@ function readSavedDrafts() {
             text: draft.text,
             images: Number(draft.images) || 0,
             key: typeof draft.key === "string" && draft.key.length <= 200 ? draft.key : null,
+            language: knownLanguage(draft.language) ? draft.language : "",
             visibility: REACH_VALUES.includes(draft.visibility) ? draft.visibility : null,
           }
         : null;
@@ -978,36 +985,47 @@ function readSavedDrafts() {
 const allowedVisibilities = () =>
   backendFor(app.current)?.visibilities?.(app.current) ?? ["public"];
 
-/** Who can see a new post: the choice made, else the account's own, else the backend's careful default. */
-export function postVisibility() {
-  const allowed = allowedVisibilities();
-  if (allowed.includes(app.postVisibility)) return app.postVisibility;
-  return startingVisibility(
-    app.current?.visibility,
-    allowed,
-    backendFor(app.current)?.defaultVisibility ?? "public",
+const visibilityLabel = (value) => VISIBILITIES.find((choice) => choice.value === value)?.label;
+
+/** Who can see the new post: the choice made for it, else that of the last post sent, else everyone. */
+function postVisibility() {
+  return usableVisibility(
+    app.drafts.post.visibility ?? app.lastVisibility,
+    allowedVisibilities(),
+    "public",
   );
 }
 
 /**
- * Who can see a reply: never wider than the post it answers, and never wider than the account's own
+ * Where a reply starts: never wider than the post it answers, and never wider than the account's own
  * setting (as Mastodon's composer does), so someone who keeps their posts to followers doesn't publish a
- * reply to a public post by tapping Send.
+ * reply to a public post without choosing to.
  */
-export function replyVisibility() {
+function replyStart() {
   const own = allowedVisibilities().includes(app.current?.visibility)
     ? app.current.visibility
     : undefined;
   return stricterVisibility(app.resolved?.visibility, own);
 }
 
-/** The choices of who can see a new post that the account's API can send. */
-export const visibilityChoices = () =>
-  VISIBILITIES.filter((choice) => allowedVisibilities().includes(choice.value));
+const replyValues = () =>
+  replyChoices(app.resolved?.visibility, replyStart(), allowedVisibilities());
 
-export function setPostVisibility(value) {
-  app.postVisibility = value;
-  patchDraft("post", {});
+/** Who can see the reply: the choice made for it while it can still be sent, else where it starts. */
+function replyVisibility() {
+  return usableVisibility(app.drafts.reply.visibility, replyValues(), replyStart());
+}
+
+export const visibilityOf = (mode) => (mode === "post" ? postVisibility() : replyVisibility());
+
+/** The choices of who can see a draft: what the API sends, and for a reply nothing wider than its post. */
+export function visibilityChoices(mode) {
+  const values = mode === "post" ? allowedVisibilities() : replyValues();
+  return VISIBILITIES.filter((choice) => values.includes(choice.value));
+}
+
+export function setVisibility(mode, value) {
+  patchDraft(mode, { visibility: value });
 }
 
 /** True when the API of the account in use takes images. */
@@ -1020,20 +1038,21 @@ const limits = () => app.current?.limits;
 export const maxImages = () => limits()?.images ?? MAX_IMAGES;
 
 /**
- * How many characters a draft counts as against the server's limit, or null when the server states no
- * limit (ActivityPub has none). A reply counts the author's mention that opens it.
+ * How long a draft is: `used` characters of the server's `max`, counted as the server counts them, a reply
+ * with the author's mention that opens it. Where the server states no limit (ActivityPub has none), `max`
+ * is null and `used` is the length of what was typed.
  */
 export function characters(mode) {
-  const max = limits()?.characters;
-  if (!max) return null;
+  const max = limits()?.characters ?? null;
+  if (!max) return { used: countGraphemes(app.drafts[mode].text.trim()), max };
   const mention = mode === "reply" && app.resolved?.author ? `${app.resolved.mention} ` : "";
   return { used: countCharacters(`${mention}${app.drafts[mode].text}`, limits()?.urlLength), max };
 }
 
 /** Whether a draft is past the server's limit, so sending it would only be refused. */
 export function overLimit(mode) {
-  const count = characters(mode);
-  return count ? count.used > count.max : false;
+  const { used, max } = characters(mode);
+  return max ? used > max : false;
 }
 
 export async function openReply() {
@@ -1068,15 +1087,15 @@ export function onComposeInput(mode, text) {
   patchDraft(mode, { text });
 }
 
-export function setLanguage(code) {
-  app.composeLanguage = code;
-  patchDraft("reply", {});
-  patchDraft("post", {});
-  try {
-    localStorage.setItem(LANGUAGE_KEY, code);
-  } catch {
-    // The choice then lasts until the page closes.
-  }
+export function setLanguage(mode, language) {
+  patchDraft(mode, { language });
+}
+
+/** A tap on Add images where the API takes none says why; the line is cleared first, so it is said again. */
+export async function explainNoImages(mode) {
+  clearMessages(mode);
+  await tick();
+  setMessage(mode, { status: "This server has no image upload." });
 }
 
 let imageCount = 0;
@@ -1137,7 +1156,7 @@ export async function sendCompose(mode) {
   // The same draft sent again after an unclear answer carries the same key, so it can't post twice.
   const idempotencyKey = draft.key ?? randomString();
   patchDraft(mode, { key: idempotencyKey });
-  const visibility = mode === "post" ? postVisibility() : replyVisibility();
+  const visibility = visibilityOf(mode);
   const actorId = app.current.actor;
   const labels = ACTIONS[mode];
   let message = "";
@@ -1150,7 +1169,7 @@ export async function sendCompose(mode) {
           account,
           {
             text,
-            language: app.composeLanguage,
+            language: draft.language,
             images,
             reply,
             idempotencyKey,
@@ -1159,7 +1178,7 @@ export async function sendCompose(mode) {
           renew,
         ),
       );
-      const reach = VISIBILITIES.find((choice) => choice.value === visibility)?.label.toLowerCase();
+      const reach = visibilityLabel(visibility)?.toLowerCase();
       message =
         app.current?.actor === actorId
           ? `${labels.sent} as @${app.current.handle} (${reach}).`
@@ -1174,6 +1193,7 @@ export async function sendCompose(mode) {
     },
   );
   if (sent) {
+    if (mode === "post") rememberVisibility(visibility);
     setDrafts({ ...app.drafts, [mode]: blankDraft() });
     if (mode === "reply") {
       app.replyOpen = false;
@@ -1183,22 +1203,34 @@ export async function sendCompose(mode) {
   void settleFocus();
 }
 
+function rememberVisibility(visibility) {
+  app.lastVisibility = visibility;
+  try {
+    localStorage.setItem(VISIBILITY_KEY, visibility);
+  } catch {
+    // The choice then lasts until the page closes.
+  }
+}
+
 const missingImages = (count) =>
   count
     ? ` ${count === 1 ? "Its image wasn’t" : `Its ${count} images weren’t`} kept: add ${count === 1 ? "it" : "them"} again.`
     : "";
 
 /**
- * Puts a saved post draft back at once, before anything is looked up, with the visibility chosen when the
- * account can send it, and says so (and says when images weren't kept). A saved reply draft is only held:
- * it belongs to a post that has to open first.
+ * Puts a saved post draft back at once, before anything is looked up, with its language and its chosen
+ * visibility (narrowed if the account can't send it), and says so (and says when images weren't kept). A
+ * saved reply draft is only held: it belongs to a post that has to open first.
  */
 function restoreSavedDrafts(saved) {
   if (saved.post) {
-    patchDraft("post", { text: saved.post.text, key: saved.post.key });
-    if (allowedVisibilities().includes(saved.post.visibility)) {
-      app.postVisibility = saved.post.visibility;
-    }
+    const { text, language, visibility, key } = saved.post;
+    patchDraft("post", {
+      text,
+      language,
+      visibility: visibility && usableVisibility(visibility, allowedVisibilities(), "public"),
+      key,
+    });
     setMessage("post", { status: `Post draft restored.${missingImages(saved.post.images)}` });
   }
   heldReply = saved.reply;
@@ -1212,7 +1244,8 @@ function restoreSavedDrafts(saved) {
 function adoptHeldReply() {
   if (!heldReply || !app.resolved) return;
   if (heldReply.target === app.resolvedFor) {
-    patchDraft("reply", { text: heldReply.text, key: heldReply.key });
+    const { text, language, visibility, key } = heldReply;
+    patchDraft("reply", { text, language, visibility, key });
     setMessage("actions", {
       status: `Reply draft restored.${missingImages(heldReply.images)}`,
     });
@@ -1225,8 +1258,9 @@ function forgetDrafts() {
   heldReply = null;
   clearTimeout(persistTimer);
   setDrafts({ reply: blankDraft(), post: blankDraft() });
-  app.postVisibility = null;
+  app.lastVisibility = null;
   try {
+    localStorage.removeItem(VISIBILITY_KEY);
     localStorage.removeItem(DRAFTS_KEY);
   } catch {
     // Nothing was saved.

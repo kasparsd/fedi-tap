@@ -1,5 +1,6 @@
 <script>
-  // The outline icon for an action (Like, Repost, Reply, Bookmark, Follow, and Write and Image for the Post tab) or for opening the post elsewhere.
+  // The outline icon for an action (Like, Repost, Reply, Bookmark, Follow), the composer (Image, Close) or
+  // opening the post elsewhere.
   let { name } = $props();
 </script>
 
@@ -12,12 +13,12 @@
     <path
       d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7A8.4 8.4 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5z"
     />
-  {:else if name === "write"}
-    <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
   {:else if name === "image"}
     <path
       d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21"
     />
+  {:else if name === "close"}
+    <path d="M6 6l12 12M18 6L6 18" />
   {:else if name === "bookmark"}
     <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z" />
   {:else if name === "open"}

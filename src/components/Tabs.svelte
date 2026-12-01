@@ -3,11 +3,10 @@
   // new post, with no reference). Real tabs: Left and Right (reversed in right-to-left text), Home and End
   // move between them, and only the selected tab is in the Tab order. Both panels stay in the page.
   import { app, selectTab } from "../state.svelte.js";
-  import ActionIcon from "./ActionIcon.svelte";
 
   const TABS = [
-    { id: "react", label: "React", icon: "like" },
-    { id: "post", label: "Post", icon: "write" },
+    { id: "react", label: "React" },
+    { id: "post", label: "Post" },
   ];
 
   function move(event, index) {
@@ -36,7 +35,7 @@
       onclick={() => selectTab(tab.id)}
       onkeydown={(event) => move(event, index)}
     >
-      <ActionIcon name={tab.icon} />{tab.label}
+      {tab.label}
     </button>
   {/each}
 </div>

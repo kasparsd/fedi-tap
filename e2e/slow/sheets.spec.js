@@ -43,7 +43,7 @@ test("a reply being sent keeps its form, says it is slow, and is announced in th
   await action(page, "Reply").click();
   await page.fill("#reply-text", "Hello");
   await page.click("#reply-send");
-  await expect(page.locator("#task-announce")).toHaveText(/Sending/);
+  await expect(page.locator("#task-announce")).toHaveText(/Posting/);
   // Escape does not close the form while it is sending.
   await page.keyboard.press("Escape");
   await expect(page.locator("#reply-form")).toBeVisible();
