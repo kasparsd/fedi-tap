@@ -23,6 +23,65 @@ const types = async (page) => (await received(page)).map((activity) => activity.
 const tab = (page, name) => page.getByRole("tab", { name });
 const selected = (page, name) => expect(tab(page, name)).toHaveAttribute("aria-selected", "true");
 
+test.describe("contextual mentions", () => {
+  const mention = (page) => page.getByRole("button", { name: "Mention", exact: true });
+
+  test("a reply toggles an editable author prefix next to Add images", async ({ page }) => {
+    await signIn(page, "mario");
+    await openLink(page, "/notes/1");
+    await action(page, "Reply").click();
+    const field = page.getByRole("textbox", { name: "Your reply", exact: true });
+    await field.fill("Hello\n\n there");
+    await expect(
+      page.locator("#reply-form").getByRole("button", { name: "Add images" }),
+    ).toBeEnabled();
+    await expect(mention(page)).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#reply-mention-note")).toContainText("without notifying");
+    await mention(page).click();
+    await expect(field).toHaveValue("@dana@social.example Hello\n\n there");
+    await expect(mention(page)).toHaveAttribute("aria-pressed", "true");
+    await mention(page).click();
+    await expect(field).toHaveValue("Hello\n\n there");
+    await page.selectOption("#reply-visibility", "direct");
+    await expect(page.locator("#reply-mention-note")).toContainText("added on send");
+    await mention(page).click();
+    await page.click("#reply-send");
+    await expect(page.locator("#reply-form")).toHaveCount(0);
+    const [status] = await received(page);
+    expect(status).toMatchObject({
+      content: "@dana@social.example Hello\n\n there",
+      in_reply_to_id: "1001",
+    });
+  });
+
+  test("a profile mention goes to the actor as a new post, and stays out of the Post tab", async ({
+    page,
+  }) => {
+    await signIn(page, "alice");
+    await openLink(page, "/users/zed");
+    const opener = page.getByRole("button", { name: "Write a post", exact: true });
+    await opener.click();
+    const field = page.locator("#reply-text");
+    await expect(field).toHaveAccessibleName("Your post");
+    await field.fill("Nice to meet you.");
+    await mention(page).click();
+    await expect(field).toHaveValue("@zed@localhost Nice to meet you.");
+    await tab(page, "Post").click();
+    await expect(mention(page)).toHaveCount(0);
+    await expect(page.locator("#post-text")).toHaveValue("");
+    await tab(page, "React").click();
+    await page.click("#reply-send");
+    await expect(page.locator("#reply-form")).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    const [create] = await received(page);
+    expect(create.cc).toContain(mockUrl(page, "/users/zed"));
+    expect(create.object.tag).toEqual([
+      { type: "Mention", href: mockUrl(page, "/users/zed"), name: "@zed@localhost" },
+    ]);
+    expect(create.object.inReplyTo).toBeUndefined();
+  });
+});
+
 test.describe("bookmarks", () => {
   test("a Mastodon-API account bookmarks a post and undoes it", async ({ page }) => {
     await signIn(page, "mario");

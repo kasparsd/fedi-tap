@@ -1004,13 +1004,16 @@ const allowedVisibilities = () =>
 
 const visibilityLabel = (value) => VISIBILITIES.find((choice) => choice.value === value)?.label;
 
+export const profileComposer = (mode) => mode === "reply" && app.resolved?.isActor === true;
+const isReply = (mode) => mode === "reply" && !profileComposer(mode);
+
 /** What was asked for: the choice made for the draft, else for a new post that of the last one sent. */
 const wantedVisibility = (mode) =>
-  app.drafts[mode].visibility ?? (mode === "post" ? app.lastVisibility : null);
+  app.drafts[mode].visibility ?? (isReply(mode) ? null : app.lastVisibility);
 
 /** Who can see the new post; null when the account can send nothing as narrow as what was asked for. */
-const postVisibility = () =>
-  usableVisibility(wantedVisibility("post"), allowedVisibilities(), "public");
+const postVisibility = (mode) =>
+  usableVisibility(wantedVisibility(mode), allowedVisibilities(), "public");
 
 /**
  * Where a reply starts: never wider than the post it answers, and never wider than the account's own
@@ -1032,11 +1035,25 @@ function replyVisibility() {
   return usableVisibility(wantedVisibility("reply"), replyValues(), replyStart());
 }
 
-export const visibilityOf = (mode) => (mode === "post" ? postVisibility() : replyVisibility());
+export const visibilityOf = (mode) => (isReply(mode) ? replyVisibility() : postVisibility(mode));
+
+/** A verified target is available only in the contextual React composer. */
+export const mentionHandle = (mode) =>
+  mode === "reply" && app.resolved?.author ? app.resolved.mention : "";
+
+export function mentionNote(mode) {
+  const handle = mentionHandle(mode);
+  if (!handle || !isReply(mode) || app.current?.type !== "mastodon") return "";
+  const visibility = visibilityOf(mode);
+  if (visibility === "private" || visibility === "direct") {
+    return "If missing, the author’s mention is added on send so they can receive this reply.";
+  }
+  return "A reply can appear in the thread without notifying the author.";
+}
 
 /** The choices of who can see a draft: what the API sends, and for a reply nothing wider than its post. */
 export function visibilityChoices(mode) {
-  const values = mode === "post" ? allowedVisibilities() : replyValues();
+  const values = isReply(mode) ? replyValues() : allowedVisibilities();
   return VISIBILITIES.filter((choice) => values.includes(choice.value));
 }
 
@@ -1071,13 +1088,10 @@ export const maxImages = () => limits()?.images ?? MAX_IMAGES;
 export function characters(mode) {
   const max = limits()?.characters ?? null;
   const { text } = app.drafts[mode];
-  const reply = mode === "reply" ? app.resolved : null;
-  const outgoing =
-    backendFor(app.current)?.composeText?.(text, reply, visibilityOf(mode)) ?? text.trim();
-  return {
-    used: max ? countCharacters(outgoing, limits()?.urlLength) : countGraphemes(outgoing),
-    max,
-  };
+  if (!max) return { used: countGraphemes(text.trim()), max };
+  const reply = isReply(mode) ? app.resolved : null;
+  const outgoing = backendFor(app.current)?.composeText?.(text, reply, visibilityOf(mode)) ?? text;
+  return { used: countCharacters(outgoing, limits()?.urlLength), max };
 }
 
 /** Whether a draft is past the server's limit, so sending it would only be refused. */
@@ -1254,14 +1268,15 @@ export async function sendCompose(mode) {
   const draft = app.drafts[mode];
   const { text } = draft;
   const images = canAttachImages() ? draft.images : [];
-  const reply = mode === "reply" ? app.resolved : null;
-  if (mode === "reply" && !reply) return;
+  if (mode === "reply" && !app.resolved) return;
+  const reply = isReply(mode) ? app.resolved : null;
+  const profile = profileComposer(mode) ? app.resolved : null;
   // The same draft sent again after an unclear answer carries the same key, so it can't post twice.
   const idempotencyKey = draft.key ?? randomString();
   patchDraft(mode, { key: idempotencyKey });
   const visibility = visibilityOf(mode);
   const actorId = app.current.actor;
-  const labels = ACTIONS[mode];
+  const labels = ACTIONS[reply ? "reply" : "post"];
   let message = "";
   const sent = await runTask(
     mode,
@@ -1275,6 +1290,7 @@ export async function sendCompose(mode) {
             language: draft.language,
             images,
             reply,
+            profile,
             idempotencyKey,
             visibility,
           },
@@ -1296,7 +1312,7 @@ export async function sendCompose(mode) {
     },
   );
   if (sent) {
-    if (mode === "post") rememberVisibility(visibility);
+    if (!reply) rememberVisibility(visibility);
     setDrafts({ ...app.drafts, [mode]: blankDraft() });
     clearImageNote(mode);
     setRestored(mode, "");
@@ -1354,7 +1370,8 @@ function adoptHeldReply() {
     if (text.trim() || heldReply.images) {
       // The form opens, so the draft and what is said about it are in view.
       app.replyOpen = true;
-      setRestored("reply", `Reply draft restored.${missingImages(heldReply.images)}`);
+      const kind = app.resolved.isActor ? "Post" : "Reply";
+      setRestored("reply", `${kind} draft restored.${missingImages(heldReply.images)}`);
     }
   }
   heldReply = null;

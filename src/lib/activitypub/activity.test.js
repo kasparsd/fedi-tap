@@ -102,6 +102,22 @@ describe("makeActivity", () => {
     expect(activity.object.tag).toBeUndefined();
   });
 
+  it("only addresses a profile post to the actor if the draft mentions them", () => {
+    const profile = { ...post, id: author, isActor: true };
+    const note = (text) => makeNote({ text, profile }, account);
+    const tagged = note(`${profile.mention} Hello`);
+    expect(tagged.cc).toEqual([account.followers, author]);
+    expect(tagged.object).toMatchObject({
+      content: `<p>${profile.mention} Hello</p>`,
+      cc: tagged.cc,
+      tag: [{ type: "Mention", href: author, name: profile.mention }],
+    });
+    expect(tagged.object.inReplyTo).toBeUndefined();
+    const untagged = note("Hello");
+    expect(untagged.cc).toEqual([account.followers]);
+    expect(untagged.object.tag).toBeUndefined();
+  });
+
   it("replies as narrowly as it is told, never wider than the post", () => {
     const reply = (visibility) =>
       makeNote({ text: "Hi", reply: { ...post, visibility: "public" }, visibility }, account)

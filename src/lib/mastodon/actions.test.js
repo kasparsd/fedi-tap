@@ -223,6 +223,14 @@ describe("compose", () => {
     ]);
   });
 
+  it("does not duplicate an explicit mention in a restricted reply", async () => {
+    const fetch = server();
+    vi.stubGlobal("fetch", fetch);
+    const text = "Hi @dana@social.example!";
+    await compose(account, { text, reply: target, visibility: "direct" });
+    expect(fetch.calls[0].body.status).toBe(text);
+  });
+
   it("does not mention an author it couldn't verify", async () => {
     const fetch = server();
     vi.stubGlobal("fetch", fetch);

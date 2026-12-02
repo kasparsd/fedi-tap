@@ -1,10 +1,10 @@
 <script>
-  // Writes a reply to the loaded post (`mode="reply"`, opened under its actions) or a new post
-  // (`mode="post"`, always open in the Post tab). One writing box holds the words, the images and the bar
+  // React opens a contextual draft for a post or profile (`mode="reply"); the Post tab has an
+  // independent draft (`mode="post"). One writing box holds the words, the images and the bar
   // with Add images and the length; who can see it and the language follow as two rows. It is part of the
   // page, not a sheet, so what is above it stays in view and in reach.
   import { tick } from "svelte";
-  import { languageOptions, megabytes, pastedImages } from "../lib/compose.js";
+  import { languageOptions, leadsWithMention, megabytes, pastedImages, toggleMention } from "../lib/compose.js";
   import {
     addImages,
     app,
@@ -17,8 +17,11 @@
     imageCountOf,
     isBusy,
     maxImages,
+    mentionHandle,
+    mentionNote,
     onComposeInput,
     oversize,
+    profileComposer,
     removeImage,
     sendCompose,
     setLanguage,
@@ -34,8 +37,11 @@
   import Messages from "./Messages.svelte";
 
   let { mode } = $props();
-  const reply = $derived(mode === "reply");
+  const contextual = $derived(mode === "reply");
+  const reply = $derived(contextual && !profileComposer(mode));
   const draft = $derived(app.drafts[mode]);
+  const mention = $derived(mentionHandle(mode));
+  const mentionHint = $derived(mentionNote(mode));
   const images = $derived(draft.images);
   const takesImages = $derived(canAttachImages());
   const full = $derived(takesImages && images.length >= maxImages());
@@ -81,7 +87,7 @@
   }
 </script>
 
-<!-- Escape closes a reply from anywhere in the form; it is a shortcut for Cancel. -->
+<!-- Escape closes the contextual composer from anywhere in the form. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <form
   id="{mode}-form"
@@ -92,13 +98,12 @@
   }}
   onpaste={onPaste}
   onkeydown={(event) => {
-    if (reply && event.key === "Escape" && !event.isComposing) closeReply();
+    if (contextual && event.key === "Escape" && !event.isComposing) closeReply();
   }}
 >
   <fieldset id="{mode}-controls" disabled={app.busy}>
     <legend>{reply ? "Write a reply" : "Write a post"}</legend>
-    <!-- The Post tab names its form; under a post's actions the reply needs a label of its own. -->
-    {#if reply}<h3 class="group-label">Your reply</h3>{/if}
+    {#if contextual}<h3 class="group-label">{reply ? "Your reply" : "Your post"}</h3>{/if}
     <div class="box">
       <textarea
         id="{mode}-text"
@@ -177,21 +182,35 @@
             event.currentTarget.value = "";
           }}
         >
-        <button
-          type="button"
-          id="{mode}-add-image"
-          disabled={!takesImages}
-          aria-disabled={full ? "true" : undefined}
-          aria-describedby={takesImages ? undefined : `${mode}-image-note`}
-          onclick={pick}
-        >
-          <ActionIcon name="image" />
-          {full ? `${imageCountOf(maxImages())} added` : images.length ? "Add more images" : "Add images"}
-        </button>
+        <div class="compose-tools">
+          <button
+            type="button"
+            id="{mode}-add-image"
+            disabled={!takesImages}
+            aria-disabled={full ? "true" : undefined}
+            aria-describedby={takesImages ? undefined : `${mode}-image-note`}
+            onclick={pick}
+          >
+            <ActionIcon name="image" />
+            {full ? `${imageCountOf(maxImages())} added` : images.length ? "Add more images" : "Add images"}
+          </button>
+          {#if mention}
+            <button
+              type="button"
+              aria-controls="{mode}-text"
+              aria-pressed={leadsWithMention(draft.text, mention)}
+              aria-describedby={mentionHint ? `${mode}-mention-note` : undefined}
+              onclick={() => onComposeInput(mode, toggleMention(draft.text, mention))}
+            >
+              <span class="mention-mark" aria-hidden="true">@</span>Mention
+            </button>
+          {/if}
+        </div>
         <p id="{mode}-count" class="quiet" data-over={over ? "" : undefined}>{length}</p>
       </div>
     </div>
     <p id="{mode}-image-note" class={note.unseen ? "sr" : "notice"} role="status">{note.text}</p>
+    {#if mentionHint}<p id="{mode}-mention-note" class="notice">{mentionHint}</p>{/if}
     <!-- Told once when the limit is crossed, not on every character. -->
     <p class="sr" role="status">{over ? "Over the character limit." : ""}</p>
 
@@ -251,7 +270,7 @@
     >
       <BusyLabel key="{mode}-send" idle="Post" busy="Posting…" />
     </button>
-    {#if reply}
+    {#if contextual}
       <button type="button" id="reply-cancel" onclick={closeReply}>Cancel</button>
     {/if}
   </fieldset>

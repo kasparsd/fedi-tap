@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>FediTap · Mention toggle prototype</title>
+  <link rel="stylesheet" href="../../src/app.css">
+  <style>
+    .prototype { max-inline-size: 80rem; margin-inline: auto; padding: var(--space-2); }
+    .examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--space-2); margin-block: var(--space-3); align-items: start; }
+    .example { display: grid; gap: var(--space-2); padding: var(--space-2); border: var(--rule); border-radius: var(--radius); }
+    .example > header > p { margin-block-start: var(--space-1); }
+    .example .compose { display: grid; gap: var(--space-1); }
+    .example [hidden] { display: none; }
+    .tools { display: flex; flex: 1 1 15rem; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+    .tools button { padding-inline: var(--space-1); }
+    .mention-mark { display: inline-grid; place-items: center; inline-size: 1.15em; font-weight: 700; }
+    .hint { margin-inline: var(--space-1); }
+    .example .context-action { justify-self: start; }
+  </style>
+</head>
+<body>
+  <template id="image-tool">
+    <input type="file" accept="image/*" multiple hidden>
+    <button type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg><span>Add images</span></button>
+  </template>
+  <main class="prototype">
+    <h1>Mention toggle</h1>
+    <p class="quiet">FediTap composer prototype. Edit the samples and try the toggle; nothing is sent.</p>
+
+    <div class="examples">
+      <section class="example" aria-labelledby="reply-title">
+        <header><h2 id="reply-title">Reply to a post</h2><p class="quiet">React · Public reply</p></header>
+        <article class="card">
+          <div class="post"><strong>Anna Ruiz</strong><p class="quiet">@anna@social.example</p><p>Fixed the bike at last. It was the chain all along.</p></div>
+        </article>
+        <div class="compose" data-draft>
+          <h3 class="group-label">Your reply</h3>
+          <div class="box">
+            <textarea id="reply-draft" rows="6" aria-label="Your reply">That was the fix for mine too.</textarea>
+            <div class="bar">
+              <div class="tools"><button type="button" data-mention="@anna@social.example" aria-pressed="false" aria-controls="reply-draft" aria-describedby="reply-hint"><span class="mention-mark" aria-hidden="true">@</span>Mention</button></div>
+              <span class="quiet" data-count></span>
+            </div>
+          </div>
+          <p class="quiet hint" id="reply-hint">A reply can appear in the thread without notifying Anna.</p>
+        </div>
+      </section>
+
+      <section class="example" aria-labelledby="profile-title">
+        <header><h2 id="profile-title">React to a profile</h2><p class="quiet">React · New post, not a reply</p></header>
+        <article class="card">
+          <div class="post"><strong>Sam Lee</strong><p class="quiet">@sam@bikes.example</p><p>Weekend rides and repair notes.</p></div>
+        </article>
+        <button type="button" class="context-action" id="open-profile" aria-expanded="false" aria-controls="profile-composer">Write a post</button>
+        <div class="compose" id="profile-composer" data-draft hidden>
+          <h3 class="group-label">Your post</h3>
+          <div class="box">
+            <textarea id="profile-draft" rows="6" aria-label="Your post">I enjoyed your guide to fixing a flat.</textarea>
+            <div class="bar">
+              <div class="tools"><button type="button" data-mention="@sam@bikes.example" aria-pressed="false" aria-controls="profile-draft"><span class="mention-mark" aria-hidden="true">@</span>Mention</button></div>
+              <span class="quiet" data-count></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="example" aria-labelledby="standalone-title">
+        <header><h2 id="standalone-title">Standalone post</h2><p class="quiet">Post tab · No target</p></header>
+        <div class="compose" data-draft>
+          <div class="box">
+            <textarea rows="6" aria-label="Standalone post" placeholder="What’s on your mind?"></textarea>
+            <div class="bar"><div class="tools"></div><span class="quiet" data-count></span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <p class="quiet">Add images and Mention sit together under the draft, with the count on the right. Image selection is local to this mock; nothing uploads.</p>
+  </main>
+  <script type="module">
+    import { countCharacters } from "../../src/lib/compose.js";
+
+    const imageTool = document.querySelector("#image-tool");
+    for (const draft of document.querySelectorAll("[data-draft]")) {
+      const images = imageTool.content.cloneNode(true);
+      const picker = images.querySelector("input");
+      const addImages = images.querySelector("button");
+      addImages.addEventListener("click", () => picker.click());
+      picker.addEventListener("change", () => {
+        const count = picker.files.length;
+        addImages.querySelector("span").textContent = count ? `${count} selected` : "Add images";
+      });
+      draft.querySelector(".tools").prepend(images);
+      const field = draft.querySelector("textarea");
+      const button = draft.querySelector("[data-mention]");
+      const counter = draft.querySelector("[data-count]");
+      const handle = button?.dataset.mention;
+      const hasPrefix = () => field.value.startsWith(handle) &&
+        (field.value.length === handle.length || /^\s/.test(field.value.slice(handle.length)));
+      const update = () => {
+        button?.setAttribute("aria-pressed", String(hasPrefix()));
+        counter.textContent = `${countCharacters(field.value)} of 500`;
+      };
+      button?.addEventListener("click", () => {
+        if (hasPrefix()) {
+          const separatorLength = field.value[handle.length] === " " ? 1 : 0;
+          field.value = field.value.slice(handle.length + separatorLength);
+        } else {
+          field.value = `${handle} ${field.value}`;
+        }
+        update();
+      });
+      field.addEventListener("input", update);
+      update();
+    }
+
+    const opener = document.querySelector("#open-profile");
+    const composer = document.querySelector("#profile-composer");
+    opener.addEventListener("click", () => {
+      composer.hidden = !composer.hidden;
+      opener.setAttribute("aria-expanded", String(!composer.hidden));
+      if (!composer.hidden) composer.querySelector("textarea").focus();
+    });
+  </script>
+</body>
+</html>

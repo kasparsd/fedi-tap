@@ -1,3 +1,4 @@
+import { hasMention } from "../compose.js";
 import { readJson } from "../http.js";
 import { linkNotFound, Problem, uncertain } from "../problem.js";
 import { plainText, shortDate } from "../text.js";
@@ -76,6 +77,7 @@ export function statusText(text, reply, visibility = reply?.visibility) {
   if (!reply?.author || !reply.mention || (visibility !== "private" && visibility !== "direct")) {
     return body;
   }
+  if (hasMention(body, reply.mention)) return body;
   return body ? `${reply.mention} ${body}` : reply.mention;
 }
 

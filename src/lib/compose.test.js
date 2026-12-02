@@ -1,17 +1,39 @@
 import { describe, expect, it } from "vitest";
 import {
   countCharacters,
+  hasMention,
   isImage,
   kindProblem,
   knownLanguage,
   languageOptions,
+  leadsWithMention,
   pastedImages,
   replyChoices,
   stricterVisibility,
+  toggleMention,
   tooLarge,
   usableVisibility,
   withLink,
 } from "./compose.js";
+
+const handle = "@dana@social.example";
+
+describe("mention toggle", () => {
+  it("round-trips the leading handle without changing the existing text", () => {
+    const draft = "  Hello!\n\nSecond paragraph.";
+    const added = toggleMention(draft, handle);
+    expect(added).toBe(`${handle} ${draft}`);
+    expect(leadsWithMention(added, handle)).toBe(true);
+    expect(toggleMention(added, handle)).toBe(draft);
+    expect(leadsWithMention(`${handle}.net Hello`, handle)).toBe(false);
+  });
+
+  it("finds the exact recipient anywhere but not in an address or longer handle", () => {
+    expect(hasMention(`Hello, ${handle.toUpperCase()}.`, handle)).toBe(true);
+    expect(hasMention(`mail${handle} or https://example.net/?q=${handle}`, handle)).toBe(false);
+    expect(hasMention(`${handle}.net`, handle)).toBe(false);
+  });
+});
 
 describe("withLink", () => {
   it("makes a link the whole of an empty draft", () => {

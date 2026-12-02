@@ -11,7 +11,8 @@ import { unsupportedServer } from "./problem.js";
 //   act(account, action, target, renew)             -> sent   ({ undo, ... }); like, repost, follow, bookmark
 //   compose(account, draft, renew)                  -> sent   (never undone); a reply or a new post
 //                                                      draft: { text, language, images, reply, visibility,
-//                                                      idempotencyKey }; a reply's visibility is never
+//                                                      profile, idempotencyKey }; `profile` is an explicit
+//                                                      mention on a new post; a reply's visibility is never
 //                                                      wider than the post it answers
 //   composeText?(text, reply, visibility)          -> outgoing plain text for the character counter
 //   can                                             -> { bookmark, images }: what the API offers beyond the basics

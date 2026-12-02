@@ -952,7 +952,7 @@ dialog.sheet {
 .preview > .remove:active:not([aria-disabled="true"]) {
   background: var(--fill-pressed);
 }
-/* Add images at the start, the length at the end. */
+/* Composer tools wrap at the start, with the length at the end. */
 .bar {
   display: flex;
   flex-wrap: wrap;
@@ -960,6 +960,17 @@ dialog.sheet {
   justify-content: space-between;
   gap: var(--space-1);
   padding: var(--space-1);
+}
+.compose-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.mention-mark {
+  inline-size: 1.25rem;
+  font-weight: 700;
+  text-align: center;
 }
 .images + .bar {
   border-block-start: var(--rule);
