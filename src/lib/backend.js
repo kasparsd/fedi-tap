@@ -13,6 +13,7 @@ import { unsupportedServer } from "./problem.js";
 //                                                      draft: { text, language, images, reply, visibility,
 //                                                      idempotencyKey }; a reply's visibility is never
 //                                                      wider than the post it answers
+//   composeText?(text, reply, visibility)          -> outgoing plain text for the character counter
 //   can                                             -> { bookmark, images }: what the API offers beyond the basics
 //   visibilities(account)                           -> who can see a new post, of public, unlisted, private, direct
 //   undo(account, sent, renew)                      -> void

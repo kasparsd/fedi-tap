@@ -167,13 +167,12 @@ export async function resolveTarget(account, target, renew) {
 }
 
 /** Blank lines separate paragraphs, single newlines become line breaks, and every character is escaped. */
-export function replyHtml(text, mention = "") {
+export function replyHtml(text) {
   return text
     .replace(/\r\n?/g, "\n")
     .split(/\n\s*\n/)
     .map((paragraph) => paragraph.trim())
     .filter(Boolean)
-    .map((paragraph, index) => (index === 0 && mention ? `${mention} ${paragraph}` : paragraph))
     .map((paragraph) => {
       const escaped = paragraph
         .replaceAll("&", "&amp;")
@@ -244,7 +243,7 @@ export function makeNote(draft, account) {
   const addressing = reply
     ? replyAddressing(visibility ?? reply.visibility, author, account)
     : postAddressing(visibility ?? "public", account);
-  const content = replyHtml(text, author ? reply.mention : "");
+  const content = replyHtml(text);
   const note = { type: "Note", content, ...addressing };
   if (reply) note.inReplyTo = reply.id;
   if (language) note.contentMap = { [language]: content };

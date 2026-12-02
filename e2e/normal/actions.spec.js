@@ -56,7 +56,7 @@ test("repost and follow the author", async ({ page }) => {
   expect(types).toEqual(["Announce", "Follow"]);
 });
 
-test("a reply mentions the author and escapes what was typed", async ({ page }) => {
+test("a reply tags the author separately and escapes what was typed", async ({ page }) => {
   await openLink(page, "/notes/1");
   await action(page, "Reply").click();
   await expect(page.locator("#reply-form")).toBeVisible();
@@ -68,7 +68,7 @@ test("a reply mentions the author and escapes what was typed", async ({ page }) 
   await expect(page.locator("#reply-form")).toHaveCount(0);
   const [reply] = await received(page);
   expect(reply.type).toBe("Create");
-  expect(reply.object.content).toBe("<p>@dana@localhost Nice &lt;post&gt; &amp; more</p>");
+  expect(reply.object.content).toBe("<p>Nice &lt;post&gt; &amp; more</p>");
   expect(reply.object.tag).toMatchObject([{ type: "Mention", name: "@dana@localhost" }]);
 });
 

@@ -25,12 +25,6 @@ describe("replyHtml", () => {
     expect(replyHtml("a <b>&\nc\n\nd")).toBe("<p>a &lt;b&gt;&amp;<br>c</p><p>d</p>");
   });
 
-  it("puts the mention at the start of the first paragraph only", () => {
-    expect(replyHtml("hi\n\nthere", "@dana@social.example")).toBe(
-      "<p>@dana@social.example hi</p><p>there</p>",
-    );
-  });
-
   it("drops empty input", () => {
     expect(replyHtml(" \n\n ")).toBe("");
   });
@@ -66,11 +60,12 @@ describe("makeActivity", () => {
     expect(activity.cc).toEqual([account.followers]);
   });
 
-  it("replies publicly and mentions the author", () => {
-    const activity = makeNote({ text: "Hello", reply: post }, account);
-    expect(activity.type).toBe("Create");
+  it("replies publicly and tags the author without changing the words", () => {
+    const activity = makeNote({ text: "Hello", reply: post, language: "en" }, account);
+    expect(activity).toMatchObject({ type: "Create", to: [PUBLIC], cc: [author] });
     expect(activity.object.inReplyTo).toBe(post.id);
-    expect(activity.object.content).toBe("<p>@dana@social.example Hello</p>");
+    expect(activity.object.content).toBe("<p>Hello</p>");
+    expect(activity.object.contentMap).toEqual({ en: "<p>Hello</p>" });
     expect(activity.object.tag).toEqual([
       { type: "Mention", href: author, name: "@dana@social.example" },
     ]);

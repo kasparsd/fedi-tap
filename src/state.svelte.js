@@ -1065,15 +1065,19 @@ const limits = () => app.current?.limits;
 export const maxImages = () => limits()?.images ?? MAX_IMAGES;
 
 /**
- * How long a draft is: `used` characters of the server's `max`, counted as the server counts them, a reply
- * with the author's mention that opens it. Where the server states no limit (ActivityPub has none), `max`
- * is null and `used` is the length of what was typed.
+ * How long the outgoing text is: `used` characters of the server's `max`, counted as the server counts
+ * them, or the number of graphemes when the server states no limit.
  */
 export function characters(mode) {
   const max = limits()?.characters ?? null;
-  if (!max) return { used: countGraphemes(app.drafts[mode].text.trim()), max };
-  const mention = mode === "reply" && app.resolved?.author ? `${app.resolved.mention} ` : "";
-  return { used: countCharacters(`${mention}${app.drafts[mode].text}`, limits()?.urlLength), max };
+  const { text } = app.drafts[mode];
+  const reply = mode === "reply" ? app.resolved : null;
+  const outgoing =
+    backendFor(app.current)?.composeText?.(text, reply, visibilityOf(mode)) ?? text.trim();
+  return {
+    used: max ? countCharacters(outgoing, limits()?.urlLength) : countGraphemes(outgoing),
+    max,
+  };
 }
 
 /** Whether a draft is past the server's limit, so sending it would only be refused. */

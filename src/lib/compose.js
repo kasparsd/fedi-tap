@@ -88,7 +88,7 @@ const segmenter =
  * How many characters a post counts as, the way Mastodon counts: a link is a fixed length whatever its
  * own, a mention is only the user name (not the server), and the rest is grapheme clusters, so a letter
  * built from a base and a combining accent, or an emoji of several code points, is one. `text` is the
- * whole post as the server will see it, a reply's opening mention included.
+ * whole post as the server will see it, including any mention added for delivery.
  */
 export function countCharacters(text, urlLength = 23) {
   const flat = text

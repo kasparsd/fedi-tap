@@ -70,10 +70,13 @@ async function post(account, path, options, renew) {
   return response;
 }
 
-/** A reply is plain text. The author's mention opens it, so they are notified. */
-function replyText(text, mention) {
+/** Mastodon takes plain text and uses mentions to reach the author of a restricted reply. */
+export function statusText(text, reply, visibility = reply?.visibility) {
   const body = text.replace(/\r\n?/g, "\n").trim();
-  return mention ? `${mention} ${body}`.trim() : body;
+  if (!reply?.author || !reply.mention || (visibility !== "private" && visibility !== "direct")) {
+    return body;
+  }
+  return body ? `${reply.mention} ${body}` : reply.mention;
 }
 
 const id = encodeURIComponent;
@@ -146,8 +149,7 @@ async function upload(account, image, renew) {
 /**
  * Sends a reply (to `draft.reply`) or a new post: plain text, the images uploaded first, and the
  * language when one is set. A reply has the visibility it is given (never wider than the post it answers),
- * else that of the post, and opens with the author's mention; a new post has the visibility chosen (public
- * when none). The idempotency key belongs
+ * else that of the post. A new post has the visibility chosen (public when none). The idempotency key belongs
  * to the draft, so sending the same draft again after an unclear answer can't post it twice. The result
  * says nothing can be undone.
  */
@@ -167,9 +169,7 @@ export async function compose(account, draft, renew) {
     }
   }
   const form = new URLSearchParams({
-    status: reply
-      ? replyText(text, reply.author ? reply.mention : "")
-      : text.replace(/\r\n?/g, "\n").trim(),
+    status: statusText(text, reply, visibility),
     visibility: reply ? (visibility ?? reply.visibility) : (visibility ?? "public"),
   });
   if (reply) form.set("in_reply_to_id", reply.statusId);

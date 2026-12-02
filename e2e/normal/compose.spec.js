@@ -351,7 +351,7 @@ test.describe("images", () => {
     const log = await received(page);
     expect(log.map((entry) => entry.type)).toEqual(["Media", "Status"]);
     expect(log[1]).toMatchObject({
-      content: "@dana@social.example Same here",
+      content: "Same here",
       in_reply_to_id: "1001",
       media_ids: ["m1"],
     });
@@ -631,17 +631,20 @@ test.describe("the server's limits", () => {
     expect(status.content).toHaveLength(500);
   });
 
-  test("a reply counts the author's mention that opens it", async ({ page }) => {
+  test("a reply counts a delivery mention only for restricted visibility", async ({ page }) => {
     await signIn(page, "mario");
     await openLink(page, "/notes/1");
     await action(page, "Reply").click();
+    await page.fill("#reply-text", "a".repeat(500));
+    await expect(count(page, "reply")).toHaveText("500 of 500");
+    await expect(page.locator("#reply-send")).toBeEnabled();
+    await page.selectOption("#reply-visibility", "private");
     // "@dana@social.example " counts as "@dana ", 6 characters.
+    await expect(count(page, "reply")).toHaveText("6 over the limit of 500.");
+    await expect(page.locator("#reply-send")).toBeDisabled();
     await page.fill("#reply-text", "a".repeat(494));
     await expect(count(page, "reply")).toHaveText("500 of 500");
     await expect(page.locator("#reply-send")).toBeEnabled();
-    await page.fill("#reply-text", "a".repeat(495));
-    await expect(count(page, "reply")).toHaveText("1 over the limit of 500.");
-    await expect(page.locator("#reply-send")).toBeDisabled();
   });
 
   test("an ActivityPub account has no limit, so the length alone is shown", async ({ page }) => {
@@ -782,7 +785,7 @@ test.describe("who can see a reply", () => {
     await page.click("#reply-send");
     await expect(page.locator("#reply-form")).toHaveCount(0);
     const [status] = await received(page);
-    expect(status.visibility).toBe("direct");
+    expect(status).toMatchObject({ visibility: "direct", content: "@zed@social.example Hi" });
   });
 
   test("the last post's visibility doesn't carry over to a reply", async ({ page }) => {
