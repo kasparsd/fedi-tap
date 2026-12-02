@@ -1,6 +1,6 @@
 <script>
   import { httpsUrl } from "./lib/url.js";
-  import { app, start } from "./state.svelte.js";
+  import { app, openReply, start } from "./state.svelte.js";
   import AboutFooter from "./components/AboutFooter.svelte";
   import AccountsSheet from "./components/AccountsSheet.svelte";
   import ActionsPlaceholder from "./components/ActionsPlaceholder.svelte";
@@ -79,8 +79,14 @@
           </div>
           <!-- Names who the API buttons act as; the server links act as whoever is signed in there. -->
           {#if app.accounts.length > 1}<p class="quiet">Acting as @{app.current.handle}</p>{/if}
-          {#if !app.resolved.isActor}<ActionButtons />{/if}
-          {#if app.replyOpen && !app.resolved.isActor}<Composer mode="reply" />{/if}
+          {#if !app.resolved.isActor}
+            <ActionButtons />
+          {:else if app.resolved.author && app.resolved.mention}
+            <div class="actions">
+              <button type="button" id="write-reply" aria-expanded={app.replyOpen} aria-controls={app.replyOpen ? "reply-form" : undefined} disabled={app.busy} onclick={openReply}>Write a post</button>
+            </div>
+          {/if}
+          {#if app.replyOpen}<Composer mode="reply" />{/if}
           <ServerLinks />
         </section>
       {:else if app.opening && app.showProgress}

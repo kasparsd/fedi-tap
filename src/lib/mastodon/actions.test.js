@@ -194,7 +194,7 @@ describe("act and undo", () => {
 describe("compose", () => {
   const png = new File(["x"], "cat.png", { type: "image/png" });
 
-  it("replies in plain text with the mention, the parent's visibility and an idempotency key", async () => {
+  it("addresses a followers-only reply to the author in plain text", async () => {
     const fetch = server();
     vi.stubGlobal("fetch", fetch);
     const sent = await compose(account, { text: "Hi <b>there</b>\n\nSecond", reply: target });
@@ -208,16 +208,27 @@ describe("compose", () => {
     expect(call.headers["Idempotency-Key"]).toMatch(/\S{20,}/);
   });
 
-  it("sends a reply as narrowly as it is told, else as the post it answers", async () => {
+  it("adds a mention only when the effective reply visibility is restricted", async () => {
     const fetch = server();
     vi.stubGlobal("fetch", fetch);
-    await compose(account, {
-      text: "Hi",
-      reply: { ...target, visibility: "public" },
-      visibility: "private",
-    });
-    await compose(account, { text: "Hi", reply: { ...target, visibility: "unlisted" } });
-    expect(fetch.calls.map((call) => call.body.visibility)).toEqual(["private", "unlisted"]);
+    const publicPost = { ...target, visibility: "public" };
+    for (const visibility of [undefined, "unlisted", "private", "direct"]) {
+      await compose(account, { text: "Hi", reply: publicPost, visibility });
+    }
+    expect(fetch.calls.map((call) => call.body)).toEqual([
+      { status: "Hi", in_reply_to_id: "100", visibility: "public" },
+      { status: "Hi", in_reply_to_id: "100", visibility: "unlisted" },
+      { status: "@dana@social.example Hi", in_reply_to_id: "100", visibility: "private" },
+      { status: "@dana@social.example Hi", in_reply_to_id: "100", visibility: "direct" },
+    ]);
+  });
+
+  it("does not duplicate an explicit mention in a restricted reply", async () => {
+    const fetch = server();
+    vi.stubGlobal("fetch", fetch);
+    const text = "Hi @dana@social.example!";
+    await compose(account, { text, reply: target, visibility: "direct" });
+    expect(fetch.calls[0].body.status).toBe(text);
   });
 
   it("does not mention an author it couldn't verify", async () => {

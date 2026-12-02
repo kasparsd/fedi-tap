@@ -1,3 +1,4 @@
+import { hasMention } from "../compose.js";
 import { ACTIVITY_TYPE, ACTOR_ACCEPT, ACTOR_TYPES, AS_PROFILE, PUBLIC } from "../constants.js";
 import { readJson } from "../http.js";
 import {
@@ -167,13 +168,12 @@ export async function resolveTarget(account, target, renew) {
 }
 
 /** Blank lines separate paragraphs, single newlines become line breaks, and every character is escaped. */
-export function replyHtml(text, mention = "") {
+export function replyHtml(text) {
   return text
     .replace(/\r\n?/g, "\n")
     .split(/\n\s*\n/)
     .map((paragraph) => paragraph.trim())
     .filter(Boolean)
-    .map((paragraph, index) => (index === 0 && mention ? `${mention} ${paragraph}` : paragraph))
     .map((paragraph) => {
       const escaped = paragraph
         .replaceAll("&", "&amp;")
@@ -232,23 +232,24 @@ function postAddressing(visibility, account) {
 }
 
 /**
- * A reply or a new post as a `Create`. A reply is addressed as `replyAddressing` allows and names
- * its author; a new post is addressed as `postAddressing` allows (public when none is chosen). The language, when set, is the
- * key of `contentMap`. Images aren't sent: this API has no upload. A new post has no reference, so it
- * mentions no one unless the words do, and then the server decides who is notified.
+ * A reply names its author separately from the text. A post written from a profile can explicitly
+ * mention that profile without being a reply. The language, when set, is the key of `contentMap`.
  */
 export function makeNote(draft, account) {
-  const { text = "", language = "", reply = null, visibility } = draft;
+  const { text = "", language = "", reply = null, profile = null, visibility } = draft;
   if (!text.trim()) throw new Error("Write something first.");
-  const author = reply?.author ?? null;
+  const recipient =
+    reply ?? (profile?.isActor && hasMention(text, profile.mention) ? profile : null);
+  const author = recipient?.author ?? null;
   const addressing = reply
     ? replyAddressing(visibility ?? reply.visibility, author, account)
     : postAddressing(visibility ?? "public", account);
-  const content = replyHtml(text, author ? reply.mention : "");
+  if (!reply && author && !addressing.cc.includes(author)) addressing.cc.push(author);
+  const content = replyHtml(text);
   const note = { type: "Note", content, ...addressing };
   if (reply) note.inReplyTo = reply.id;
   if (language) note.contentMap = { [language]: content };
-  if (author) note.tag = [{ type: "Mention", href: author, name: reply.mention }];
+  if (author) note.tag = [{ type: "Mention", href: author, name: recipient.mention }];
   return { "@context": AS_PROFILE, type: "Create", ...addressing, object: note };
 }
 

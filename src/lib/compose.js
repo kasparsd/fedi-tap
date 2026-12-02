@@ -2,6 +2,30 @@
 
 export const MAX_IMAGES = 4;
 
+/** An exact handle in the draft, not part of an email, URL, or a longer handle. */
+export function hasMention(text, handle) {
+  if (!handle) return false;
+  const literal = handle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(
+    `(?:^|[^\\p{L}\\p{N}_/@])${literal}(?![\\p{L}\\p{N}_@-]|\\.[\\p{L}\\p{N}])`,
+    "iu",
+  ).test(text.replace(/https?:\/\/[^\s]+/giu, " "));
+}
+
+/** The toggle owns just a leading handle and its single separating space. */
+export function leadsWithMention(text, handle) {
+  return Boolean(
+    handle &&
+      text.slice(0, handle.length).toLowerCase() === handle.toLowerCase() &&
+      (text.length === handle.length || /^\s/.test(text.slice(handle.length))),
+  );
+}
+
+export function toggleMention(text, handle) {
+  if (!leadsWithMention(text, handle)) return `${handle} ${text}`;
+  return text.slice(handle.length + (text[handle.length] === " " ? 1 : 0));
+}
+
 // ISO 639-1 codes, which Mastodon's `language` and the `contentMap` of a note both take.
 const LANGUAGES = [
   ..."ar bg ca cs cy da de el en eo es et eu fa fi fr ga gl he hi hr hu id is it ja ko lt lv nl no pl pt ro ru sk sl sr sv th tr uk vi zh".split(
@@ -88,7 +112,7 @@ const segmenter =
  * How many characters a post counts as, the way Mastodon counts: a link is a fixed length whatever its
  * own, a mention is only the user name (not the server), and the rest is grapheme clusters, so a letter
  * built from a base and a combining accent, or an emoji of several code points, is one. `text` is the
- * whole post as the server will see it, a reply's opening mention included.
+ * whole post as the server will see it, including any mention added for delivery.
  */
 export function countCharacters(text, urlLength = 23) {
   const flat = text

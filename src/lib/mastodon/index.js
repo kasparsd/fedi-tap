@@ -1,5 +1,5 @@
 import { homeEndpoint } from "../url.js";
-import { act, compose, resolve, undo } from "./actions.js";
+import { act, compose, resolve, statusText, undo } from "./actions.js";
 import { complete, photo, preferences, prepare } from "./signin.js";
 
 /** The Mastodon API backend (Mastodon, GoToSocial, Pleroma, Akkoma and similar). */
@@ -8,6 +8,7 @@ export const mastodon = {
   resolve,
   act,
   compose,
+  composeText: statusText,
   undo,
   /** What this API offers beyond like, repost, reply and follow. */
   can: { bookmark: true, images: true },

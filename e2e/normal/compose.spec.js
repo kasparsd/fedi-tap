@@ -23,6 +23,65 @@ const types = async (page) => (await received(page)).map((activity) => activity.
 const tab = (page, name) => page.getByRole("tab", { name });
 const selected = (page, name) => expect(tab(page, name)).toHaveAttribute("aria-selected", "true");
 
+test.describe("contextual mentions", () => {
+  const mention = (page) => page.getByRole("button", { name: "Mention", exact: true });
+
+  test("a reply toggles an editable author prefix next to Add images", async ({ page }) => {
+    await signIn(page, "mario");
+    await openLink(page, "/notes/1");
+    await action(page, "Reply").click();
+    const field = page.getByRole("textbox", { name: "Your reply", exact: true });
+    await field.fill("Hello\n\n there");
+    await expect(
+      page.locator("#reply-form").getByRole("button", { name: "Add images" }),
+    ).toBeEnabled();
+    await expect(mention(page)).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#reply-mention-note")).toContainText("without notifying");
+    await mention(page).click();
+    await expect(field).toHaveValue("@dana@social.example Hello\n\n there");
+    await expect(mention(page)).toHaveAttribute("aria-pressed", "true");
+    await mention(page).click();
+    await expect(field).toHaveValue("Hello\n\n there");
+    await page.selectOption("#reply-visibility", "direct");
+    await expect(page.locator("#reply-mention-note")).toContainText("added on send");
+    await mention(page).click();
+    await page.click("#reply-send");
+    await expect(page.locator("#reply-form")).toHaveCount(0);
+    const [status] = await received(page);
+    expect(status).toMatchObject({
+      content: "@dana@social.example Hello\n\n there",
+      in_reply_to_id: "1001",
+    });
+  });
+
+  test("a profile mention goes to the actor as a new post, and stays out of the Post tab", async ({
+    page,
+  }) => {
+    await signIn(page, "alice");
+    await openLink(page, "/users/zed");
+    const opener = page.getByRole("button", { name: "Write a post", exact: true });
+    await opener.click();
+    const field = page.locator("#reply-text");
+    await expect(field).toHaveAccessibleName("Your post");
+    await field.fill("Nice to meet you.");
+    await mention(page).click();
+    await expect(field).toHaveValue("@zed@localhost Nice to meet you.");
+    await tab(page, "Post").click();
+    await expect(mention(page)).toHaveCount(0);
+    await expect(page.locator("#post-text")).toHaveValue("");
+    await tab(page, "React").click();
+    await page.click("#reply-send");
+    await expect(page.locator("#reply-form")).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    const [create] = await received(page);
+    expect(create.cc).toContain(mockUrl(page, "/users/zed"));
+    expect(create.object.tag).toEqual([
+      { type: "Mention", href: mockUrl(page, "/users/zed"), name: "@zed@localhost" },
+    ]);
+    expect(create.object.inReplyTo).toBeUndefined();
+  });
+});
+
 test.describe("bookmarks", () => {
   test("a Mastodon-API account bookmarks a post and undoes it", async ({ page }) => {
     await signIn(page, "mario");
@@ -351,7 +410,7 @@ test.describe("images", () => {
     const log = await received(page);
     expect(log.map((entry) => entry.type)).toEqual(["Media", "Status"]);
     expect(log[1]).toMatchObject({
-      content: "@dana@social.example Same here",
+      content: "Same here",
       in_reply_to_id: "1001",
       media_ids: ["m1"],
     });
@@ -631,17 +690,20 @@ test.describe("the server's limits", () => {
     expect(status.content).toHaveLength(500);
   });
 
-  test("a reply counts the author's mention that opens it", async ({ page }) => {
+  test("a reply counts a delivery mention only for restricted visibility", async ({ page }) => {
     await signIn(page, "mario");
     await openLink(page, "/notes/1");
     await action(page, "Reply").click();
+    await page.fill("#reply-text", "a".repeat(500));
+    await expect(count(page, "reply")).toHaveText("500 of 500");
+    await expect(page.locator("#reply-send")).toBeEnabled();
+    await page.selectOption("#reply-visibility", "private");
     // "@dana@social.example " counts as "@dana ", 6 characters.
+    await expect(count(page, "reply")).toHaveText("6 over the limit of 500.");
+    await expect(page.locator("#reply-send")).toBeDisabled();
     await page.fill("#reply-text", "a".repeat(494));
     await expect(count(page, "reply")).toHaveText("500 of 500");
     await expect(page.locator("#reply-send")).toBeEnabled();
-    await page.fill("#reply-text", "a".repeat(495));
-    await expect(count(page, "reply")).toHaveText("1 over the limit of 500.");
-    await expect(page.locator("#reply-send")).toBeDisabled();
   });
 
   test("an ActivityPub account has no limit, so the length alone is shown", async ({ page }) => {
@@ -782,7 +844,7 @@ test.describe("who can see a reply", () => {
     await page.click("#reply-send");
     await expect(page.locator("#reply-form")).toHaveCount(0);
     const [status] = await received(page);
-    expect(status.visibility).toBe("direct");
+    expect(status).toMatchObject({ visibility: "direct", content: "@zed@social.example Hi" });
   });
 
   test("the last post's visibility doesn't carry over to a reply", async ({ page }) => {

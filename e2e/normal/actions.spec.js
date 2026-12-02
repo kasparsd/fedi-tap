@@ -25,9 +25,10 @@ test("opens a post and shows its author, text and source", async ({ page }) => {
   await expect(page.locator("#target-link")).toHaveAttribute("href", mockUrl(page, "/notes/1"));
 });
 
-test("a profile offers only Follow", async ({ page }) => {
+test("a profile offers Follow and Write a post, not post reactions", async ({ page }) => {
   await openLink(page, "/users/zed");
   await expect(action(page, "Follow")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Write a post", exact: true })).toBeVisible();
   for (const name of ["Like", "Repost", "Reply"]) {
     await expect(action(page, name)).toHaveCount(0);
   }
@@ -56,7 +57,7 @@ test("repost and follow the author", async ({ page }) => {
   expect(types).toEqual(["Announce", "Follow"]);
 });
 
-test("a reply mentions the author and escapes what was typed", async ({ page }) => {
+test("a reply tags the author separately and escapes what was typed", async ({ page }) => {
   await openLink(page, "/notes/1");
   await action(page, "Reply").click();
   await expect(page.locator("#reply-form")).toBeVisible();
@@ -68,7 +69,7 @@ test("a reply mentions the author and escapes what was typed", async ({ page }) 
   await expect(page.locator("#reply-form")).toHaveCount(0);
   const [reply] = await received(page);
   expect(reply.type).toBe("Create");
-  expect(reply.object.content).toBe("<p>@dana@localhost Nice &lt;post&gt; &amp; more</p>");
+  expect(reply.object.content).toBe("<p>Nice &lt;post&gt; &amp; more</p>");
   expect(reply.object.tag).toMatchObject([{ type: "Mention", name: "@dana@localhost" }]);
 });
 

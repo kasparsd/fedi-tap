@@ -40,7 +40,7 @@ The screenshots are an iPhone in dark mode. The share sheet and the prompt come 
 - **Reply** opens a writing box under the buttons. Its visibility starts as narrow as the post's or your account's setting, whichever is narrower, and can't be made wider than the post's. The author is mentioned. A failed send keeps your draft, and drafts survive a reload. On servers that state a limit (Mastodon, GoToSocial, Pleroma, Akkoma) the counter shows how much of it you have used, images of a kind the server doesn't take are refused, and one that is too large can be resized.
 - **Bookmark** is a toggle on servers with the Mastodon API (Mastodon, GoToSocial, Pleroma, Akkoma). Bookmarks are private and not part of ActivityPub, so WordPress accounts don't show it.
 - **Post** writes a new post. Choose the **visibility** (Public at first, then what you last posted with), a **language** (none unless you pick one), and on Mastodon-API servers add up to four **images**, each with a description. Replies take a language and images too. A link that isn't a Fediverse post (a blog article, say) offers **Write a post with this link**.
-- **Posts and profiles.** A post link shows the post with its author. A profile link offers only Follow.
+- **Posts and profiles.** A post link shows the post with its author. A profile link offers Follow and lets you write a post with an optional mention.
 - **Several accounts.** Connect as many as you like and switch with one tap on their pictures at the top. Removing an account clears it from this browser only.
 - **Installable.** Add it to the Home Screen on iOS and Android. It keeps its own sign-in, separate from the browser.
 
