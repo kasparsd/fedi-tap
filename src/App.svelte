@@ -10,6 +10,7 @@
   import LookupForm from "./components/LookupForm.svelte";
   import Messages from "./components/Messages.svelte";
   import Notices from "./components/Notices.svelte";
+  import PreviewActions from "./components/PreviewActions.svelte";
   import ReauthCard from "./components/ReauthCard.svelte";
   import ServerLinks from "./components/ServerLinks.svelte";
   import ShareIcon from "./components/ShareIcon.svelte";
@@ -43,7 +44,13 @@
       Like, repost, reply, bookmark, follow and post on the Fediverse using the default
       <span class="symbol"><ShareIcon /> Share</span> card of your device.
     </p>
-    {#if app.targetValue}
+    {#if app.preview}
+      <section id="preview">
+        <h2 class="sr">Shared link</h2>
+        <div class="card"><TargetCard object={app.preview} preview /></div>
+        <PreviewActions object={app.preview} />
+      </section>
+    {:else if app.targetValue}
       <section id="pending-card">
         <h2>Shared link</h2>
         <p id="pending-link" class="quiet">{app.targetValue}</p>

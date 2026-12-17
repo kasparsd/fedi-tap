@@ -2,8 +2,10 @@
   // The post or profile being acted on, or, while the first link is still opening, a placeholder
   // that says what is being opened.
   import ActionButton from "./ActionButton.svelte";
+  import ActionIcon from "./ActionIcon.svelte";
 
-  let { object = null, host = "" } = $props();
+  // `preview`: read before sign-in, so Follow is shown but can't be pressed yet.
+  let { object = null, host = "", preview = false } = $props();
 </script>
 
 {#if object}
@@ -16,7 +18,11 @@
           {#if object.date}<span>{object.date}</span>{/if}
         </p>
       </div>
-      <ActionButton name="follow" />
+      {#if !preview}
+        <ActionButton name="follow" />
+      {:else if object.author}
+        <button type="button" data-action="follow" disabled><ActionIcon name="follow" />Follow</button>
+      {/if}
     </div>
     {#if object.excerpt}<p id="target-excerpt">{object.excerpt}</p>{/if}
     <footer class="row quiet">

@@ -3,6 +3,7 @@
 
 import { tick } from "svelte";
 import { currentId, otherIds, selectAccount } from "./lib/accounts.js";
+import { previewTarget } from "./lib/activitypub/activity.js";
 import { activityKey, backendFor, can } from "./lib/backend.js";
 import {
   countCharacters,
@@ -21,6 +22,7 @@ import {
 } from "./lib/compose.js";
 import { ACTIONS, DRAFTS_KEY, TAB_KEY, VISIBILITY_KEY } from "./lib/constants.js";
 import { repostable } from "./lib/discovery.js";
+import { openLink } from "./lib/open.js";
 import { Problem, problemOf } from "./lib/problem.js";
 import { isStale, refreshProfile } from "./lib/refresh.js";
 import { canResize, resizeImage } from "./lib/resize.js";
@@ -94,6 +96,8 @@ class AppState {
     return Boolean(this.resolved) && !this.opening && this.targetValue.trim() !== this.resolvedFor;
   }
   unsupported = $state.raw(null);
+  // The post or profile a shared link names, read without an account, to show before sign-in.
+  preview = $state.raw(null);
 
   // The link field and the sign-in field.
   targetValue = $state.raw("");
@@ -770,7 +774,7 @@ export async function findTarget({ keepNotice = false } = {}) {
     "",
     async ({ signal }) => {
       const object = await withSession(actorId, (account, renew) =>
-        backendFor(account).resolve(account, target.href, renew),
+        openLink(target.href, (href) => backendFor(account).resolve(account, href, renew)),
       );
       if (signal.aborted || app.current?.actor !== actorId || app.targetValue !== target.href) {
         return;
@@ -1419,6 +1423,21 @@ function onStorage(event) {
   }
 }
 
+/**
+ * Shows a shared link's post before sign-in, read from its own server. Best effort: a server that
+ * blocks this page, or a link that isn't Fediverse data, leaves the plain "Shared link" card.
+ */
+async function loadPreview(value) {
+  const target = httpsUrl(value);
+  if (!target) return;
+  try {
+    const object = await previewTarget(target.href);
+    if (!app.current && app.targetValue === value) app.preview = object;
+  } catch {
+    app.preview = null;
+  }
+}
+
 async function run() {
   app.unsupported = checkSupport();
   if (app.unsupported) return;
@@ -1477,6 +1496,7 @@ async function run() {
     app.accountsOpen = false;
   }
   if (app.targetValue && app.current && !app.current.needsReauth) await findTarget();
+  else if (app.targetValue && !app.current) void loadPreview(app.targetValue);
   adoptHeldReply();
   draftsReady = true;
   flushDrafts();
