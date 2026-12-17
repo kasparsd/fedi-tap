@@ -260,6 +260,8 @@ describe("previewTarget", () => {
       visibility: "public",
     });
     expect(fetch.mock.calls[0][1]).toMatchObject({ credentials: "omit" });
+    // A simple request: anything else makes the browser preflight, which many servers answer with a 404.
+    expect(fetch.mock.calls[0][1].headers.Accept).toMatch(/^[\w/+.-]+$/);
   });
 
   it("refuses an object that does not name the address that was opened", async () => {

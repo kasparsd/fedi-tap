@@ -1,5 +1,12 @@
 import { hasMention } from "../compose.js";
-import { ACTIVITY_TYPE, ACTOR_ACCEPT, ACTOR_TYPES, AS_PROFILE, PUBLIC } from "../constants.js";
+import {
+  ACTIVITY_TYPE,
+  ACTOR_ACCEPT,
+  ACTOR_TYPES,
+  AS_PROFILE,
+  PUBLIC,
+  PUBLIC_ACCEPT,
+} from "../constants.js";
 import { readJson } from "../http.js";
 import {
   linkNotFound,
@@ -121,7 +128,7 @@ export function resolveTarget(account, target, renew) {
 export function previewTarget(target) {
   return openTarget(target, (id) =>
     fetch(id, {
-      headers: { Accept: ACTOR_ACCEPT },
+      headers: { Accept: PUBLIC_ACCEPT },
       credentials: "omit",
       cache: "no-store",
       signal: requestSignal(),
