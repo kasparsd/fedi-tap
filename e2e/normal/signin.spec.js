@@ -72,9 +72,23 @@ test.describe("signing in", () => {
     await expectCurrent(page, "alice");
   });
 
-  test("a shared link waits through sign-in and then opens", async ({ page }) => {
+  test("a shared post is previewed before sign-in, with its actions off", async ({ page }) => {
     await page.goto(`/?url=${encodeURIComponent(mockUrl(page, "/notes/1"))}`);
-    await expect(page.locator("#pending-link")).toHaveText(mockUrl(page, "/notes/1"));
+    await expectView(page, "signed-out");
+    await expect(page.locator("#preview #target-card")).toBeVisible();
+    await expect(page.locator("#preview #target-excerpt")).not.toBeEmpty();
+    for (const action of ["like", "repost", "reply", "follow"]) {
+      await expect(page.locator(`#preview [data-action=${action}]`)).toBeDisabled();
+    }
+  });
+
+  test("a shared link that can't be read keeps the plain card", async ({ page }) => {
+    await page.goto(`/?url=${encodeURIComponent(mockUrl(page, "/notes/404"))}`);
+    await expect(page.locator("#pending-link")).toHaveText(mockUrl(page, "/notes/404"));
+    await expect(page.locator("#preview")).toHaveCount(0);
+  });
+
+  test("a shared link waits through sign-in and then opens", async ({ page }) => {
     await signIn(page, "alice", {
       from: `/?url=${encodeURIComponent(mockUrl(page, "/notes/1"))}`,
       ready: "#target-card",

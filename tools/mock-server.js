@@ -824,6 +824,14 @@ async function route(req, res) {
       : send(res, 404, { error: "not_found" });
   }
 
+  // A post or profile read without an account, as real servers answer it (the preview before sign-in).
+  if (req.method === "GET" && /^\/(notes|users)\//.test(path)) {
+    const object = resolveTarget(`${ORIGIN}${path}`);
+    return object
+      ? send(res, 200, object, "application/activity+json")
+      : send(res, 404, { error: "not_found" });
+  }
+
   const outbox = /^\/users\/([a-z]+)\/outbox$/.exec(path);
   if (outbox && req.method === "POST") {
     await sleep(DELAY_MS);

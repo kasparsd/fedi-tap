@@ -73,9 +73,9 @@ function actorHandle(actor, id) {
  * Returns the author's actor only when it proves who it is: its own id must equal the id the post
  * names. A session that ended is not hidden; any other failure just means "unverified".
  */
-async function fetchAuthor(account, id, renew) {
+async function fetchAuthor(request, id) {
   try {
-    const response = await proxyRequest(account, id, renew);
+    const response = await request(id);
     const actor = response.ok ? await readJson(response) : null;
     const types = Array.isArray(actor?.type) ? actor.type : [actor?.type];
     return activityId(actor) === id && types.some((type) => ACTOR_TYPES.has(type)) ? actor : null;
@@ -110,9 +110,29 @@ function linkOrigins(value) {
 }
 
 /** Opens a post or profile through the account's proxy and checks it is what was asked for. */
-export async function resolveTarget(account, target, renew) {
+export function resolveTarget(account, target, renew) {
+  return openTarget(target, (id) => proxyRequest(account, id, renew));
+}
+
+/**
+ * Reads a post or profile straight from its own server, with no account, for the preview before
+ * sign-in. The server must allow this page to read it (CORS).
+ */
+export function previewTarget(target) {
+  return openTarget(target, (id) =>
+    fetch(id, {
+      headers: { Accept: ACTOR_ACCEPT },
+      credentials: "omit",
+      cache: "no-store",
+      signal: requestSignal(),
+    }),
+  );
+}
+
+/** `request(id)` fetches an address as ActivityPub; the object it returns is checked and described. */
+async function openTarget(target, request) {
   const requested = new URL(target);
-  const response = await proxyRequest(account, target, renew);
+  const response = await request(target);
   if (!response.ok) {
     throw response.status === 404 || response.status === 410
       ? linkNotFound(target, `HTTP ${response.status}`)
@@ -146,7 +166,7 @@ export async function resolveTarget(account, target, renew) {
       { detail: `Opened ${requested.origin}, received ${idUrl.origin}` },
     );
   }
-  const actor = isActor ? object : await fetchAuthor(account, claimed, renew);
+  const actor = isActor ? object : await fetchAuthor(request, claimed);
   const verified = Boolean(actor);
   const handle = verified ? actorHandle(actor, claimed) : idUrl.hostname;
   return {

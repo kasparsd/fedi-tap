@@ -5,10 +5,17 @@ import {
   makeActivity,
   makeNote,
   mentionOf,
+  previewTarget,
   replyHtml,
   sendActivity,
   undoActivity,
 } from "./activity.js";
+
+// Reading HTML needs a browser's parser, which these tests don't have.
+vi.mock("../text.js", async (original) => ({
+  ...(await original()),
+  plainText: (html) => String(html ?? "").replace(/<[^>]*>/g, ""),
+}));
 
 const author = "https://social.example/users/dana";
 const post = {
@@ -218,5 +225,47 @@ describe("sendActivity", () => {
   ])("still succeeds, without undo, when the answer is %s", async (_, body) => {
     serve(body);
     expect(await like()).toMatchObject({ id: null, undo: false });
+  });
+});
+
+describe("previewTarget", () => {
+  const note = {
+    id: "https://manton.example/2026/12/15/post.html",
+    type: "Note",
+    url: "https://www.manton.example/2026/12/15/post.html",
+    published: "2026-12-15T16:40:00+00:00",
+    attributedTo: "https://manton.example/activitypub/manton",
+    content: "<p>Here’s how I think about it.</p>",
+    to: [PUBLIC],
+  };
+  const person = {
+    id: "https://manton.example/activitypub/manton",
+    type: "Person",
+    preferredUsername: "manton",
+    name: "Manton Reece",
+  };
+  const answer = (body) => new Response(JSON.stringify(body), { status: 200 });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("describes a post that a site names by another host than the one shared", async () => {
+    const fetch = vi.fn(async (url) => answer(String(url).endsWith("manton") ? person : note));
+    vi.stubGlobal("fetch", fetch);
+    const target = await previewTarget("https://www.manton.example/2026/12/15/post.html");
+    expect(target).toMatchObject({
+      id: note.id,
+      author: person.id,
+      name: "Manton Reece",
+      excerpt: "Here’s how I think about it.",
+      visibility: "public",
+    });
+    expect(fetch.mock.calls[0][1]).toMatchObject({ credentials: "omit" });
+  });
+
+  it("refuses an object that does not name the address that was opened", async () => {
+    vi.stubGlobal("fetch", async () => answer({ ...note, url: "https://elsewhere.example/x" }));
+    await expect(
+      previewTarget("https://www.manton.example/2026/12/15/post.html"),
+    ).rejects.toThrow();
   });
 });
