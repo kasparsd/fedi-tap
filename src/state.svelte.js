@@ -22,6 +22,7 @@ import {
 } from "./lib/compose.js";
 import { ACTIONS, DRAFTS_KEY, TAB_KEY, VISIBILITY_KEY } from "./lib/constants.js";
 import { repostable } from "./lib/discovery.js";
+import { openLink } from "./lib/open.js";
 import { Problem, problemOf } from "./lib/problem.js";
 import { isStale, refreshProfile } from "./lib/refresh.js";
 import { canResize, resizeImage } from "./lib/resize.js";
@@ -773,7 +774,7 @@ export async function findTarget({ keepNotice = false } = {}) {
     "",
     async ({ signal }) => {
       const object = await withSession(actorId, (account, renew) =>
-        backendFor(account).resolve(account, target.href, renew),
+        openLink(target.href, (href) => backendFor(account).resolve(account, href, renew)),
       );
       if (signal.aborted || app.current?.actor !== actorId || app.targetValue !== target.href) {
         return;
