@@ -5,6 +5,9 @@ export const PUBLIC = `${AS_PROFILE}#Public`;
 export const ACTIVITY_TYPE = `application/ld+json; profile="${AS_PROFILE}"`;
 export const ACTOR_TYPES = new Set(["Person", "Service", "Group", "Organization", "Application"]);
 export const ACTOR_ACCEPT = `application/activity+json, application/ld+json; profile="${AS_PROFILE}"`;
+// For reading a server straight from the page. A CORS-safelisted value (no quotes or other special
+// characters), so the browser sends no preflight, which many servers answer with a 404.
+export const PUBLIC_ACCEPT = "application/activity+json";
 export const WP_SETTING =
   "On WordPress, turn on Settings › ActivityPub › Advanced › ActivityPub API.";
 export const MAX_RESPONSE = 1000000;

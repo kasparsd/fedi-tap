@@ -26,8 +26,8 @@
     </div>
     {#if object.excerpt}<p id="target-excerpt">{object.excerpt}</p>{/if}
     <footer class="row quiet">
-      <a id="target-link" href={object.id} target="_blank" rel="noopener noreferrer">
-        View on {new URL(object.id).hostname}
+      <a id="target-link" href={object.link} target="_blank" rel="noopener noreferrer">
+        View on {new URL(object.link).hostname}
       </a>
     </footer>
   </article>

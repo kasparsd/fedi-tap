@@ -1,5 +1,12 @@
 import { hasMention } from "../compose.js";
-import { ACTIVITY_TYPE, ACTOR_ACCEPT, ACTOR_TYPES, AS_PROFILE, PUBLIC } from "../constants.js";
+import {
+  ACTIVITY_TYPE,
+  ACTOR_ACCEPT,
+  ACTOR_TYPES,
+  AS_PROFILE,
+  PUBLIC,
+  PUBLIC_ACCEPT,
+} from "../constants.js";
 import { readJson } from "../http.js";
 import {
   linkNotFound,
@@ -104,9 +111,23 @@ export function audienceOf(object, followers) {
   return followers && [...names(to), ...names(cc)].includes(followers) ? "private" : "direct";
 }
 
-function linkOrigins(value) {
+function linkUrls(value) {
   const links = Array.isArray(value) ? value : [value];
-  return links.map((link) => httpsUrl(typeof link === "string" ? link : link?.href)?.origin);
+  return links.map((link) => httpsUrl(typeof link === "string" ? link : link?.href));
+}
+
+function linkOrigins(value) {
+  return linkUrls(value).map((url) => url?.origin);
+}
+
+/**
+ * The page a person reads the post or profile on: its `url`, when that is on the object's own server
+ * or the one that was opened (a post may claim any address, so no other is offered).
+ */
+export function pageLink(object, idUrl, requested) {
+  return linkUrls(object?.url).find(
+    (url) => url && (url.origin === idUrl.origin || url.origin === requested.origin),
+  )?.href;
 }
 
 /** Opens a post or profile through the account's proxy and checks it is what was asked for. */
@@ -121,7 +142,7 @@ export function resolveTarget(account, target, renew) {
 export function previewTarget(target) {
   return openTarget(target, (id) =>
     fetch(id, {
-      headers: { Accept: ACTOR_ACCEPT },
+      headers: { Accept: PUBLIC_ACCEPT },
       credentials: "omit",
       cache: "no-store",
       signal: requestSignal(),
@@ -171,6 +192,7 @@ async function openTarget(target, request) {
   const handle = verified ? actorHandle(actor, claimed) : idUrl.hostname;
   return {
     id,
+    link: pageLink(object, idUrl, requested) ?? id,
     author: verified ? claimed : null,
     mention: verified ? mentionOf(handle, claimed) : "",
     isActor,
