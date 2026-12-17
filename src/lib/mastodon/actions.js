@@ -15,6 +15,14 @@ function fullAcct(account, home) {
   return acct.includes("@") ? acct : `${acct}@${home.split("@").pop()}`;
 }
 
+/** The page to read it on: the object's `url` on its own server or the one opened, else its id. */
+function pageLink(page, idUrl, requested) {
+  const link = httpsUrl(page);
+  return link && (link.origin === idUrl.origin || link.origin === requested.origin)
+    ? link.href
+    : idUrl.href;
+}
+
 /** Opens a post or profile by searching for its address on the account's server. */
 export async function resolve(account, url, renew) {
   const requested = new URL(url);
@@ -52,6 +60,7 @@ export async function resolve(account, url, renew) {
   const acct = fullAcct(author, account.handle);
   return {
     id: idUrl.href,
+    link: pageLink(object.url, idUrl, requested),
     author: authorId,
     mention: `@${acct}`,
     isActor: !status,

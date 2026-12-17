@@ -23,7 +23,7 @@ import { unsupportedServer } from "./problem.js";
 //   complete({ endpoints, origin, profile, tokenEndpoint, code, code_verifier }) -> account to save
 //   photo(account, signal)                          -> the photo's address now, or undefined
 //
-// A target has `id`, `author`, `mention`, `isActor`, `handle`, `name`, `excerpt` and `date`, plus
+// A target has `id`, `link` (the page to read it on, else the id), `author`, `mention`, `isActor`, `handle`, `name`, `excerpt` and `date`, plus
 // fields only its own backend reads.
 const BACKENDS = { activitypub, mastodon };
 

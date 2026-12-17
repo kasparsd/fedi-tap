@@ -5,6 +5,7 @@ import {
   makeActivity,
   makeNote,
   mentionOf,
+  pageLink,
   previewTarget,
   replyHtml,
   sendActivity,
@@ -254,6 +255,7 @@ describe("previewTarget", () => {
     const target = await previewTarget("https://www.manton.example/2026/12/15/post.html");
     expect(target).toMatchObject({
       id: note.id,
+      link: note.url,
       author: person.id,
       name: "Manton Reece",
       excerpt: "Here’s how I think about it.",
@@ -269,5 +271,24 @@ describe("previewTarget", () => {
     await expect(
       previewTarget("https://www.manton.example/2026/12/15/post.html"),
     ).rejects.toThrow();
+  });
+});
+
+describe("pageLink", () => {
+  const id = new URL("https://a.example/notes/1");
+  const requested = new URL("https://www.a.example/post");
+
+  it("takes a url on the object's server or the opened one, in any of its forms", () => {
+    expect(pageLink({ url: "https://www.a.example/post" }, id, requested)).toBe(
+      "https://www.a.example/post",
+    );
+    expect(pageLink({ url: [{ href: "https://a.example/@x/1" }] }, id, requested)).toBe(
+      "https://a.example/@x/1",
+    );
+  });
+
+  it("ignores a url on another site, or none", () => {
+    expect(pageLink({ url: "https://evil.example/" }, id, requested)).toBeUndefined();
+    expect(pageLink({}, id, requested)).toBeUndefined();
   });
 });

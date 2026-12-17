@@ -111,9 +111,23 @@ export function audienceOf(object, followers) {
   return followers && [...names(to), ...names(cc)].includes(followers) ? "private" : "direct";
 }
 
-function linkOrigins(value) {
+function linkUrls(value) {
   const links = Array.isArray(value) ? value : [value];
-  return links.map((link) => httpsUrl(typeof link === "string" ? link : link?.href)?.origin);
+  return links.map((link) => httpsUrl(typeof link === "string" ? link : link?.href));
+}
+
+function linkOrigins(value) {
+  return linkUrls(value).map((url) => url?.origin);
+}
+
+/**
+ * The page a person reads the post or profile on: its `url`, when that is on the object's own server
+ * or the one that was opened (a post may claim any address, so no other is offered).
+ */
+export function pageLink(object, idUrl, requested) {
+  return linkUrls(object?.url).find(
+    (url) => url && (url.origin === idUrl.origin || url.origin === requested.origin),
+  )?.href;
 }
 
 /** Opens a post or profile through the account's proxy and checks it is what was asked for. */
@@ -178,6 +192,7 @@ async function openTarget(target, request) {
   const handle = verified ? actorHandle(actor, claimed) : idUrl.hostname;
   return {
     id,
+    link: pageLink(object, idUrl, requested) ?? id,
     author: verified ? claimed : null,
     mention: verified ? mentionOf(handle, claimed) : "",
     isActor,
