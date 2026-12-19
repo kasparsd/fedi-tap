@@ -17,7 +17,7 @@
 
 <details id="outbox" bind:open ontoggle={onToggle}>
   <summary>
-    View more posts from {who}
+    More from {who}
     {#if isBusy("outbox")}<span class="quiet">Loading…</span>{/if}
   </summary>
   {#if shown?.items.length}
