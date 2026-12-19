@@ -10,6 +10,7 @@
   import LookupForm from "./components/LookupForm.svelte";
   import Messages from "./components/Messages.svelte";
   import Notices from "./components/Notices.svelte";
+  import Outbox from "./components/Outbox.svelte";
   import PreviewActions from "./components/PreviewActions.svelte";
   import ReauthCard from "./components/ReauthCard.svelte";
   import ServerLinks from "./components/ServerLinks.svelte";
@@ -89,12 +90,13 @@
           {#if !app.resolved.isActor}
             <ActionButtons />
           {:else if app.resolved.author && app.resolved.mention}
-            <div class="actions">
-              <button type="button" id="write-reply" aria-expanded={app.replyOpen} aria-controls={app.replyOpen ? "reply-form" : undefined} disabled={app.busy} onclick={openReply}>Write a post</button>
+            <div class="actions" data-count="1">
+              <button type="button" id="write-reply" aria-expanded={app.replyOpen} aria-controls={app.replyOpen ? "reply-form" : undefined} disabled={app.busy} onclick={openReply}>Mention {app.resolved.mention}</button>
             </div>
           {/if}
           {#if app.replyOpen}<Composer mode="reply" />{/if}
           <ServerLinks />
+          {#if app.resolved.outbox}{#key app.resolved.id}<Outbox />{/key}{/if}
         </section>
       {:else if app.opening && app.showProgress}
         <div class="card"><TargetCard host={openingHost} /></div>

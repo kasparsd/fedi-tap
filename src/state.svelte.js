@@ -21,7 +21,7 @@ import {
   withLink,
 } from "./lib/compose.js";
 import { ACTIONS, DRAFTS_KEY, TAB_KEY, VISIBILITY_KEY } from "./lib/constants.js";
-import { repostable } from "./lib/discovery.js";
+import { actorForHandle, repostable } from "./lib/discovery.js";
 import { openLink } from "./lib/open.js";
 import { Problem, problemOf } from "./lib/problem.js";
 import { isStale, refreshProfile } from "./lib/refresh.js";
@@ -39,7 +39,7 @@ import {
 } from "./lib/store.js";
 import { checkSupport } from "./lib/support.js";
 import { randomString } from "./lib/token.js";
-import { httpsUrl, sharedLink } from "./lib/url.js";
+import { httpsUrl, parseHandle, sharedLink } from "./lib/url.js";
 
 // Each message section has a status line (always in the page, so it is announced) and a slot for
 // one problem. The ids tie the markup to focus handling and `aria-describedby`.
@@ -96,6 +96,9 @@ class AppState {
     return Boolean(this.resolved) && !this.opening && this.targetValue.trim() !== this.resolvedFor;
   }
   unsupported = $state.raw(null);
+  // The listed posts of the loaded post's author or the loaded profile: `{ owner, items, next }`,
+  // where `owner` is the `outbox` of the target they belong to.
+  outbox = $state.raw(null);
   // The post or profile a shared link names, read without an account, to show before sign-in.
   preview = $state.raw(null);
 
@@ -393,6 +396,7 @@ function dropTargetParam() {
 
 function resetPreview(keepMessages = false) {
   app.resolved = null;
+  app.outbox = null;
   app.replyOpen = false;
   // A reply belongs to its post; a new post does not.
   setDrafts({ ...app.drafts, reply: blankDraft() });
@@ -759,20 +763,35 @@ export async function findTarget({ keepNotice = false } = {}) {
   setRestored("reply", "");
   app.targetInvalid = false;
   app.targetDescribedBy = null;
-  const target = httpsUrl(app.targetValue.trim());
-  if (!target) {
+  // A link, or a handle that WebFinger turns into a profile link first.
+  const typed = app.targetValue.trim();
+  let target = httpsUrl(typed);
+  const handle = target ? null : parseHandle(typed);
+  if (!target && !handle) {
     app.resolved = null;
-    fail("lookup", "That isn’t a link.", "Enter a link that starts with https://.");
+    fail(
+      "lookup",
+      "That isn’t a link or a handle.",
+      "Enter a link that starts with https://, or a handle like @you@example.com.",
+    );
     markTargetInvalid();
     byId("post-url")?.focus();
     return;
   }
-  setTarget(target);
+  if (target) setTarget(target);
   const actorId = app.current.actor;
   const found = await runTask(
     "lookup",
     "",
     async ({ signal }) => {
+      if (handle) {
+        const profile = new URL(await actorForHandle(handle));
+        if (signal.aborted || app.current?.actor !== actorId || app.targetValue.trim() !== typed) {
+          return;
+        }
+        target = profile;
+        setTarget(target);
+      }
       const object = await withSession(actorId, (account, renew) =>
         openLink(target.href, (href) => backendFor(account).resolve(account, href, renew)),
       );
@@ -780,6 +799,7 @@ export async function findTarget({ keepNotice = false } = {}) {
         return;
       }
       app.resolved = object;
+      app.outbox = null;
       app.resolvedFor = target.href;
       loadedFor.set(actorId, { href: target.href, object });
       adoptHeldReply();
@@ -787,7 +807,7 @@ export async function findTarget({ keepNotice = false } = {}) {
     {
       key: "open",
       busyLabel: "Loading…",
-      announce: `Loading ${target.hostname}…`,
+      announce: `Loading ${(target ?? new URL(handle.origin)).hostname}…`,
       cancellable: true,
       title: "Couldn’t open this link",
       // A link that may be an ordinary web page can still be posted, as words.
@@ -814,7 +834,7 @@ export async function pasteLink() {
   const previous = app.targetValue;
   const copied = await readClipboard();
   if (app.busy || !app.current || app.targetValue !== previous) return;
-  const target = httpsUrl(copied ?? "");
+  const target = httpsUrl(copied ?? "")?.href ?? (parseHandle(copied ?? "") ? copied.trim() : null);
   if (!target) {
     if (copied) fail("lookup", "No link copied.", "Copy a post or profile link first.");
     else fail("lookup", "Can’t paste.", "Type the link instead.");
@@ -822,7 +842,7 @@ export async function pasteLink() {
     byId("post-url")?.focus();
     return;
   }
-  app.targetValue = target.href;
+  app.targetValue = target;
   await findTarget();
 }
 
@@ -831,11 +851,59 @@ export async function pasteLink() {
 export function onTargetPaste(event) {
   if (app.busy || !app.current) return;
   const text = event.clipboardData?.getData("text").trim() ?? "";
-  const target = /\s/u.test(text) ? null : httpsUrl(text);
+  const target = /\s/u.test(text)
+    ? null
+    : (httpsUrl(text)?.href ?? (parseHandle(text) ? text : null));
   if (!target) return;
   event.preventDefault();
-  onTargetInput(target.href);
+  onTargetInput(target);
   void findTarget();
+}
+
+// --- The author's posts ------------------------------------------------------------------------------
+
+async function loadOutbox(cursor) {
+  const target = app.resolved;
+  if (!target?.outbox || !app.current) return false;
+  const actorId = app.current.actor;
+  const owner = target.outbox;
+  return runTask(
+    "actions",
+    "",
+    async () => {
+      const page = await withSession(actorId, (account, renew) =>
+        backendFor(account).outbox(account, target, renew, cursor),
+      );
+      if (app.current?.actor !== actorId || app.resolved !== target) return;
+      const kept = cursor && app.outbox?.owner === owner ? app.outbox.items : [];
+      app.outbox = { owner, items: [...kept, ...page.items], next: page.next };
+      return kept.length + page.items.length ? "" : "No posts to show.";
+    },
+    { key: "outbox", busyLabel: "Loading…", title: "Couldn’t load the posts" },
+  );
+}
+
+/** The author's first page of posts, asked for the first time the list is opened. True when it is there. */
+export async function showOutbox() {
+  if (app.outbox?.owner === app.resolved?.outbox) return true;
+  if (app.busy) return false;
+  return loadOutbox(null);
+}
+
+export async function moreOutbox() {
+  if (app.busy || !app.outbox?.next) return;
+  await loadOutbox(app.outbox.next);
+}
+
+/** Opens a listed post as any link is opened, so it is checked and acted on the same way. */
+export async function openListedPost(item) {
+  if (app.busy) return;
+  onTargetInput(item.id);
+  await findTarget();
+  if (app.resolved) {
+    await tick();
+    byId("target-card")?.scrollIntoView({ block: "start" });
+  }
 }
 
 // --- Actions -----------------------------------------------------------------------------------------

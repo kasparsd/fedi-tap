@@ -182,6 +182,7 @@ function actorObject(name, { forLogin = false } = {}) {
     name: author.name,
     summary: author.summary,
     url: author.id,
+    outbox: `${author.id}/outbox`,
     followers: `${author.id}/followers`,
   };
   if (!forLogin) return base;
@@ -208,12 +209,48 @@ function actorObject(name, { forLogin = false } = {}) {
   };
 }
 
+// The posts of an author as a server lists them: the collection points at pages of two, newest last in
+// the fixtures, so a person with three posts has a second page.
+const OUTBOX_PAGE = 2;
+function outboxDocument(name, pageNumber) {
+  const author = AUTHORS[name];
+  const id = `${author.id}/outbox`;
+  const keys = Object.keys(NOTES).filter((key) => NOTES[key].author === name);
+  if (!pageNumber) {
+    return {
+      "@context": AS2,
+      id,
+      type: "OrderedCollection",
+      totalItems: keys.length,
+      first: `${id}?page=1`,
+    };
+  }
+  const number = Math.max(1, Number(pageNumber) || 1);
+  const slice = keys.slice((number - 1) * OUTBOX_PAGE, number * OUTBOX_PAGE);
+  return {
+    "@context": AS2,
+    id: `${id}?page=${number}`,
+    type: "OrderedCollectionPage",
+    partOf: id,
+    orderedItems: slice.map((key) => ({
+      type: "Create",
+      actor: author.id,
+      object: noteObject(key),
+    })),
+    ...(keys.length > number * OUTBOX_PAGE && { next: `${id}?page=${number + 1}` }),
+  };
+}
+
 function resolveTarget(id) {
   // Answers that are not a post or profile: an ordinary page's JSON, and a Fediverse collection.
   if (id === `${ORIGIN}/web/page`) return { title: "An ordinary web page" };
   if (id === `${ORIGIN}/web/collection`) {
     return { id, type: "OrderedCollection", totalItems: 0 };
   }
+  const outbox = URL.canParse(id) ? new URL(id) : null;
+  const listed = outbox?.origin === ORIGIN && /^\/users\/([a-z]+)\/outbox$/.exec(outbox.pathname);
+  if (listed && AUTHORS[listed[1]])
+    return outboxDocument(listed[1], outbox.searchParams.get("page"));
   const alias = TARGET_ALIASES[id];
   if (alias?.type === "note") return noteObject(alias.key);
   if (alias?.type === "actor") return actorObject(alias.key);
@@ -516,6 +553,16 @@ async function mastodon(req, res, url) {
   await sleep(DELAY_MS);
 
   if (verify) return send(res, 200, mastoAccount(token.user, { self: true }));
+  const listed = /^\/api\/v1\/accounts\/([a-z]+)\/statuses$/.exec(path);
+  if (listed && AUTHORS[listed[1]]) {
+    const max = Number(url.searchParams.get("max_id")) || Infinity;
+    const statuses = Object.keys(NOTES)
+      .filter((key) => NOTES[key].author === listed[1])
+      .map((key) => mastoStatus(key))
+      .sort((a, b) => Number(b.id) - Number(a.id))
+      .filter((status) => Number(status.id) < max);
+    return send(res, 200, statuses.slice(0, Number(url.searchParams.get("limit")) || 20));
+  }
   if (path === "/api/v2/search") {
     return send(res, 200, mastoSearch(url.searchParams.get("q") || ""));
   }
@@ -673,6 +720,15 @@ async function route(req, res) {
   // compose screen (no {inReplyTo}, so it cannot open a reply) and a way to open an address.
   if (path === "/.well-known/webfinger") {
     const name = /^acct:([a-z]+)@/.exec(url.searchParams.get("resource") ?? "")?.[1];
+    const self = { rel: "self", type: "application/activity+json", href: actorId(name) };
+    if (Object.hasOwn(AUTHORS, name) && !Object.hasOwn(USERS, name)) {
+      return send(
+        res,
+        200,
+        { subject: `acct:${name}@${PUBLIC_HOST}`, links: [self] },
+        "application/jrd+json",
+      );
+    }
     if (!Object.hasOwn(USERS, name)) return send(res, 404, { error: "not_found" });
     const fep = (intent, template) => ({ rel: `https://w3id.org/fep/3b86/${intent}`, template });
     const open = `${ORIGIN}/interactions?uri={object}`;
@@ -689,7 +745,7 @@ async function route(req, res) {
     return send(
       res,
       200,
-      { subject: `acct:${name}@${PUBLIC_HOST}`, links },
+      { subject: `acct:${name}@${PUBLIC_HOST}`, links: [self, ...links] },
       "application/jrd+json",
     );
   }

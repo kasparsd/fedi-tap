@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { fakeFetch } from "../test-helpers.js";
 import {
+  actorForHandle,
   advertisesActivityPubApi,
   findActor,
   findIntents,
@@ -9,6 +11,37 @@ import {
   repostable,
   serverActions,
 } from "./discovery.js";
+
+describe("actorForHandle", () => {
+  const account = { handle: "ben@werd.example", origin: "https://werd.example" };
+
+  it("finds the profile link a handle names by WebFinger", async () => {
+    const fetch = fakeFetch({
+      "GET https://werd.example/.well-known/webfinger": {
+        links: [
+          { rel: "http://webfinger.net/rel/profile-page", href: "https://werd.example/" },
+          {
+            rel: "self",
+            type: "application/activity+json",
+            href: "https://werd.example/.ghost/activitypub/users/index",
+          },
+        ],
+      },
+    });
+    vi.stubGlobal("fetch", fetch);
+    expect(await actorForHandle(account)).toBe(
+      "https://werd.example/.ghost/activitypub/users/index",
+    );
+    expect(fetch.calls[0].url.searchParams.get("resource")).toBe("acct:ben@werd.example");
+  });
+
+  it("says so when the server has no such account", async () => {
+    vi.stubGlobal("fetch", fakeFetch({}));
+    await expect(actorForHandle(account)).rejects.toMatchObject({
+      title: "Can’t find ben@werd.example",
+    });
+  });
+});
 
 describe("isActorLink", () => {
   it("accepts the self link with an activity+json or profiled ld+json type", () => {

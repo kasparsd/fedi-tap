@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AS_PROFILE, MAX_RESPONSE, PUBLIC } from "../constants.js";
 import {
   audienceOf,
+  listOutbox,
   makeActivity,
   makeNote,
   mentionOf,
@@ -290,5 +291,68 @@ describe("pageLink", () => {
   it("ignores a url on another site, or none", () => {
     expect(pageLink({ url: "https://evil.example/" }, id, requested)).toBeUndefined();
     expect(pageLink({}, id, requested)).toBeUndefined();
+  });
+});
+
+describe("listOutbox", () => {
+  const home = { proxy: "https://home.example/proxy", token: "t" };
+  const target = {
+    author: "https://a.example/users/dana",
+    outbox: "https://a.example/users/dana/outbox",
+  };
+  const note = (n) => ({
+    id: `https://a.example/notes/${n}`,
+    type: "Note",
+    content: `Post ${n}`,
+    published: "2026-11-17T09:30:00Z",
+  });
+  const create = (n) => ({ type: "Create", object: note(n) });
+  const serve = (documents) =>
+    vi.fn(async (_proxy, init) => {
+      const id = new URLSearchParams(init.body).get("id");
+      return documents[id]
+        ? new Response(JSON.stringify(documents[id]), { status: 200 })
+        : new Response("{}", { status: 404 });
+    });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("follows the collection to its first page and lists the posts as text", async () => {
+    const fetch = serve({
+      [target.outbox]: { type: "OrderedCollection", first: `${target.outbox}?page=1` },
+      [`${target.outbox}?page=1`]: {
+        orderedItems: [
+          create(1),
+          { type: "Announce", object: "https://b.example/notes/9" },
+          create(2),
+        ],
+        next: `${target.outbox}?page=2`,
+      },
+    });
+    vi.stubGlobal("fetch", fetch);
+    const page = await listOutbox(home, target);
+    expect(page.items.map((item) => item.excerpt)).toEqual(["Post 1", "Post 2"]);
+    expect(page.next).toBe(`${target.outbox}?page=2`);
+  });
+
+  it("reads items held by the collection itself", async () => {
+    vi.stubGlobal("fetch", serve({ [target.outbox]: { orderedItems: [create(3)] } }));
+    expect((await listOutbox(home, target)).items).toHaveLength(1);
+  });
+
+  it("will not follow a next page on another site", async () => {
+    vi.stubGlobal(
+      "fetch",
+      serve({ [target.outbox]: { orderedItems: [create(1)], next: "https://evil.example/page" } }),
+    );
+    expect((await listOutbox(home, target)).next).toBeNull();
+    await expect(
+      listOutbox(home, target, undefined, "https://evil.example/page"),
+    ).rejects.toThrow();
+  });
+
+  it("reports an outbox the server can't read", async () => {
+    vi.stubGlobal("fetch", serve({}));
+    await expect(listOutbox(home, target)).rejects.toMatchObject({ detail: "HTTP 404" });
   });
 });

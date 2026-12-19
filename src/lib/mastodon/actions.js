@@ -70,8 +70,40 @@ export async function resolve(account, url, renew) {
     date: status ? shortDate(status.created_at) : "",
     statusId: status ? object.id : null,
     accountId: author.id,
+    outbox: author.id,
     visibility: typeof status?.visibility === "string" ? status.visibility : "public",
   };
+}
+
+const PAGE = 20;
+
+/** One page of the author's own posts, newest first, as text: `{ items, next }`. `cursor` is the last id seen. */
+export async function listOutbox(account, target, renew, cursor) {
+  const query = new URLSearchParams({ limit: String(PAGE), exclude_reblogs: "true" });
+  if (cursor) query.set("max_id", cursor);
+  const response = await call(
+    account,
+    `/api/v1/accounts/${encodeURIComponent(target.outbox)}/statuses?${query}`,
+    {},
+    renew,
+  );
+  const list = response.ok ? await readJson(response) : null;
+  if (!Array.isArray(list)) {
+    throw new Problem("Couldn’t load the posts", "Your server couldn’t list them.", {
+      steps: "Try again in a moment.",
+      detail: `HTTP ${response.status}`,
+    });
+  }
+  const items = list
+    .map((status) => ({
+      id: httpsUrl(status?.uri)?.href,
+      name: "",
+      excerpt: plainText(status?.content || status?.spoiler_text, 280),
+      date: shortDate(status?.created_at),
+    }))
+    .filter((item) => item.id && item.excerpt);
+  const last = list.at(-1)?.id;
+  return { items, next: list.length >= PAGE && typeof last === "string" ? last : null };
 }
 
 async function post(account, path, options, renew) {

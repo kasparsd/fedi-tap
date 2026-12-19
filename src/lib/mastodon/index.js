@@ -1,11 +1,12 @@
 import { homeEndpoint } from "../url.js";
-import { act, compose, resolve, statusText, undo } from "./actions.js";
+import { act, compose, listOutbox, resolve, statusText, undo } from "./actions.js";
 import { complete, photo, preferences, prepare } from "./signin.js";
 
 /** The Mastodon API backend (Mastodon, GoToSocial, Pleroma, Akkoma and similar). */
 export const mastodon = {
   type: "mastodon",
   resolve,
+  outbox: listOutbox,
   act,
   compose,
   composeText: statusText,
