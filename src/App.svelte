@@ -12,6 +12,7 @@
   import Notices from "./components/Notices.svelte";
   import Outbox from "./components/Outbox.svelte";
   import PreviewActions from "./components/PreviewActions.svelte";
+  import ProtocolLinksCard from "./components/ProtocolLinksCard.svelte";
   import ReauthCard from "./components/ReauthCard.svelte";
   import ServerLinks from "./components/ServerLinks.svelte";
   import ShareIcon from "./components/ShareIcon.svelte";
@@ -110,7 +111,10 @@
     </div>
   {/if}
 
-  {#if app.view !== "unsupported"}<ShortcutCard />{/if}
+  {#if app.view !== "unsupported"}
+    <ShortcutCard />
+    <ProtocolLinksCard />
+  {/if}
 </main>
 
 <AboutFooter bind:this={aboutFooter} />

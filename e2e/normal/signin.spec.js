@@ -191,6 +191,14 @@ test.describe("unsupported", () => {
   });
 });
 
+test("a browser that can register links offers all four, closed", async ({ page }) => {
+  await page.goto("/");
+  const row = page.locator("#protocol-links");
+  await expect(row).not.toHaveAttribute("open");
+  await row.locator("summary").click();
+  await expect(row.getByRole("button")).toHaveCount(4);
+});
+
 test("both setup options show on every device, closed", async ({ page }) => {
   await signIn(page, "alice");
   await expect(page.locator("#shortcut-card")).toBeVisible();
