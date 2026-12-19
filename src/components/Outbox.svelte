@@ -26,8 +26,6 @@
     <ol id="outbox-list" class="posts" aria-label="Recent posts by {who}">
       {#each shown.items as item (item.id)}
         <li>
-          {#if item.name}<strong>{item.name}</strong>{/if}
-          <p>{item.excerpt}</p>
           <div class="row">
             <p class="quiet">{item.date}</p>
             <button
@@ -38,6 +36,8 @@
               onclick={() => openListedPost(item)}
             >Open</button>
           </div>
+          {#if item.name}<strong>{item.name}</strong>{/if}
+          <p>{item.excerpt}</p>
         </li>
       {/each}
     </ol>
