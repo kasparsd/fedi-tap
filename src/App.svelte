@@ -95,8 +95,8 @@
             </div>
           {/if}
           {#if app.replyOpen}<Composer mode="reply" />{/if}
-          {#if app.resolved.outbox}{#key app.resolved.id}<Outbox />{/key}{/if}
           <ServerLinks />
+          {#if app.resolved.outbox}{#key app.resolved.id}<Outbox />{/key}{/if}
         </section>
       {:else if app.opening && app.showProgress}
         <div class="card"><TargetCard host={openingHost} /></div>
