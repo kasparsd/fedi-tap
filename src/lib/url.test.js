@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeEndpoint, httpsUrl, parseHandle, sharedLink } from "./url.js";
+import { homeEndpoint, httpsUrl, parseHandle, protocolLink, sharedLink } from "./url.js";
 
 describe("sharedLink", () => {
   const link = (query) => sharedLink(new URLSearchParams(query))?.href ?? null;
@@ -30,9 +30,36 @@ describe("sharedLink", () => {
     );
   });
 
+  it("reads a web+ link in the url parameter", () => {
+    expect(link({ url: "web+follow:example.social/@alice" })).toBe("https://example.social/@alice");
+  });
+
   it("refuses plain HTTP and empty shares", () => {
     expect(link({ text: "http://a.example/1" })).toBeNull();
     expect(link({ title: "Only a title" })).toBeNull();
+  });
+});
+
+describe("protocolLink", () => {
+  it.each([
+    "web+reply:example.social/@a/1",
+    "web+reply://example.social/@a/1",
+    "web+reply:https://example.social/@a/1",
+    "WEB+REPLY:example.social/@a/1",
+  ])("reads %s", (value) => {
+    const { scheme, url } = protocolLink(value);
+    expect([scheme, url.href]).toEqual(["web+reply", "https://example.social/@a/1"]);
+  });
+
+  it.each([
+    "web+follow:http://example.social/@a",
+    "web+follow:alice@example.social",
+    "web+follow:",
+    "web+other:example.social/@a",
+    "https://example.social/@a",
+    null,
+  ])("refuses %s", (value) => {
+    expect(protocolLink(value)).toBeNull();
   });
 });
 

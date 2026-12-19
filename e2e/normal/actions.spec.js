@@ -279,3 +279,12 @@ test("pasting part of a link only edits the field", async ({ page, context }) =>
   await expect(page.locator("#post-url")).toHaveValue(`${start}1`);
   await expectView(page, "ready");
 });
+
+// The browser hands a registered link over as `?url=web+reply:host/path`.
+test("a web+reply: link opens the post with the reply composer", async ({ page }) => {
+  const link = `web+reply:${mockUrl(page, "/notes/1").replace("https://", "")}`;
+  await page.goto(`/?url=${encodeURIComponent(link)}`);
+  await expectView(page, "loaded");
+  await expect(page.locator("#reply-text")).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("url")).toBe(mockUrl(page, "/notes/1"));
+});

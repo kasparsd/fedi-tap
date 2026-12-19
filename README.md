@@ -61,6 +61,7 @@ Lemmy and Misskey use different APIs and are not supported. FediTap picks the ba
 2. Paste a link into the link field (or choose **Paste** there) and it opens at once; a typed link opens with **Load**. Then choose an action.
 3. On iPhone, iPad or Mac, choose **Add Apple Shortcut**, open the file in Shortcuts and add it. Share a Fediverse link to **Open in Fediverse** to open the page with the link filled in.
 4. On Android, install the app from your browser's menu (**Install app** or **Add to Home screen**). Then share a Fediverse link to **⁂tap** from the share sheet, and long-press the home-screen icon for **Paste a link** or **Write a post**. Sharing works in Chrome, Edge, Brave and Samsung Internet; Firefox for Android doesn't reliably support it.
+5. In a desktop browser such as Chrome or Firefox, choose **Open Fediverse links in this browser** to register ⁂tap for `web+activitypub:`, `web+follow:`, `web+reply:` and `web+share:` links. The address follows without its `https://` (`web+follow:example.social/@alice`).
 
 ## Privacy and security
 

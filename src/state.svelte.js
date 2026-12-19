@@ -39,7 +39,7 @@ import {
 } from "./lib/store.js";
 import { checkSupport } from "./lib/support.js";
 import { randomString } from "./lib/token.js";
-import { httpsUrl, parseHandle, sharedLink } from "./lib/url.js";
+import { httpsUrl, parseHandle, protocolLink, sharedLink } from "./lib/url.js";
 
 // Each message section has a status line (always in the page, so it is announced) and a slot for
 // one problem. The ids tie the markup to focus handling and `aria-describedby`.
@@ -1523,6 +1523,8 @@ async function run() {
   const callback = new URL(location.href);
   // The Shortcut sends `url`; the Android share target may send the link inside `text`.
   const shared = sharedLink(callback.searchParams);
+  // Read before `setTarget` below rewrites the address to the plain HTTPS link.
+  const wantsReply = protocolLink(callback.searchParams.get("url"))?.scheme === "web+reply";
   const pasteShortcut = callback.searchParams.get("via") === "shortcut-paste";
   const wantsPost = callback.searchParams.get("tab") === "post";
   const oauthParams = ["code", "state", "error", "error_description", "error_uri", "iss"];
@@ -1568,6 +1570,8 @@ async function run() {
   adoptHeldReply();
   draftsReady = true;
   flushDrafts();
+  // A `web+reply:` link asks for the composer too; a profile has no post to reply to.
+  if (wantsReply && app.resolved && !app.resolved.isActor) await openReply();
   // The Android home-screen shortcut: reading the clipboard needs a tap, so only bring Paste forward.
   if (pasteShortcut && !shared && app.current && !app.current.needsReauth) {
     await tick();

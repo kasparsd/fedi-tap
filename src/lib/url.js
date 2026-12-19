@@ -9,13 +9,29 @@ export function httpsUrl(value) {
   }
 }
 
+/** The link schemes the browser can hand to the app; `public/manifest.webmanifest` lists them too. */
+export const LINK_SCHEMES = ["web+activitypub", "web+follow", "web+reply", "web+share"];
+
 /**
- * The link a share arrived with: `url` when it is HTTPS, else the first HTTPS link inside `text`
- * (Android apps often put the link there, with words around it).
+ * A `web+` link to its scheme and HTTPS address. The address follows the scheme without its
+ * `https://` (`web+follow:example.social/@alice`), though a link that keeps it is read too.
+ */
+export function protocolLink(value) {
+  const match = /^(web\+[a-z]+):(?:(?:https:)?\/\/)?(.+)$/iu.exec(value ?? "");
+  const scheme = match?.[1].toLowerCase();
+  if (!LINK_SCHEMES.includes(scheme) || /^http:/iu.test(match[2])) return null;
+  const url = httpsUrl(`https://${match[2]}`);
+  return url && { scheme, url };
+}
+
+/**
+ * The link a share arrived with: `url` when it is HTTPS or a `web+` link, else the first HTTPS link
+ * inside `text` (Android apps often put the link there, with words around it).
  */
 export function sharedLink(params) {
   const inText = /https:\/\/\S+/u.exec(params.get("text") ?? "")?.[0];
-  return httpsUrl(params.get("url")) ?? httpsUrl(inText);
+  const url = params.get("url");
+  return httpsUrl(url) ?? protocolLink(url)?.url ?? httpsUrl(inText);
 }
 
 /** An HTTPS URL that lives on the account's own origin and has no fragment. */
