@@ -28,13 +28,16 @@
         <li>
           {#if item.name}<strong>{item.name}</strong>{/if}
           <p>{item.excerpt}</p>
-          {#if item.date}<p class="quiet">{item.date}</p>{/if}
-          <button
-            type="button"
-            data-action="open-post"
-            aria-disabled={app.busy ? "true" : undefined}
-            onclick={() => openListedPost(item)}
-          >Open</button>
+          <div class="row">
+            <p class="quiet">{item.date}</p>
+            <button
+              type="button"
+              data-action="open-post"
+              aria-label="Open: {item.name || item.excerpt}"
+              aria-disabled={app.busy ? "true" : undefined}
+              onclick={() => openListedPost(item)}
+            >Open</button>
+          </div>
         </li>
       {/each}
     </ol>
