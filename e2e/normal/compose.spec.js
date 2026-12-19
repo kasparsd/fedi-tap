@@ -59,7 +59,7 @@ test.describe("contextual mentions", () => {
   }) => {
     await signIn(page, "alice");
     await openLink(page, "/users/zed");
-    const opener = page.getByRole("button", { name: "Write a post", exact: true });
+    const opener = page.getByRole("button", { name: "Mention @zed@localhost", exact: true });
     await opener.click();
     const field = page.locator("#reply-text");
     await expect(field).toHaveAccessibleName("Your post");

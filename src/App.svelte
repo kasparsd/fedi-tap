@@ -91,7 +91,7 @@
             <ActionButtons />
           {:else if app.resolved.author && app.resolved.mention}
             <div class="actions">
-              <button type="button" id="write-reply" aria-expanded={app.replyOpen} aria-controls={app.replyOpen ? "reply-form" : undefined} disabled={app.busy} onclick={openReply}>Write a post</button>
+              <button type="button" id="write-reply" aria-expanded={app.replyOpen} aria-controls={app.replyOpen ? "reply-form" : undefined} disabled={app.busy} onclick={openReply}>Mention {app.resolved.mention}</button>
             </div>
           {/if}
           {#if app.replyOpen}<Composer mode="reply" />{/if}
