@@ -96,7 +96,7 @@ class AppState {
     return Boolean(this.resolved) && !this.opening && this.targetValue.trim() !== this.resolvedFor;
   }
   unsupported = $state.raw(null);
-  // The listed posts of the loaded post's author or the loaded profile: `{ owner, open, items, next }`,
+  // The listed posts of the loaded post's author or the loaded profile: `{ owner, items, next }`,
   // where `owner` is the `outbox` of the target they belong to.
   outbox = $state.raw(null);
   // The post or profile a shared link names, read without an account, to show before sign-in.
@@ -864,10 +864,10 @@ export function onTargetPaste(event) {
 
 async function loadOutbox(cursor) {
   const target = app.resolved;
-  if (!target?.outbox || !app.current) return;
+  if (!target?.outbox || !app.current) return false;
   const actorId = app.current.actor;
   const owner = target.outbox;
-  await runTask(
+  return runTask(
     "actions",
     "",
     async () => {
@@ -876,22 +876,18 @@ async function loadOutbox(cursor) {
       );
       if (app.current?.actor !== actorId || app.resolved !== target) return;
       const kept = cursor && app.outbox?.owner === owner ? app.outbox.items : [];
-      app.outbox = { owner, open: true, items: [...kept, ...page.items], next: page.next };
+      app.outbox = { owner, items: [...kept, ...page.items], next: page.next };
       return kept.length + page.items.length ? "" : "No posts to show.";
     },
     { key: "outbox", busyLabel: "Loading…", title: "Couldn’t load the posts" },
   );
 }
 
-/** Shows or hides the author's recent posts; the first time it asks the server for them. */
-export async function toggleOutbox() {
-  const owner = app.resolved?.outbox;
-  if (!owner || app.busy) return;
-  if (app.outbox?.owner === owner) {
-    app.outbox = { ...app.outbox, open: !app.outbox.open };
-    return;
-  }
-  await loadOutbox(null);
+/** The author's first page of posts, asked for the first time the list is opened. True when it is there. */
+export async function showOutbox() {
+  if (app.outbox?.owner === app.resolved?.outbox) return true;
+  if (app.busy) return false;
+  return loadOutbox(null);
 }
 
 export async function moreOutbox() {

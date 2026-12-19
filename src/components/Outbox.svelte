@@ -1,28 +1,26 @@
 <script>
-  // The posts of the loaded profile, or of a post's author, listed as text. Opening one loads it like a
-  // link, with its own actions; nothing in the list is a link of its own.
-  import { app, moreOutbox, openListedPost, toggleOutbox } from "../state.svelte.js";
+  // The posts of the loaded profile, or of a post's author, listed as text behind a disclosure, fetched
+  // the first time it opens. Opening one loads it like a link, with its own actions; nothing in the list
+  // is a link of its own.
+  import { app, isBusy, moreOutbox, openListedPost, showOutbox } from "../state.svelte.js";
   import BusyLabel from "./BusyLabel.svelte";
 
+  let open = $state(false);
   const shown = $derived(app.outbox?.owner === app.resolved?.outbox ? app.outbox : null);
-  const open = $derived(Boolean(shown?.open));
   const who = $derived(app.resolved?.handle ?? "");
+
+  // Closes again when the posts can't be had (another task is running, or the server refused).
+  async function onToggle(event) {
+    if (event.currentTarget.open && !shown && !(await showOutbox())) open = false;
+  }
 </script>
 
-<section id="outbox">
-  <div class="actions">
-    <button
-      type="button"
-      id="show-outbox"
-      aria-expanded={open}
-      aria-controls={open ? "outbox-list" : undefined}
-      aria-disabled={app.busy ? "true" : undefined}
-      onclick={toggleOutbox}
-    >
-      <BusyLabel key="outbox" idle={open ? "Hide posts" : "Recent posts"} busy="Loading…" reserve={["Recent posts", "Hide posts"]} />
-    </button>
-  </div>
-  {#if open && shown.items.length}
+<details id="outbox" bind:open ontoggle={onToggle}>
+  <summary>
+    View more posts from {who}
+    {#if isBusy("outbox")}<span class="quiet">Loading…</span>{/if}
+  </summary>
+  {#if shown?.items.length}
     <ol id="outbox-list" class="posts" aria-label="Recent posts by {who}">
       {#each shown.items as item (item.id)}
         <li>
@@ -49,4 +47,4 @@
       </div>
     {/if}
   {/if}
-</section>
+</details>

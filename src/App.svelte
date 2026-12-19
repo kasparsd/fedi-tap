@@ -95,7 +95,7 @@
             </div>
           {/if}
           {#if app.replyOpen}<Composer mode="reply" />{/if}
-          {#if app.resolved.outbox}<Outbox />{/if}
+          {#if app.resolved.outbox}{#key app.resolved.id}<Outbox />{/key}{/if}
           <ServerLinks />
         </section>
       {:else if app.opening && app.showProgress}

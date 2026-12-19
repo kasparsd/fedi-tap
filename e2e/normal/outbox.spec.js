@@ -6,14 +6,14 @@ test.beforeEach(({ page }) => resetMock(page));
 // Zed has three posts on the mock: the ActivityPub outbox lists two a page, so there is a second page.
 async function listPosts(page) {
   await openLink(page, "/users/zed");
-  await page.click("#show-outbox");
+  await page.click("#outbox > summary");
   await expect(page.locator("#outbox-list > li")).toHaveCount(2);
 }
 
 test("a profile's recent posts are listed, a page at a time, and each opens", async ({ page }) => {
   await signIn(page, "alice");
   await listPosts(page);
-  await expect(page.locator("#show-outbox")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#outbox")).toHaveJSProperty("open", true);
   await page.click("#more-outbox");
   await expect(page.locator("#outbox-list > li")).toHaveCount(3);
   await expect(page.locator("#more-outbox")).toHaveCount(0);
@@ -26,23 +26,24 @@ test("a profile's recent posts are listed, a page at a time, and each opens", as
   await expect(page.locator("#post-url")).toHaveValue(mockUrl(page, "/notes/4"));
   await expectView(page, "loaded");
   // The posts of the author, now under a post.
-  await expect(page.locator("#show-outbox")).toBeVisible();
+  await expect(page.locator("#outbox > summary")).toBeVisible();
+  await expect(page.locator("#outbox")).toHaveJSProperty("open", false);
   await expect(page.locator("#outbox-list")).toHaveCount(0);
 });
 
 test("the list can be hidden and shown again without asking the server", async ({ page }) => {
   await signIn(page, "alice");
   await listPosts(page);
-  await page.click("#show-outbox");
-  await expect(page.locator("#outbox-list")).toHaveCount(0);
-  await page.click("#show-outbox");
+  await page.click("#outbox > summary");
+  await expect(page.locator("#outbox-list")).toBeHidden();
+  await page.click("#outbox > summary");
   await expect(page.locator("#outbox-list > li")).toHaveCount(2);
 });
 
 test("a Mastodon account lists the posts through its own API", async ({ page }) => {
   await signIn(page, "mario");
   await openLink(page, "/users/zed");
-  await page.click("#show-outbox");
+  await page.click("#outbox > summary");
   await expect(page.locator("#outbox-list > li")).toHaveCount(3);
 });
 
