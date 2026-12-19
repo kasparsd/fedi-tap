@@ -8,6 +8,8 @@ import { unsupportedServer } from "./problem.js";
 // A backend is the part that talks to one kind of home server. Every backend has:
 //
 //   resolve(account, url, renew)                    -> target
+//   outbox(account, target, renew, cursor)         -> { items, next }; the author's posts as text, a page at a time
+//                                                      (`target.outbox` says where; `cursor` is an earlier `next`)
 //   act(account, action, target, renew)             -> sent   ({ undo, ... }); like, repost, follow, bookmark
 //   compose(account, draft, renew)                  -> sent   (never undone); a reply or a new post
 //                                                      draft: { text, language, images, reply, visibility,
@@ -23,7 +25,7 @@ import { unsupportedServer } from "./problem.js";
 //   complete({ endpoints, origin, profile, tokenEndpoint, code, code_verifier }) -> account to save
 //   photo(account, signal)                          -> the photo's address now, or undefined
 //
-// A target has `id`, `link` (the page to read it on, else the id), `author`, `mention`, `isActor`, `handle`, `name`, `excerpt` and `date`, plus
+// A target has `id`, `link` (the page to read it on, else the id), `outbox` (where the author's posts are listed, or null), `author`, `mention`, `isActor`, `handle`, `name`, `excerpt` and `date`, plus
 // fields only its own backend reads.
 const BACKENDS = { activitypub, mastodon };
 

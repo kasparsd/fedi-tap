@@ -19,7 +19,7 @@ import {
 } from "../problem.js";
 import { requestSignal } from "../signal.js";
 import { plainText, shortDate } from "../text.js";
-import { httpsUrl, parseHandle } from "../url.js";
+import { homeEndpoint, httpsUrl, parseHandle } from "../url.js";
 
 async function activityRequest(
   account,
@@ -193,6 +193,10 @@ async function openTarget(target, request) {
   return {
     id,
     link: pageLink(object, idUrl, requested) ?? id,
+    // Where the author's posts are listed, on the author's own server.
+    outbox: verified
+      ? (homeEndpoint(activityId(actor.outbox), new URL(claimed).origin)?.href ?? null)
+      : null,
     author: verified ? claimed : null,
     mention: verified ? mentionOf(handle, claimed) : "",
     isActor,
@@ -207,6 +211,59 @@ async function openTarget(target, request) {
     date: shortDate(object.published),
     visibility: isActor ? null : audienceOf(object, activityId(actor?.followers)),
   };
+}
+
+const OUTBOX_PROBLEM = (detail) =>
+  new Problem("Couldn’t load the posts", "Your server couldn’t read this outbox.", {
+    steps: "Try again in a moment. Some servers don’t share a list of posts.",
+    detail,
+  });
+
+async function readCollection(account, address, renew) {
+  const response = await proxyRequest(account, address, renew);
+  if (!response.ok) throw OUTBOX_PROBLEM(`HTTP ${response.status}`);
+  const collection = await readJson(response);
+  if (!collection || typeof collection !== "object") throw OUTBOX_PROBLEM("Not a collection.");
+  return collection;
+}
+
+/** A post an outbox lists, as text only: nothing in it is shown as a link. Anything else is skipped. */
+function outboxItem(entry) {
+  const object = entry?.type === "Create" ? entry.object : entry;
+  const id = httpsUrl(object?.id)?.href;
+  if (!id || typeof object !== "object") return null;
+  const excerpt = plainText(object.content || object.summary || object.name, 280);
+  if (!excerpt) return null;
+  const name = plainText(object.name, 120);
+  return { id, name: name === excerpt ? "" : name, excerpt, date: shortDate(object.published) };
+}
+
+/**
+ * One page of the author's outbox, read through the account's proxy: `{ items, next }`. The collection
+ * may hold its items or point at a first page; every address stays on the author's own origin.
+ * `cursor` is the `next` of an earlier page.
+ */
+export async function listOutbox(account, target, renew, cursor) {
+  const origin = new URL(target.author).origin;
+  const home = (value) => homeEndpoint(activityId(value), origin)?.href;
+  let page;
+  if (cursor) {
+    const address = home(cursor);
+    if (!address) throw OUTBOX_PROBLEM("The next page is on a different site.");
+    page = await readCollection(account, address, renew);
+  } else {
+    page = await readCollection(account, target.outbox, renew);
+    if (!Array.isArray(page.orderedItems)) {
+      const first = home(page.first);
+      page = Array.isArray(page.first?.orderedItems)
+        ? page.first
+        : first
+          ? await readCollection(account, first, renew)
+          : {};
+    }
+  }
+  const entries = Array.isArray(page.orderedItems) ? page.orderedItems : [];
+  return { items: entries.map(outboxItem).filter(Boolean), next: home(page.next) ?? null };
 }
 
 /** Blank lines separate paragraphs, single newlines become line breaks, and every character is escaped. */

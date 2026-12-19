@@ -1264,3 +1264,30 @@ section:empty {
 .problem > details > * + * {
   margin-block-start: var(--space-1);
 }
+
+/* The author's recent posts: each a bordered item of text, with Open at its end. */
+#outbox {
+  margin-block-start: var(--space-3);
+}
+.posts {
+  list-style: none;
+  padding: 0;
+  margin-block-start: var(--space-1);
+}
+.posts > li {
+  padding: var(--space-2);
+  border: var(--rule);
+  border-radius: var(--radius);
+}
+.posts > li + li {
+  margin-block-start: var(--space-1);
+}
+.posts > li > * + * {
+  margin-block-start: var(--space-1);
+}
+.posts > li > p:not(.quiet) {
+  overflow-wrap: anywhere;
+}
+.posts + .actions {
+  margin-block-start: var(--space-1);
+}

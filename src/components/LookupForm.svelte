@@ -32,7 +32,7 @@
           name="url"
           type="url"
           enterkeyhint="go"
-          placeholder="Paste a link"
+          placeholder="Link or @you@example.com"
           autocomplete="off"
           spellcheck="false"
           required

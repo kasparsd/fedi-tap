@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeFetch, reply } from "../../test-helpers.js";
-import { act, compose, resolve, undo } from "./actions.js";
+import { act, compose, listOutbox, resolve, undo } from "./actions.js";
 
 // Server HTML needs a browser's DOMParser; the text itself is covered elsewhere.
 vi.mock("../text.js", async (original) => ({
@@ -357,5 +357,44 @@ describe("compose", () => {
   it("warns that a post may have gone through when the server fails after receiving it", async () => {
     vi.stubGlobal("fetch", server({ [`POST ${API}/api/v1/statuses`]: reply(502, {}) }));
     await expect(compose(account, { text: "Hi" })).rejects.toMatchObject({ ambiguous: true });
+  });
+});
+
+describe("listOutbox", () => {
+  const statuses = (from, count) =>
+    Array.from({ length: count }, (_, index) => ({
+      id: String(from - index),
+      uri: `https://social.example/users/dana/statuses/${from - index}`,
+      content: `Post ${from - index}`,
+      created_at: "2026-11-17T09:30:00Z",
+    }));
+  const route = `GET ${API}/api/v1/accounts/77/statuses`;
+
+  it("lists the account's posts as text, and offers the next page when this one is full", async () => {
+    const fetch = fakeFetch({ [route]: statuses(100, 20) });
+    vi.stubGlobal("fetch", fetch);
+    const page = await listOutbox(account, { outbox: "77" });
+    expect(page.items).toHaveLength(20);
+    expect(page.items[0]).toMatchObject({
+      id: "https://social.example/users/dana/statuses/100",
+      excerpt: "Post 100",
+    });
+    expect(page.next).toBe("81");
+    expect(fetch.calls[0].url.searchParams.get("exclude_reblogs")).toBe("true");
+  });
+
+  it("asks for what is older than the cursor, and ends on a short page", async () => {
+    const fetch = fakeFetch({ [route]: statuses(80, 3) });
+    vi.stubGlobal("fetch", fetch);
+    const page = await listOutbox(account, { outbox: "77" }, undefined, "81");
+    expect(fetch.calls[0].url.searchParams.get("max_id")).toBe("81");
+    expect(page.next).toBeNull();
+  });
+
+  it("reports a server that refuses", async () => {
+    vi.stubGlobal("fetch", fakeFetch({ [route]: reply(403, {}) }));
+    await expect(listOutbox(account, { outbox: "77" })).rejects.toMatchObject({
+      detail: "HTTP 403",
+    });
   });
 });

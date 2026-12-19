@@ -23,6 +23,23 @@ async function webfingerActor(url) {
 }
 
 /**
+ * The profile address a handle names, by WebFinger on the handle's own server. `account` is what
+ * `parseHandle` returned.
+ */
+export async function actorForHandle(account) {
+  const url = new URL("/.well-known/webfinger", account.origin);
+  url.searchParams.set("resource", `acct:${account.handle}`);
+  const actor = await webfingerActor(url).catch(() => null);
+  if (!actor) {
+    throw new Problem(
+      `Can’t find ${account.handle}`,
+      "Check the spelling, or use a link to the profile.",
+    );
+  }
+  return actor.href;
+}
+
+/**
  * Reads the actor document. Servers that require signed requests refuse it with 401 or 403; when
  * `allowRefused` is set that is not fatal: the address is still the actor's ID, but its document
  * stays unread (`actor` is null) and only a backend that doesn't need it can go on.

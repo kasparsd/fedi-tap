@@ -1,11 +1,12 @@
 import { homeEndpoint } from "../url.js";
-import { composeNote, resolveTarget, sendActivity, undoActivity } from "./activity.js";
+import { composeNote, listOutbox, resolveTarget, sendActivity, undoActivity } from "./activity.js";
 import { complete, photo, prepare } from "./signin.js";
 
 /** The ActivityPub client-to-server backend (WordPress and servers with the ActivityPub API). */
 export const activitypub = {
   type: "activitypub",
   resolve: resolveTarget,
+  outbox: listOutbox,
   act: sendActivity,
   compose: composeNote,
   undo: undoActivity,

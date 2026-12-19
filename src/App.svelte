@@ -10,6 +10,7 @@
   import LookupForm from "./components/LookupForm.svelte";
   import Messages from "./components/Messages.svelte";
   import Notices from "./components/Notices.svelte";
+  import Outbox from "./components/Outbox.svelte";
   import PreviewActions from "./components/PreviewActions.svelte";
   import ReauthCard from "./components/ReauthCard.svelte";
   import ServerLinks from "./components/ServerLinks.svelte";
@@ -94,6 +95,7 @@
             </div>
           {/if}
           {#if app.replyOpen}<Composer mode="reply" />{/if}
+          {#if app.resolved.outbox}<Outbox />{/if}
           <ServerLinks />
         </section>
       {:else if app.opening && app.showProgress}
