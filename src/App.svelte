@@ -90,7 +90,7 @@
           {#if !app.resolved.isActor}
             <ActionButtons />
           {:else if app.resolved.author && app.resolved.mention}
-            <div class="actions">
+            <div class="actions" data-count="1">
               <button type="button" id="write-reply" aria-expanded={app.replyOpen} aria-controls={app.replyOpen ? "reply-form" : undefined} disabled={app.busy} onclick={openReply}>Mention {app.resolved.mention}</button>
             </div>
           {/if}
