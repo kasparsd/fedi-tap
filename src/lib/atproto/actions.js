@@ -1,11 +1,11 @@
 import { readJson } from "../http.js";
 import { Problem, uncertain } from "../problem.js";
 import { canResize, resizeImage } from "../resize.js";
-import { cleanText, shortDate } from "../text.js";
+import { shortDate } from "../text.js";
 import { APPVIEW, CLIENT_HOSTS, LIMITS } from "./config.js";
 import { parseAtLink } from "./link.js";
 import { previewPage } from "./page.js";
-import { previewAtLink, profileOf } from "./read.js";
+import { postText, previewAtLink, profileOf } from "./read.js";
 import { xrpc } from "./session.js";
 import { facetsOf, MAX_GRAPHEMES, tooLong } from "./text.js";
 
@@ -201,7 +201,7 @@ export async function listOutbox(_account, target, _renew, cursor) {
     .map(({ post }) => ({
       id: `https://${host}/profile/${post?.author?.did}/post/${String(post?.uri).split("/").pop()}`,
       name: "",
-      excerpt: cleanText(post?.record?.text ?? "", 280),
+      excerpt: postText(post?.record, 280),
       date: shortDate(post?.record?.createdAt),
     }))
     .filter((item) => item.excerpt);

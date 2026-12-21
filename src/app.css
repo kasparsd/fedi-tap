@@ -964,6 +964,19 @@ dialog.sheet {
   resize: none;
   background: none;
 }
+/* People matching the "@name" being typed, under the words. */
+.box > .suggestions {
+  margin: 0;
+  padding: var(--space-1);
+  border-block-start: var(--rule);
+  list-style: none;
+  display: grid;
+  gap: var(--space-1);
+}
+.suggestions > li > [aria-selected="true"] {
+  background: var(--fill);
+  outline: var(--focus);
+}
 /* Where the box can't grow with the words, it can be pulled taller. */
 @supports not (field-sizing: content) {
   .box > textarea {

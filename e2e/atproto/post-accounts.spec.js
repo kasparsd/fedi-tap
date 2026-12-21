@@ -66,6 +66,33 @@ test.describe("post to several accounts", () => {
     await expect(box(page, "alice.test")).toHaveValue("Thanks @bob.test!");
   });
 
+  test("people are suggested while a handle is typed", async ({ page }) => {
+    const bluesky = lane(page, "alice.test");
+    await page.locator("#post-text").fill("Thanks @dana@social.example!");
+    const field = bluesky.getByLabel("Mention @dana@social.example as");
+    await field.pressSequentially("@bo");
+    // The browser draws a datalist's choices itself, so the test reads them and types the one picked.
+    const id = await field.getAttribute("list");
+    await expect(page.locator(`datalist[id="${id}"] option[value="@bob.test"]`)).toHaveCount(1);
+    await field.fill("@bob.test");
+    await expect(box(page, "alice.test")).toHaveValue("Thanks @bob.test!");
+  });
+
+  test("typing a mention in the post suggests people and writes the one picked", async ({
+    page,
+  }) => {
+    const post = page.locator("#post-text");
+    await post.pressSequentially("Hi @bo");
+    await expect(page.locator('#post-text-people [data-handle="@bob.test"]')).toBeVisible();
+    await post.press("Enter");
+    await expect(post).toHaveValue("Hi @bob.test ");
+    await expect(page.locator("#post-text-people")).toHaveCount(0);
+    await post.pressSequentially("and @bo");
+    await page.locator('#post-text-people [data-handle="@bob.test"]').click();
+    await expect(post).toHaveValue("Hi @bob.test and @bob.test ");
+    await expect(post).toBeFocused();
+  });
+
   test("an account can customize its words, pull the shared ones back, and keep in sync", async ({
     page,
   }) => {
@@ -138,6 +165,20 @@ test.describe("post to several accounts", () => {
     const bluesky = page.locator("fieldset[data-lane]").filter({ hasText: "alice.test" });
     await expect(bluesky.locator("[data-lane-elsewhere]")).toContainText("isn’t on Bluesky");
     await expect(bluesky.locator("button[data-action=retry]")).toHaveCount(0);
+  });
+
+  test("a Bluesky link the Fediverse server fails to load says so too", async ({ page }) => {
+    // WordPress answers for a web page it can't read with an error that isn't "not found".
+    await page.route("**/proxy", (route) => route.fulfill({ status: 502 }));
+    await page.getByRole("tab", { name: "React" }).click();
+    await openLink(page, "/profile/alice.test");
+    const fediverse = page
+      .locator("fieldset[data-lane]")
+      .filter({ hasText: "app.feditap-e2e.dev" });
+    await expect(fediverse.locator("[data-lane-elsewhere]")).toContainText(
+      "isn’t on the Fediverse",
+    );
+    await expect(fediverse.locator("button[data-action=retry]")).toHaveCount(0);
   });
 
   test("the posted notice goes once the next post is being written", async ({ page }) => {

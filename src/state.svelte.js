@@ -4,6 +4,7 @@
 import { tick } from "svelte";
 import {
   activityKey,
+  addressNetwork,
   backendFor,
   can,
   forgetAccounts,
@@ -248,10 +249,14 @@ export const laneOf = (actor) => app.lanes[actor];
 
 /**
  * Whether an account couldn't open the link only because it lives on another network: its server found
- * nothing, no account of its network did either, and one elsewhere opened it.
+ * nothing (or couldn't load an address that is another network's), no account of its network did better,
+ * and one elsewhere opened it.
  */
 export function elsewhereOnly(account) {
-  if (!app.lanes[account.actor]?.problem?.notFound) return false;
+  const problem = app.lanes[account.actor]?.problem;
+  const owner = addressNetwork(app.resolvedFor);
+  const foreign = owner !== undefined && owner !== networkOf(account);
+  if (!problem?.notFound && !(problem?.unloaded && foreign)) return false;
   const opened = app.accounts.filter((each) => app.lanes[each.actor]?.status === "ready");
   return opened.length > 0 && opened.every((each) => networkOf(each) !== networkOf(account));
 }
@@ -1568,6 +1573,39 @@ export async function findPeople(query) {
       message: error instanceof Problem ? error.message : "The search didn’t work. Try again.",
     });
   }
+}
+
+/** Whether an account's network can be searched as a handle is typed. */
+export const suggestsPeople = (account) => backendFor(account)?.typeahead === true;
+
+/** People on an account's network matching `query`, for the suggestions under a handle's field. */
+export const suggestPeople = (actor, query, signal) =>
+  withSession(actor, (own, renew) =>
+    backendFor(own).people(own, query, renew, signal, { typing: true }),
+  );
+
+/**
+ * People to mention for what is typed in a writing box: searched on each network the words go to (the one
+ * account's for its own box or a reply), taking turns so none crowds out the others. A network that can't
+ * be searched, or fails, adds nothing.
+ */
+export async function suggestMentions(mode, actor, query, signal) {
+  const own = accountOf(actor) ?? (mode === "reply" ? replyAccount() : null);
+  const accounts = own ? [own] : app.accounts.filter((account) => postRow(account).on);
+  const searched = new Map();
+  for (const account of accounts) {
+    const { network, mentions, typeahead } = backendFor(account) ?? {};
+    // A handle that goes on with a server is only worth asking where such handles are written.
+    const fits = !query.includes("@") || mentions?.fits(`@${query}`);
+    if (typeahead && fits && !searched.has(network)) searched.set(network, account.actor);
+  }
+  const found = await Promise.all(
+    [...searched.values()].map((each) => suggestPeople(each, query, signal).catch(() => [])),
+  );
+  const turns = Array.from({ length: 5 }, (_, turn) => found.map((people) => people[turn])).flat();
+  return [
+    ...new Map(turns.filter(Boolean).map((person) => [person.handle, person])).values(),
+  ].slice(0, 5);
 }
 
 /** Uses a person found for the handle being replaced, and closes the dialog. */

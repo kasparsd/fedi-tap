@@ -26,7 +26,6 @@
     mentionHandle,
     mentionNote,
     mentionRows,
-    openFinder,
     onComposeInput,
     accountIssues,
     accountOver,
@@ -42,7 +41,6 @@
     setLanguage,
     setPostAccount,
     syncText,
-    setSwap,
     setVisibility,
     shrinkImage,
     visibilityChoices,
@@ -54,6 +52,8 @@
   import Avatar from "./Avatar.svelte";
   import BusyLabel from "./BusyLabel.svelte";
   import ImageThumb from "./ImageThumb.svelte";
+  import MentionField from "./MentionField.svelte";
+  import MentionTextarea from "./MentionTextarea.svelte";
   import Messages from "./Messages.svelte";
 
   let { mode } = $props();
@@ -239,15 +239,16 @@
     <legend>{reply ? "Write a reply" : "Write a post"}</legend>
     {#if contextual}<h3 class="group-label">{reply ? "Your reply" : "Your post"}</h3>{/if}
     <div class="box">
-      <textarea
+      <MentionTextarea
+        {mode}
         id="{mode}-text"
         name="text"
         aria-label={reply ? "Your reply" : "Your post"}
         aria-describedby="{mode}-count"
         placeholder={reply ? "Write your reply" : "What’s on your mind?"}
         value={draft.text}
-        oninput={(event) => onComposeInput(mode, event.currentTarget.value)}
-      ></textarea>
+        onwrite={(text) => onComposeInput(mode, text)}
+      />
 
       {@render imageList()}
 
@@ -332,14 +333,16 @@
             {/each}
             <!-- The same writing box, without the upload: locked to the post while kept in sync. -->
             <div class="box" data-synced={row.own ? undefined : ""}>
-              <textarea
+              <MentionTextarea
+                mode="post"
+                actor={account.actor}
                 id="post-text-{index}"
                 aria-label="Your post as @{account.handle}"
                 aria-describedby="post-count-{index}"
                 readonly={!row.own}
                 value={row.text}
-                oninput={(event) => setAccountText(account.actor, event.currentTarget.value)}
-              ></textarea>
+                onwrite={(text) => setAccountText(account.actor, text)}
+              />
               <div class="bar">
                 <div class="compose-tools">
                   <button
@@ -391,23 +394,7 @@
               </div>
             {/if}
             {#each swaps as swap (swap.handle)}
-              <div class="handle-swap" data-unresolved={swap.replacement ? undefined : ""}>
-                <label for="swap-{account.actor}-{swap.handle}">Mention {swap.handle} as</label>
-                <div class="field">
-                  <input
-                    id="swap-{account.actor}-{swap.handle}"
-                    type="text"
-                    autocapitalize="none"
-                    autocorrect="off"
-                    spellcheck="false"
-                    placeholder="{swap.example} or a link"
-                    value={swap.replacement}
-                    oninput={(event) => setSwap(account.actor, swap.handle, event.currentTarget.value)}
-                  >
-                  <button type="button" onclick={() => openFinder(account.actor, swap.handle)}>Find</button>
-                </div>
-                <button type="button" onclick={() => setSwap(account.actor, swap.handle, swap.handle)}>Keep as text</button>
-              </div>
+              <MentionField {account} {swap} />
             {/each}
             {#if row.own && swaps.length}<p class="quiet">Handles chosen here are put in when you sync.</p>{/if}
             {#if images.length && !takesImagesFor(account)}<p class="quiet">Text only: no image upload.</p>{/if}

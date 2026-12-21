@@ -16,6 +16,8 @@ export const mastodon = {
   composeText: statusText,
   undo,
   people,
+  /** Suggestions while typing ask only what the server already knows. */
+  typeahead: true,
   /** What this API offers beyond like, repost, reply and follow. */
   can: { bookmark: true, images: true },
   /** A handle here names a server after a second `@`; one with only dots is Bluesky's. */

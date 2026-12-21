@@ -158,6 +158,7 @@ async function openTarget(target, request) {
     throw response.status === 404 || response.status === 410
       ? linkNotFound(target, `HTTP ${response.status}`)
       : new Problem("Couldn’t open this link", "Your server couldn’t load it.", {
+          unloaded: true,
           steps:
             "Try again in a moment. If it keeps happening, the post may not be available to your server.",
           detail: `HTTP ${response.status}`,

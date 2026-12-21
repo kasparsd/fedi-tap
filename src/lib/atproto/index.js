@@ -32,6 +32,8 @@ export const atproto = {
   mentions: { fits: (handle) => !handle.slice(1).includes("@"), example: "@name.bsky.social" },
   /** Anyone can be searched for on the public AppView. */
   people: (_account, q, _renew, signal) => searchPeople(q, signal),
+  /** Its search is made for a query per keystroke, so people are suggested while a handle is typed. */
+  typeahead: true,
   /** Images go up as blobs; there are no bookmarks yet. */
   can: { bookmark: false, images: true },
   /** Everything on Bluesky is public. */
