@@ -19,6 +19,12 @@
     { n: "Mail", c: "#1c8bff", i: "tray" },
     { n: "Notes", c: "#ffcc00", i: "square.and.pencil" },
   ];
+  const macApps = [
+    { n: "Mail", c: "#1c8bff", i: "tray" },
+    { n: "Messages", c: "#34c759", i: "at" },
+    { n: "Notes", c: "#ffcc00", i: "square.and.pencil" },
+    { n: "Reminders", c: "#ff6a3d", i: "list.bullet" },
+  ];
   const actions = $derived(
     kind === "photos"
       ? ["Copy Photos", "Save to Files", "Duplicate", "Hide", "Add to Album"]
@@ -60,12 +66,12 @@
 
 {#snippet macmenu()}
   <div class="macmenu" role="menu" aria-label="Share">
-    {#each ["Mail", "Messages", "Notes", "Reminders"] as n}
-      <span class="mi" role="menuitem">{n}</span>
+    {#each macApps as a}
+      <span class="mi" role="menuitem"><span class="mt" style:background={a.c}><Icon name={a.i} size="0.95em" /></span>{a.n}</span>
     {/each}
-    <button class="mi hot" role="menuitem" onclick={onchoose}><Mark size="1.2em" /> FediTap</button>
+    <button class="mi hot" role="menuitem" onclick={onchoose}><span class="mt app"><AppIcon size="1.6em" radius="24%" /></span>FediTap</button>
     <hr />
-    <span class="mi" role="menuitem">Edit Extensions…</span>
+    <span class="mi" role="menuitem"><span class="mt none"></span>Edit Extensions…</span>
   </div>
 {/snippet}
 
@@ -206,11 +212,12 @@
     padding-bottom: 1em;
   }
   .pop.mac {
-    top: 3.4em;
-    width: 12em;
+    top: 3.5em;
+    right: 4.6em;
+    width: 14em;
     padding: 0.3em;
-    border-radius: 0.7em;
-    background: var(--glass-strong);
+    border-radius: 0.8em;
+    background: var(--menu);
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
   }
@@ -219,7 +226,11 @@
     flex-direction: column;
   }
   .mi {
-    padding: 0.3em 0.8em;
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    min-height: 2.1em;
+    padding: 0.15em 0.6em;
     border: 0;
     background: transparent;
     border-radius: 0.35em;
@@ -227,10 +238,25 @@
     font: inherit;
     color: var(--label);
   }
-  .mi.hot:hover,
-  .mi.hot:focus-visible {
+  .mi:hover,
+  .mi:focus-visible {
     background: var(--tint);
     color: #fff;
+  }
+  .mt {
+    width: 1.6em;
+    height: 1.6em;
+    border-radius: 0.4em;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    flex: none;
+  }
+  .mt.app {
+    background: none;
+  }
+  .mt.none {
+    background: none;
   }
   hr {
     border: 0;

@@ -142,6 +142,78 @@
     background: var(--tint);
     color: var(--on-tint);
   }
+  /* Pointer hover (iPad pointer, Mac): a soft overlay; touch screens never show it. */
+  .btn:hover:not(:disabled):not(.glass):not(.glassProminent) {
+    box-shadow: inset 0 0 0 99em var(--hover);
+  }
+  .glass:hover:not(:disabled),
+  .glassProminent:hover:not(:disabled) {
+    filter: brightness(0.97) saturate(1.1);
+  }
+  /* macOS: push buttons (NSButton .rounded), default button in the accent colour, glass toolbar items. */
+  :global([data-idiom="mac"]) .btn {
+    padding: 0 0.85em;
+    font-weight: 400;
+    min-height: 1.85em;
+    border-radius: 0.5em;
+    color: var(--label);
+  }
+  :global([data-idiom="mac"]) .btn.bordered {
+    background: var(--push);
+    box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.18), inset 0 0 0 0.5px var(--push-edge);
+  }
+  :global([data-idiom="mac"]) .btn.bordered:hover:not(:disabled) {
+    box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.18), inset 0 0 0 0.5px var(--push-edge), inset 0 0 0 99em var(--hover);
+  }
+  :global([data-idiom="mac"]) .btn.borderedProminent,
+  :global([data-idiom="mac"]) .btn.glassProminent {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 82%, #fff), var(--tint));
+    color: #fff;
+    font-weight: 500;
+    box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.25), inset 0 0.5px 0 rgba(255, 255, 255, 0.4);
+  }
+  :global([data-idiom="mac"]) .btn.glass {
+    border-radius: 2em;
+    min-height: 2em;
+    padding: 0 0.9em;
+    color: var(--label);
+    font-weight: 400;
+  }
+  :global([data-idiom="mac"]) .btn.glassProminent {
+    border-radius: 2em;
+  }
+  :global([data-idiom="mac"]) .btn.icon-only {
+    width: 2em;
+    padding: 0;
+  }
+  :global([data-idiom="mac"]) .btn.glass.icon-only {
+    width: 2.2em;
+    min-height: 2.2em;
+  }
+  :global([data-idiom="mac"]) .btn.plain {
+    padding: 0 0.5em;
+    color: var(--tint);
+  }
+  :global([data-idiom="mac"]) .btn.plain.label-tone {
+    color: var(--label);
+  }
+  :global([data-idiom="mac"]) .btn.plain:hover:not(:disabled) {
+    background: var(--hover);
+    box-shadow: none;
+  }
+  :global([data-idiom="mac"]) .btn:active:not(:disabled) {
+    transform: none;
+  }
+  :global([data-idiom="mac"]) .btn.small {
+    min-height: 1.6em;
+    font-size: 0.92em;
+  }
+  :global([data-idiom="mac"]) .btn.destructive {
+    color: var(--red);
+  }
+  :global([data-idiom="mac"]) .btn.destructive.borderedProminent {
+    color: #fff;
+  }
   .spin {
     animation: spin 0.9s linear infinite;
   }

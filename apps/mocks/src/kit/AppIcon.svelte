@@ -10,8 +10,8 @@
 </script>
 
 <span class="ai" style:width={size} style:height={size} style:border-radius={radius} aria-hidden="true">
-  <img class="l" src="{base}icons/app-icon-default.png" alt="" onerror={hide} />
-  <img class="d" src="{base}icons/app-icon-dark.png" alt="" onerror={hide} />
+  <img class="l" src="{base}icons/app-icon-default-180.png" alt="" onerror={hide} />
+  <img class="d" src="{base}icons/app-icon-dark-180.png" alt="" onerror={hide} />
 </span>
 
 <style>

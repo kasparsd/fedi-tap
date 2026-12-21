@@ -22,7 +22,7 @@
   const oia = $derived(w.ui.openInApp);
 </script>
 
-<Sheet detent="large" label="FediTap" onclose={() => w.requestClose()}>
+<Sheet detent="large" label="FediTap" popover onclose={() => w.requestClose()}>
   {#if view !== "target"}
     <Composer draft={w.extDraft} where="ext" chrome="sheet" oncancel={() => (w.ui.extView = "target")} />
   {:else}

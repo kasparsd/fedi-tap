@@ -8,6 +8,7 @@
   import Button from "../kit/Button.svelte";
   import Icon from "../kit/Icon.svelte";
   import List from "../kit/List.svelte";
+  import MenuPanel from "../kit/MenuPanel.svelte";
   import NavigationBar from "../kit/NavigationBar.svelte";
   import Row from "../kit/Row.svelte";
   import Section from "../kit/Section.svelte";
@@ -15,6 +16,22 @@
 
   const w = useWorld();
   const kind = $derived(w.ui.system);
+  const serviceItems = $derived(
+    /** @type {import('../kit/MenuPanel.svelte').MenuItem[]} */ ([
+      { label: "Look Up “Software that waits…”" },
+      { label: "Translate" },
+      { label: "Copy" },
+      { divider: true },
+      {
+        label: "Services",
+        open: true,
+        sub: [
+          { label: "Open in FediTap", disabled: !w.ui.selectedLink, hot: !!w.ui.selectedLink, onselect: () => w.openLinkInApp("post") },
+          { label: "Write a post with FediTap", hot: !w.ui.selectedLink, onselect: () => w.openWriteSelection() },
+        ],
+      },
+    ]),
+  );
   const actions = [
     { n: "Open in FediTap", s: "Show a link in the app", i: "arrow.up.forward.app" },
     { n: "Like", s: "Like a post as an account", i: "heart" },
@@ -25,6 +42,21 @@
   ];
 </script>
 
+{#if kind === "macservices"}
+  <!-- Selected text in Safari: right-click › Services. The page is Safari's window behind. -->
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="away" onclick={() => (w.ui.system = null)}></div>
+  <div class="menu"><MenuPanel inline items={serviceItems} label="Page" onclose={() => (w.ui.system = null)} /></div>
+{:else if kind === "weblink"}
+  <Alert
+    title="Do you want to allow this page to open “FediTap”?"
+    message="web+fediverse://social.example/@noor/114820345 is opened with FediTap, which can then act on that post."
+    actions={[
+      { label: "Allow", preferred: true, onclick: () => { w.ui.system = null; w.ui.host = "feditap"; w.ui.app.tab = "open"; w.ui.app.main = "open"; w.ui.app.openTarget = "post"; w.ui.shareTarget = "post"; } },
+      { label: "Cancel", role: "cancel", onclick: () => (w.ui.system = null) },
+    ]}
+  />
+{:else}
 <div class="sys">
   {#if kind === "shortcuts-list"}
     <NavigationBar title="FediTap" large>
@@ -80,27 +112,9 @@
         <Row title="Camera" icon="photo" iconTint="#8e8e93" />
       </Section>
     </List>
-  {:else if kind === "macservices"}
-    <div class="mac"><WebPage targetId="article" /></div>
-    <div class="menu" role="menu" aria-label="Services">
-      <span class="mi">Look Up “Software that waits…”</span>
-      <span class="mi">Translate</span>
-      <hr />
-      <span class="mi head">Services</span>
-      <button class="mi hot" role="menuitem" onclick={() => w.openWriteSelection()}>Write a post with FediTap</button>
-    </div>
-  {:else if kind === "weblink"}
-    <div class="mac"><WebPage targetId="article" /></div>
-    <Alert
-      title="Open “FediTap”?"
-      message="A website wants to open web+fediverse://social.example/@noor/114820345 with FediTap."
-      actions={[
-        { label: "Cancel", role: "cancel", onclick: () => (w.ui.system = null) },
-        { label: "Open FediTap", preferred: true, onclick: () => { w.ui.system = null; w.ui.host = "feditap"; w.ui.app.tab = "open"; w.ui.app.openTarget = "post"; w.ui.shareTarget = "post"; } },
-      ]}
-    />
   {/if}
 </div>
+{/if}
 
 <style>
   .sys {
@@ -168,9 +182,10 @@
     display: grid;
     place-items: center;
   }
-  .mac {
+  .away {
     position: absolute;
     inset: 0;
+    z-index: 19;
   }
   .menu {
     position: absolute;
@@ -179,7 +194,7 @@
     width: 17em;
     padding: 0.3em;
     border-radius: 0.7em;
-    background: var(--glass-strong);
+    background: var(--menu);
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3), inset 0 0 0 0.5px var(--glass-edge);
@@ -187,27 +202,10 @@
     flex-direction: column;
     z-index: 20;
   }
-  .mi {
-    padding: 0.28em 0.8em;
-    border: 0;
+  .menu :global(.panel) {
+    padding: 0;
     background: none;
-    text-align: left;
-    font: inherit;
-    border-radius: 0.35em;
-    color: var(--label);
-  }
-  .mi.head {
-    color: var(--label2);
-    font-size: 0.85em;
-  }
-  .mi.hot:hover,
-  .mi.hot:focus-visible {
-    background: var(--tint);
-    color: #fff;
-  }
-  hr {
-    border: 0;
-    border-top: 0.5px solid var(--sep);
-    margin: 0.25em 0;
+    box-shadow: none;
+    backdrop-filter: none;
   }
 </style>

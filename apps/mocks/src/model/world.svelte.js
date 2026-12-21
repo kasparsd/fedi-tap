@@ -68,7 +68,9 @@ const freshUi = () => ({
   /** Sign-in: system alert, then the server's browser page. */
   auth: /** @type {null|{ stage: 'alert'|'browser'|'finishing', host: string, accountId: string }} */ (null),
   app: {
-    tab: /** @type {'open'|'post'|'accounts'|'settings'} */ ("open"),
+    tab: /** @type {'open'|'post'|'recent'|'accounts'|'settings'} */ ("open"),
+    /** Mac: the destination the main window shows while the Settings window is in front. */
+    main: /** @type {'open'|'post'|'recent'} */ ("open"),
     /** First launch pages. */
     onboarding: /** @type {null|'welcome'|'connect'|'enable'} */ (null),
     sheet: /** @type {null|'accounts'|'connect'|'confirmRemove'|'drafts'} */ (null),
@@ -80,6 +82,14 @@ const freshUi = () => ({
     field: "",
     removeId: /** @type {null|string} */ (null),
   },
+  /** iPad: one app full screen, or Safari and FediTap side by side (Split View). */
+  layout: /** @type {'full'|'split'} */ ("full"),
+  /** iPad: a link is being dragged from Safari (a drop onto the composer adds it). */
+  dragging: false,
+  /** iPad: the keyboard shortcut overlay held open with ⌘. */
+  shortcuts: false,
+  /** Mac: which menu-bar menu is open, which submenu, and the page context menu's Services submenu. */
+  mac: { menu: "", sub: "", ctxSub: "" },
   /** Which action's long-press menu is open (post card). */
   actionMenu: /** @type {null|'like'|'repost'|'bookmark'|'reply'|'follow'} */ (null),
   /** The composer's From list. */
@@ -93,6 +103,8 @@ const freshUi = () => ({
   sx: { popup: false, menu: false, context: false, perm: false, checking: false, weblink: false },
   /** Text selected on the Safari page (article quote). */
   selection: false,
+  /** The selected text is a link (Services › Open in FediTap applies). */
+  selectedLink: false,
   /** Prefill for Connect after a failed attempt. */
   connectError: /** @type {null|{ kind: 'notfound'|'unsupported'|'denied'|'offline', host: string }} */ (null),
   connectField: "",
@@ -400,6 +412,52 @@ export class World {
     else this.ui.app.sheet = "compose";
   }
 
+  /** A link dropped on the composer (iPad Split View drag and drop, Mac drag onto the window). @param {string} id */
+  dropLink(id) {
+    const t = TARGETS[id];
+    this.ui.dragging = false;
+    this.ui.app.tab = "post";
+    this.appDraft = { ...emptyDraft(), from: [this.active?.id ?? ""], mode: "link", visibility: this.defaults.visibility, language: this.defaults.language, link: t?.url ?? "", mention: t?.creator ?? "" };
+  }
+
+  // ---- Mac windows and menus ---------------------------------------------------------------
+
+  /** FediTap › Settings… (⌘,): the Settings window on a pane. @param {'accounts'|'general'|'safari'|'about'} pane */
+  macSettings(pane) {
+    this.ui.host = "feditap";
+    this.ui.app.onboarding = null;
+    this.ui.mac.menu = "";
+    this.ui.app.tab = pane === "accounts" ? "accounts" : "settings";
+    this.ui.app.route = pane === "about" ? "about" : pane === "safari" ? "safari" : null;
+  }
+
+  /** File › New Post (⌘N). */
+  macNewPost() {
+    this.ui.host = "feditap";
+    this.ui.mac.menu = "";
+    this.ui.app.tab = "post";
+    this.ui.app.main = "post";
+  }
+
+  /** File › Open Link… (⌘O). */
+  macOpenLink() {
+    this.ui.host = "feditap";
+    this.ui.mac.menu = "";
+    this.ui.app.tab = "open";
+    this.ui.app.main = "open";
+  }
+
+  /** Mac Services › Open in FediTap: the selected link opens in the app. @param {string} id */
+  openLinkInApp(id) {
+    this.ui.system = null;
+    this.ui.host = "feditap";
+    this.ui.app.tab = "open";
+    this.ui.app.main = "open";
+    this.ui.app.openTarget = id;
+    this.ui.shareTarget = id;
+    this.loadShared();
+  }
+
   /** Mac Services: selected text from the page becomes a post. */
   openWriteSelection() {
     this.ui.system = null;
@@ -451,8 +509,23 @@ export class World {
   /** The smallest character limit among the chosen accounts, and the server that sets it. @param {ReturnType<typeof emptyDraft>} draft */
   strictLimit(draft) {
     const list = this.fromAccounts(draft);
-    const min = list.reduce((a, b) => (b.limit < a.limit ? b : a), list[0]);
-    return { limit: min?.limit ?? 500, server: min?.server ?? "", several: list.length > 1 };
+    // Each server counts its own way (see countFor); the strictest is the one with the least room left.
+    const worst = list.reduce((a, b) => (b.limit - this.countFor(draft, b) < a.limit - this.countFor(draft, a) ? b : a), list[0]);
+    return { limit: worst?.limit ?? 500, used: worst ? this.countFor(draft, worst) : draft.text.length, server: worst?.server ?? "", several: list.length > 1 };
+  }
+
+  /**
+   * Characters the post uses on one account's server. Mastodon-API servers count a link as 23 characters and a
+   * mention as the user name only; elsewhere every character counts. The quote (in quotation marks) and the link
+   * the post will end with are counted too.
+   * @param {ReturnType<typeof emptyDraft>} draft @param {import('./fixtures.js').Account} acct
+   */
+  countFor(draft, acct) {
+    const quote = draft.quote ? draft.quote.length + 4 : 0;
+    const link = draft.mode === "link" && draft.link ? 1 + (acct.api === "mastodon" ? 23 : draft.link.length) : 0;
+    let text = draft.text;
+    if (acct.api === "mastodon") text = text.replace(/https?:\/\/\S+/g, "x".repeat(23)).replace(/(^|\s)@([\w.-]+)@[\w.-]+/g, "$1@$2");
+    return text.length + quote + link;
   }
 
   /** What a chosen account can't do, said under the From row. @param {ReturnType<typeof emptyDraft>} draft */

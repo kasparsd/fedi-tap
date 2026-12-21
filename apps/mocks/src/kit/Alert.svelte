@@ -3,6 +3,7 @@
   // `style="alert"` is the centred system alert; `style="dialog"` is the bottom action sheet on iPhone
   // (a popover on iPad and Mac, drawn here as the centred card).
   import { useDevice } from "../devices/context.js";
+  import AppIcon from "./AppIcon.svelte";
 
   /**
    * @type {{
@@ -21,7 +22,23 @@
 <div class="layer" class:sheetLike role="presentation">
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="scrim" onclick={onclose}></div>
-  {#if sheetLike}
+  {#if d.idiom === "mac"}
+    <!-- macOS: a sheet attached to the window; app icon at the left, stacked push buttons, default in the accent colour. -->
+    <div class="macalert" role="alertdialog" aria-label={title} aria-describedby="alert-msg">
+      <div class="mrow">
+        <AppIcon size="3.6em" />
+        <div class="mtext">
+          <strong>{title}</strong>
+          {#if message}<span id="alert-msg">{message}</span>{/if}
+        </div>
+      </div>
+      <div class="mbtns">
+        {#each [...actions.filter((a) => a.role !== "cancel"), ...actions.filter((a) => a.role === "cancel")] as a}
+          <button class="mbtn" class:def={a.preferred || (!a.role && a === actions[0] && !actions.some((x) => x.preferred))} class:destructive={a.role === "destructive"} onclick={() => { a.onclick?.(); }}>{a.label}</button>
+        {/each}
+      </div>
+    </div>
+  {:else if sheetLike}
     <div class="stack" role="alertdialog" aria-label={title}>
       <div class="card">
         <div class="head"><strong>{title}</strong>{#if message}<span>{message}</span>{/if}</div>
@@ -53,6 +70,64 @@
     z-index: 80;
     display: grid;
     place-items: center;
+  }
+  .layer:has(.macalert) {
+    place-items: start center;
+  }
+  .macalert {
+    position: relative;
+    width: 24em;
+    padding: 1.3em 1.4em 1.2em;
+    box-sizing: border-box;
+    border-radius: 0 0 1.1em 1.1em;
+    background: var(--menu);
+    -webkit-backdrop-filter: blur(40px) saturate(190%);
+    backdrop-filter: blur(40px) saturate(190%);
+    box-shadow: 0 16px 50px rgba(0, 0, 0, 0.35), inset 0 0 0 0.5px var(--glass-edge);
+  }
+  .mrow {
+    display: flex;
+    gap: 1em;
+    align-items: flex-start;
+  }
+  .mtext {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35em;
+    min-width: 0;
+  }
+  .mtext strong {
+    font-size: 1.05em;
+  }
+  .mtext span {
+    font-size: 0.92em;
+    color: var(--label2);
+  }
+  .mbtns {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5em;
+    margin-top: 1.1em;
+  }
+  .mbtn {
+    min-height: 2em;
+    border: 0;
+    border-radius: 0.55em;
+    background: var(--push);
+    color: var(--label);
+    font: inherit;
+    box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.18), inset 0 0 0 0.5px var(--push-edge);
+  }
+  .mbtn.def {
+    background: var(--tint);
+    color: #fff;
+    font-weight: 500;
+  }
+  .mbtn.destructive {
+    color: var(--red);
+  }
+  .mbtn:hover {
+    filter: brightness(0.96);
   }
   .layer.sheetLike {
     place-items: end center;

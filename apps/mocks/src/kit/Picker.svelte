@@ -61,6 +61,23 @@
     gap: 0.35em;
     color: var(--tint);
   }
+  :global([data-idiom="mac"]) .v {
+    padding: 0.15em 0.35em 0.15em 0.7em;
+    border-radius: 0.45em;
+    background: var(--push);
+    color: var(--label);
+    box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.18), inset 0 0 0 0.5px var(--push-edge);
+  }
+  :global([data-idiom="mac"]) .v :global(svg) {
+    color: var(--label2);
+  }
+  :global([data-idiom="mac"]) .picker:hover .v {
+    box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.18), inset 0 0 0 0.5px var(--push-edge), inset 0 0 0 99em var(--hover);
+  }
+  :global([data-idiom="mac"]) .picker.inline {
+    border-radius: 0.45em;
+    min-height: 1.85em;
+  }
   .inline .v {
     color: var(--label);
   }

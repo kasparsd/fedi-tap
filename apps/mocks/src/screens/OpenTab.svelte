@@ -2,7 +2,8 @@
   // Open a link: paste a Fediverse link and react to it in the app, plus Recent: what you posted and did from
   // this device. After sign-in from the Share sheet, it opens on the same link.
   // SwiftUI: NavigationStack { List { TextField + Button ; Section("Recent") } } with NavigationLink to TargetView.
-  import { useWorld } from "../devices/context.js";
+  import { useDevice, useWorld } from "../devices/context.js";
+  import RecentList from "./RecentList.svelte";
   import { TARGETS } from "../model/fixtures.js";
   import Avatar from "../kit/Avatar.svelte";
   import Button from "../kit/Button.svelte";
@@ -16,6 +17,7 @@
   import TargetView from "./TargetView.svelte";
 
   const w = useWorld();
+  const d = useDevice();
   const open = $derived(w.ui.app.openTarget);
 
   function openField() {
@@ -48,20 +50,7 @@
           </div>
         </div>
       </Section>
-      <Section header="Recent">
-        {#each w.outbox.slice(0, 5) as o}
-          {@const a = w.account(o.accountId)}
-          {#if a}
-            <Row title={o.text} subtitle={o.pending ? "Waiting · closed before it finished" : `${w.full(a)} · ${o.time}`}>
-              {#snippet leading()}<Avatar name={a.name} hue={a.hue} size="2em" />{/snippet}
-              {#snippet trailing()}{#if o.pending}<Button variant="bordered" size="small" onclick={() => w.finishPending(o.id)}>Finish</Button>{/if}{/snippet}
-            </Row>
-          {/if}
-        {/each}
-        {#if !w.outbox.length}
-          <ContentUnavailable icon="clock" title="Nothing yet" description="What you like, repost, follow or post from this device shows up here." />
-        {/if}
-      </Section>
+      {#if d.sizeClass === "compact"}<RecentList />{/if}
     </List>
   {/if}
 </div>

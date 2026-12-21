@@ -54,6 +54,9 @@
   .action:active:not(:disabled) {
     background: var(--fill);
   }
+  .action:hover:not(:disabled) {
+    background: var(--hover);
+  }
   .action:disabled {
     opacity: 0.4;
   }
@@ -81,6 +84,9 @@
   .value {
     color: var(--label2);
     text-align: right;
+  }
+  :global([data-idiom="mac"]) .row {
+    padding: 0.35em 1em;
   }
   .chev,
   .check {

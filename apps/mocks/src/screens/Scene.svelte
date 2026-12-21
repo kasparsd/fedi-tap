@@ -7,12 +7,12 @@
   import AuthSession from "../kit/AuthSession.svelte";
   import SystemShareSheet from "../kit/SystemShareSheet.svelte";
   import AppHome from "./AppHome.svelte";
-  import AppWindow from "./AppWindow.svelte";
   import HomeHost from "./HomeHost.svelte";
   import Onboarding from "./Onboarding.svelte";
   import PhotosHost from "./PhotosHost.svelte";
   import SafariHost from "./SafariHost.svelte";
   import ShareExtension from "./ShareExtension.svelte";
+  import SplitScene from "./SplitScene.svelte";
   import SystemHost from "./SystemHost.svelte";
 
   const w = useWorld();
@@ -23,16 +23,8 @@
   const authHandle = $derived(w.account(ui.auth?.accountId ?? "")?.handle ?? "mira");
 </script>
 
-{#snippet content()}
-  {#if ui.host === "safari"}<SafariHost />
-  {:else if ui.host === "photos"}<PhotosHost />
-  {:else if ui.host === "feditap"}
-    {#if ui.app.onboarding}<Onboarding />{:else}<AppHome />{/if}
-  {:else if ui.host === "shortcuts"}<SystemHost />
-  {:else if ui.host === "actionbutton"}<SystemHost />
-  {:else}<HomeHost />{/if}
-
-  {#if ui.system && ui.host !== "shortcuts" && ui.host !== "actionbutton"}<SystemHost />{/if}
+{#snippet overlays()}
+  {#if d.idiom === "mac" && ui.system}<SystemHost />{/if}
 
   {#if ui.share === "system"}
     <SystemShareSheet
@@ -71,8 +63,23 @@
   {/if}
 {/snippet}
 
+{#snippet host()}
+  {#if ui.host === "safari"}<SafariHost {overlays} />
+  {:else if ui.host === "photos"}<PhotosHost />
+  {:else if ui.host === "feditap"}
+    {#if ui.app.onboarding && d.idiom !== "mac"}<Onboarding />{:else}<AppHome {overlays} />{/if}
+  {:else if ui.host === "shortcuts"}<SystemHost />
+  {:else if ui.host === "actionbutton"}<SystemHost />
+  {:else}<HomeHost />{/if}
+
+  {#if d.idiom !== "mac" && ui.system && ui.host !== "shortcuts" && ui.host !== "actionbutton"}<SystemHost />{/if}
+{/snippet}
+
 {#if d.idiom === "mac"}
-  <AppWindow title="FediTap">{@render content()}</AppWindow>
+  {@render host()}
+{:else if d.device === "ipad" && ui.layout === "split"}
+  <SplitScene {overlays} />
 {:else}
-  {@render content()}
+  {@render host()}
+  {@render overlays()}
 {/if}

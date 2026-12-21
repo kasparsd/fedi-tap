@@ -49,7 +49,6 @@
   });
 
   const scale = $derived(DT[dt]);
-  const appName = $derived(w.ui.host === "feditap" ? "FediTap" : w.ui.host === "photos" ? "Photos" : "Safari");
 </script>
 
 {#if device === "iphone"}
@@ -57,5 +56,5 @@
 {:else if device === "ipad"}
   <IPad {theme} {scale}><Scene /></IPad>
 {:else}
-  <Mac {theme} {scale} {appName}><Scene /></Mac>
+  <Mac {theme}><Scene /></Mac>
 {/if}

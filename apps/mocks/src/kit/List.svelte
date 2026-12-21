@@ -2,12 +2,20 @@
   // SwiftUI: List { Section { … } } with .listStyle(.insetGrouped). Scrolls; the grouped
   // background fills behind translucent bars (use as the scrolling body of a screen).
   /** @type {{ children?: import('svelte').Snippet, label?: string }} */
+  import { useDevice } from "../devices/context.js";
   let { children, label = "" } = $props();
+  const d = useDevice();
 </script>
 
-<div class="list" role="group" aria-label={label || undefined}>{@render children?.()}</div>
+<!-- On wide windows the content keeps a readable column instead of stretching edge to edge. -->
+<div class="list" class:readable={d.sizeClass === "regular"} role="group" aria-label={label || undefined}>{@render children?.()}</div>
 
 <style>
+  .list.readable > :global(*) {
+    max-width: 46em;
+    margin-left: auto;
+    margin-right: auto;
+  }
   .list {
     flex: 1;
     min-height: 0;

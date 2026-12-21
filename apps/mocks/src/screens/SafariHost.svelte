@@ -12,9 +12,12 @@
   import NavigationBar from "../kit/NavigationBar.svelte";
   import SafariPopup from "./SafariPopup.svelte";
   import SxIcon from "./SxIcon.svelte";
+  import SafariMac from "./SafariMac.svelte";
   import WebPage from "./WebPage.svelte";
   import { iconState } from "./sx.js";
 
+  /** @type {{ overlays?: import('svelte').Snippet }} */
+  let { overlays } = $props();
   const w = useWorld();
   const d = useDevice();
   const t = $derived(w.target(w.ui.hostTarget));
@@ -30,6 +33,9 @@
   };
 </script>
 
+{#if d.idiom === "mac"}
+  <SafariMac {overlays} />
+{:else}
 <div class="safari" class:top={d.sizeClass === "regular"}>
   {#if d.sizeClass === "regular"}
     <div class="toolbar">
@@ -96,6 +102,7 @@
     {/if}
   {/if}
 </div>
+{/if}
 
 <style>
   .safari {

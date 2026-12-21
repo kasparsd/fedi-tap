@@ -81,4 +81,7 @@
     gap: 0.6em;
     margin: 0 var(--inset);
   }
+  :global([data-idiom="mac"]) .row {
+    grid-template-columns: repeat(auto-fit, minmax(6.4em, 1fr));
+  }
 </style>

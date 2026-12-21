@@ -14,14 +14,10 @@
 <header class="nav" class:sheet class:large>
   <div class="bar">
     <div class="side lead">{@render leading?.()}</div>
-    {#if !large}
-      <div class="center">
-        <h1 class="inline-title">{title}</h1>
-        {#if subtitle}<div class="subtitle">{subtitle}</div>{/if}
-      </div>
-    {:else}
-      <div class="center"></div>
-    {/if}
+    <div class="center">
+      <h1 class="inline-title">{title}</h1>
+      {#if subtitle}<div class="subtitle">{subtitle}</div>{/if}
+    </div>
     <div class="side trail">{@render trailing?.()}</div>
   </div>
   {#if large}<h1 class="large-title">{title}</h1>{/if}
@@ -78,10 +74,47 @@
   .accessory {
     padding: 0 var(--inset) 0.5em;
   }
+  :global([data-idiom="touch"]) .large .center {
+    visibility: hidden;
+  }
+  /* macOS: the navigation title is the window toolbar's title, left aligned next to the leading items; a
+     sheet keeps the centred title. Large titles do not exist on the Mac. */
   :global([data-idiom="mac"]) .nav {
     padding-top: 0;
   }
   :global([data-idiom="mac"]) .large-title {
-    font-size: 1.6em;
+    display: none;
+  }
+  :global([data-idiom="mac"]) .bar {
+    min-height: 3.5em;
+    padding: 0.35em 0.9em;
+    grid-template-columns: auto 1fr auto;
+  }
+  :global([data-idiom="mac"]) .center {
+    text-align: left;
+    display: flex;
+    align-items: baseline;
+    gap: 0.6em;
+    padding-left: 0.3em;
+  }
+  :global([data-idiom="mac"]) .inline-title {
+    font-size: 1.15em;
+    font-weight: 700;
+  }
+  :global([data-idiom="mac"]) .subtitle {
+    font-size: 0.92em;
+  }
+  :global([data-idiom="mac"]) .nav.sheet .bar {
+    grid-template-columns: 1fr auto 1fr;
+    min-height: 3em;
+  }
+  :global([data-idiom="mac"]) .nav.sheet .center {
+    display: block;
+    text-align: center;
+    padding: 0;
+  }
+  :global([data-idiom="mac"]) .nav.sheet .inline-title {
+    font-size: 1em;
+    font-weight: 600;
   }
 </style>

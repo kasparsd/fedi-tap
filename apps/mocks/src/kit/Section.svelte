@@ -37,6 +37,26 @@
     right: 0;
     border-top: 0.5px solid var(--sep);
   }
+  .group > :global(.row:first-child) {
+    border-top-left-radius: var(--radius-card);
+    border-top-right-radius: var(--radius-card);
+  }
+  .group > :global(.row:last-child) {
+    border-bottom-left-radius: var(--radius-card);
+    border-bottom-right-radius: var(--radius-card);
+  }
+  :global([data-idiom="mac"]) .header {
+    text-transform: none;
+    font-weight: 600;
+    font-size: 0.92em;
+    padding: 0 calc(var(--inset) + 0.3em);
+  }
+  :global([data-idiom="mac"]) .footer {
+    padding: 0 calc(var(--inset) + 0.3em);
+  }
+  :global([data-idiom="mac"]) .group {
+    box-shadow: 0 0 0 0.5px var(--sep);
+  }
   .footer {
     margin: 0.5em 0 0;
     padding: 0 calc(var(--inset) + 0.9em);

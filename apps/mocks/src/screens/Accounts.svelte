@@ -14,6 +14,8 @@
   import Row from "../kit/Row.svelte";
   import Section from "../kit/Section.svelte";
 
+  /** @type {{ pane?: boolean }} */
+  let { pane = false } = $props();
   const w = useWorld();
   const remove = $derived(w.ui.app.removeId ? w.account(w.ui.app.removeId) : null);
   /** @param {import('../model/fixtures.js').Account} a */
@@ -21,11 +23,13 @@
 </script>
 
 <div class="acc">
-  <NavigationBar title="Accounts" large>
-    {#snippet trailing()}
-      <Button variant="glass" tone="label" iconOnly icon="plus" label="Add account" onclick={() => (w.ui.app.sheet = "connect")} />
-    {/snippet}
-  </NavigationBar>
+  {#if !pane}
+    <NavigationBar title="Accounts" large>
+      {#snippet trailing()}
+        <Button variant="glass" tone="label" iconOnly icon="plus" label="Add account" onclick={() => (w.ui.app.sheet = "connect")} />
+      {/snippet}
+    </NavigationBar>
+  {/if}
   <List label="Accounts">
     <Section header="On this {w.deviceName}" footer={w.here.length > 1 ? "The current account is used for one-tap actions. Press and hold an action to use another." : ""}>
       {#each w.here as a}

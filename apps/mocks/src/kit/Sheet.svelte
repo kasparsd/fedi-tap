@@ -4,8 +4,8 @@
   // Compact: bottom sheet. Regular + touch: centred form sheet. Mac: window-attached sheet from the title bar.
   import { useDevice } from "../devices/context.js";
 
-  /** @type {{ detent?: 'medium'|'large'|'fit', onclose?: () => void, grabber?: boolean, label?: string, children?: import('svelte').Snippet, dim?: boolean }} */
-  let { detent = "large", onclose, grabber = true, label = "Sheet", children, dim = true } = $props();
+  /** @type {{ detent?: 'medium'|'large'|'fit', onclose?: () => void, grabber?: boolean, label?: string, children?: import('svelte').Snippet, dim?: boolean, popover?: boolean }} */
+  let { detent = "large", onclose, grabber = true, label = "Sheet", children, dim = true, popover = false } = $props();
   const d = useDevice();
 
   /** @param {KeyboardEvent} e */
@@ -16,13 +16,14 @@
 
 <svelte:window onkeydown={onkey} />
 
-<div class="layer" class:dim>
+<div class="layer" class:dim={dim && !(popover && d.idiom === "mac")}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="scrim" onclick={onclose}></div>
   <div
     class="sheet {detent}"
     class:form={d.sizeClass === "regular" && d.idiom === "touch"}
-    class:macsheet={d.idiom === "mac"}
+    class:macsheet={d.idiom === "mac" && !popover}
+    class:macpop={d.idiom === "mac" && popover}
     role="dialog"
     aria-modal="true"
     aria-label={label}
@@ -30,6 +31,7 @@
     {#if grabber && d.sizeClass === "compact"}<div class="grabber" aria-hidden="true"></div>{/if}
     {@render children?.()}
   </div>
+  {#if popover && d.idiom === "mac"}<div class="arrow" aria-hidden="true"></div>{/if}
 </div>
 
 <style>
@@ -100,6 +102,7 @@
   }
   /* Mac: attached sheet */
   .macsheet {
+    background: var(--sheet);
     width: 32em;
     max-width: calc(100% - 2em);
     height: auto;
@@ -116,6 +119,35 @@
   .macsheet.large,
   .macsheet.medium {
     height: 34em;
+  }
+  /* Mac popover (Share extension, anchored under the toolbar's Share button, with an arrow) */
+  .macpop {
+    position: absolute;
+    top: 3.9em;
+    right: 5.2em;
+    width: 29em;
+    height: 38em;
+    max-height: calc(100% - 5em);
+    margin: 0;
+    border-radius: 0.9em;
+    padding-bottom: 0;
+    box-shadow: 0 14px 50px rgba(0, 0, 0, 0.34), 0 0 0 0.5px var(--sep);
+  }
+  .arrow {
+    position: absolute;
+    z-index: 41;
+    top: 3.45em;
+    right: 7.4em;
+    width: 0.9em;
+    height: 0.9em;
+    background: var(--sheet);
+    transform: rotate(45deg);
+    border-radius: 0.15em 0 0 0;
+    box-shadow: -0.5px -0.5px 0 var(--sep);
+    pointer-events: none;
+  }
+  .layer:has(.macpop) {
+    justify-content: flex-start;
   }
   @keyframes rise {
     from {

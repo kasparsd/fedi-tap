@@ -30,7 +30,7 @@
     border-radius: 0.5em;
     background: transparent;
     font: inherit;
-    color: var(--label3);
+    color: var(--label2);
     display: grid;
     place-items: center;
   }

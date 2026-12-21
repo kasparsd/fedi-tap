@@ -42,6 +42,19 @@
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
     transition: transform 0.2s;
   }
+  :global([data-idiom="mac"]) .switch {
+    width: 2.6em;
+    height: 1.5em;
+    padding: 0.12em;
+  }
+  :global([data-idiom="mac"]) .knob {
+    width: 1.26em;
+    height: 1.26em;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  }
+  :global([data-idiom="mac"]) .on .knob {
+    transform: translateX(1.1em);
+  }
   .on .knob {
     transform: translateX(1.2em);
   }

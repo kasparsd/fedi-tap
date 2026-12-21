@@ -85,6 +85,42 @@
   --radius-sheet: 0.9em;
 }
 
+/* macOS 26: window background, grouped form cells and separators differ from iOS. */
+[data-idiom="mac"][data-theme="light"] {
+  --bg: #f6f6f6;
+  --bg-grouped: #f1f1f2;
+  --cell: #ffffff;
+  --sheet: #f6f6f6;
+  --sep: rgba(0, 0, 0, 0.1);
+  --fill: rgba(0, 0, 0, 0.07);
+  --fill2: rgba(0, 0, 0, 0.045);
+  --tint: #0a7aff;
+  --push: #ffffff;
+  --push-edge: rgba(0, 0, 0, 0.16);
+  --hover: rgba(0, 0, 0, 0.06);
+  --sidebar: rgba(236, 236, 240, 0.72);
+  --menu: rgba(248, 248, 250, 0.82);
+}
+[data-idiom="mac"][data-theme="dark"] {
+  --bg: #1e1e20;
+  --bg-grouped: #1a1a1c;
+  --cell: #2a2a2d;
+  --sheet: #242426;
+  --sep: rgba(255, 255, 255, 0.1);
+  --fill: rgba(255, 255, 255, 0.1);
+  --fill2: rgba(255, 255, 255, 0.06);
+  --tint: #0a84ff;
+  --push: rgba(255, 255, 255, 0.14);
+  --push-edge: rgba(255, 255, 255, 0.12);
+  --hover: rgba(255, 255, 255, 0.09);
+  --sidebar: rgba(48, 48, 54, 0.7);
+  --menu: rgba(44, 44, 48, 0.86);
+}
+/* iPad pointer: a soft highlight under the pointer, as UIKit's .hoverEffect. */
+[data-idiom="touch"] {
+  --hover: rgba(120, 120, 128, 0.12);
+}
+
 /* Keyboard focus: always visible. */
 [data-theme] :focus-visible {
   outline: 0.18em solid var(--tint);

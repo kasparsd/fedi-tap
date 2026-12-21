@@ -4,10 +4,11 @@
   // SwiftUI: `Image("Mark")` from the asset catalog, `.renderingMode(.template)`.
   /** @type {{ size?: string, background?: string }} */
   let { size = "1.1em", background = "currentColor" } = $props();
-  const base = import.meta.env.BASE_URL;
+  // Absolute on purpose: a url() inside a custom property resolves against the stylesheet, not the page.
+  const href = new URL(`${import.meta.env.BASE_URL}icons/glyph.svg`, document.baseURI).href;
 </script>
 
-<span class="mark" aria-hidden="true" style:width={size} style:background style:--glyph="url({base}icons/glyph.svg)"></span>
+<span class="mark" aria-hidden="true" style:width={size} style:background style:--glyph="url({href})"></span>
 
 <style>
   .mark {

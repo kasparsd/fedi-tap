@@ -3,7 +3,7 @@
   // SwiftUI: NavigationStack { List { … } .toolbar { Cancel / Post } }, TextEditor, PhotosPicker-backed image
   // rows, Picker(.menu) for visibility and language. From row only when posting (a reply comes from one account).
   import { useWorld } from "../devices/context.js";
-  import { LANGUAGES } from "../model/fixtures.js";
+  import { LANGUAGES, TARGETS } from "../model/fixtures.js";
   import Avatar from "../kit/Avatar.svelte";
   import Button from "../kit/Button.svelte";
   import Icon from "../kit/Icon.svelte";
@@ -25,8 +25,10 @@
   const reply = $derived(draft.mode === "reply");
   const lim = $derived(w.strictLimit(draft));
   const vis = $derived(w.visibilityOptions(draft));
-  const target = $derived(where === "ext" ? w.target(w.ui.shareTarget) : null);
-  const used = $derived(draft.text.length + (draft.quote ? draft.quote.length + 4 : 0));
+  const target = $derived(
+    where === "ext" ? w.target(w.ui.shareTarget) : (Object.values(TARGETS).find((t) => draft.link && t.url === draft.link) ?? null),
+  );
+  const used = $derived(lim.used);
   const over = $derived(used > lim.limit);
   const canPost = $derived((draft.text.trim().length > 0 || draft.images.length > 0) && !over && !draft.sending);
   const title = $derived(reply ? "Reply" : draft.mode === "link" ? "Write a post" : "New post");
@@ -110,7 +112,7 @@
       {/if}
 
       <Section>
-        <TextEditor bind:value={draft.text} limit={lim.limit} counterNote={lim.several ? lim.server : ""} rows={reply ? 4 : 5} placeholder={reply ? "Write your reply" : "What’s on your mind?"} />
+        <TextEditor bind:value={draft.text} used={lim.used} limit={lim.limit} counterNote={lim.several ? lim.server : ""} rows={reply ? 4 : 5} placeholder={reply ? "Write your reply" : "What’s on your mind?"} />
         {#if mentionHere}
           <div class="chiprow"><Button variant="bordered" size="small" icon="at" onclick={addMention}>Mention {draft.mention}</Button><span class="hint">The page names this author.</span></div>
         {/if}
