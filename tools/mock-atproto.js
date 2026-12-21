@@ -105,6 +105,13 @@ const clientMetadata = (origin) => ({
 });
 
 const written = []; // records created through createRecord, minus those deleted
+const uploaded = []; // blobs sent through uploadBlob
+
+/** Forgets the records and blobs written so far. */
+export function resetAtproto() {
+  written.length = 0;
+  uploaded.length = 0;
+}
 const requests = new Map(); // request_uri -> the pushed authorization request
 const codes = new Map(); // code -> { request, did }
 const tokens = new Map(); // access token -> did
@@ -130,7 +137,7 @@ function issue(did) {
 const form = async (req, readBody) => new URLSearchParams(await readBody(req));
 
 /** The account's server: authorization server metadata, PAR, authorization, tokens, and repository writes. */
-async function pds(req, res, url, { send, origin, server, readBody }) {
+async function pds(req, res, url, { send, origin, server, readBody, readBytes }) {
   const path = url.pathname;
   if (path === "/.well-known/oauth-protected-resource") {
     return send(res, 200, { resource: server, authorization_servers: [server] });
@@ -211,6 +218,15 @@ async function pds(req, res, url, { send, origin, server, readBody }) {
     }
     return send(res, 200, issue(entry.did));
   }
+  if (path === "/xrpc/com.atproto.repo.uploadBlob" && req.method === "POST") {
+    const did = tokens.get(/^DPoP (\S+)$/u.exec(req.headers.authorization ?? "")?.[1]);
+    if (!did || !req.headers.dpop) return send(res, 401, { error: "invalid_token" });
+    const size = (await readBytes(req)).length;
+    const mimeType = req.headers["content-type"] ?? "";
+    const link = `bafkreib${String(uploaded.length).padStart(8, "a")}`;
+    uploaded.push({ by: did, mimeType, size });
+    return send(res, 200, { blob: { $type: "blob", ref: { $link: link }, mimeType, size } });
+  }
   const write = /^\/xrpc\/com\.atproto\.repo\.(createRecord|deleteRecord)$/u.exec(path);
   if (write && req.method === "POST") {
     const did = tokens.get(/^DPoP (\S+)$/u.exec(req.headers.authorization ?? "")?.[1]);
@@ -254,19 +270,20 @@ function profileView([handle, account]) {
  * Answers an atproto route or returns false. `send(res, status, body, type)` is the mock's own writer
  * (it adds CORS), `origin` is this server's address.
  */
-export async function atproto(req, res, url, { send, origin, readBody }) {
+export async function atproto(req, res, url, { send, origin, readBody, readBytes }) {
   const path = url.pathname;
   const server = pdsOrigin(origin);
   // HTTP/2 names the host in :authority, not Host.
   const host = req.headers[":authority"] ?? req.headers.host ?? "";
   if (new URL(`https://${host}`).hostname === new URL(server).hostname) {
-    const handled = await pds(req, res, url, { send, origin, server, readBody });
+    const handled = await pds(req, res, url, { send, origin, server, readBody, readBytes });
     if (handled !== false) return true;
   }
   if (path === "/client-metadata.json") {
     return send(res, 200, clientMetadata(origin)) ?? true;
   }
   if (path === "/_dev/atproto-records") return send(res, 200, written) ?? true;
+  if (path === "/_dev/atproto-blobs") return send(res, 200, uploaded) ?? true;
   if (req.method !== "GET") return false;
 
   if (path === "/xrpc/com.atproto.identity.resolveHandle") {

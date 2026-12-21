@@ -67,6 +67,12 @@ function accountOf(profile) {
   };
 }
 
+/** A thread's root as `{ uri, cid }`, or null when the record names none (or something malformed). */
+const rootOf = (root) =>
+  typeof root?.uri === "string" && root.uri.startsWith("at://") && typeof root?.cid === "string"
+    ? { uri: root.uri, cid: root.cid }
+    : null;
+
 /**
  * Reads an account or a post of Bluesky from its public address, as a target the page can show:
  * the same fields an ActivityPub target has. `href` is a link `parseAtLink` understands.
@@ -114,5 +120,7 @@ export async function previewAtLink(href, signal) {
     date: shortDate(post.record?.createdAt),
     visibility: "public",
     cid: post.cid,
+    // Where its thread starts, for a reply to it: itself when it isn't a reply.
+    root: rootOf(post.record?.reply?.root),
   };
 }

@@ -17,6 +17,7 @@ import { linkNotFound } from "./problem.js";
 //                                                      mention on a new post; a reply's visibility is never
 //                                                      wider than the post it answers
 //   composeText(text, reply, visibility)          -> outgoing plain text for the character counter
+//   count(text)                                   -> how long a post is for the counter, when not counted as Mastodon does
 //   can                                             -> { bookmark, images }: what the API offers beyond the basics
 //   visibilities(account)                           -> who can see a new post, of public, unlisted, private, direct
 //   undo(account, sent, renew)                      -> void

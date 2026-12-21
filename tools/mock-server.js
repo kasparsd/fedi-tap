@@ -13,7 +13,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { atproto } from "./mock-atproto.js";
+import { atproto, resetAtproto } from "./mock-atproto.js";
 import { SITE_LINKS, site } from "./mock-site.js";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -674,6 +674,7 @@ async function route(req, res) {
     ])
       store.clear();
     activities.length = 0;
+    resetAtproto();
     flags.apiOff = false;
     flags.cimd = false;
     return send(res, 303, "", "text/plain", { Location: "/_dev/" });
@@ -725,7 +726,7 @@ async function route(req, res) {
   }
 
   // Bluesky's public AppView and a WordPress site with the ATmosphere plugin (tools/mock-atproto.js).
-  if (await atproto(req, res, url, { send, origin: ORIGIN, readBody })) return true;
+  if (await atproto(req, res, url, { send, origin: ORIGIN, readBody, readBytes })) return true;
   if (site(req, res, url, { send, origin: ORIGIN, note: (id) => resolveTarget(id) })) return true;
 
   // WebFinger: an ActivityPub server offers every FEP-3b86 intent; a Mastodon server offers a

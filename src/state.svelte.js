@@ -1166,7 +1166,9 @@ export function characters(mode) {
   if (!max) return { used: countGraphemes(text.trim()), max };
   const reply = isReply(mode) ? app.resolved : null;
   const outgoing = backendFor(app.current)?.composeText?.(text, reply, visibilityOf(mode)) ?? text;
-  return { used: countCharacters(outgoing, limits()?.urlLength), max };
+  // A backend that counts its own way says so; the rest count as Mastodon does.
+  const count = backendFor(app.current)?.count;
+  return { used: count ? count(outgoing) : countCharacters(outgoing, limits()?.urlLength), max };
 }
 
 /** Whether a draft is past the server's limit, so sending it would only be refused. */

@@ -3,6 +3,9 @@ import { requestSignal } from "../signal.js";
 import { oauthClient } from "./client.js";
 import { profileOf } from "./read.js";
 
+/** What Bluesky takes in a post: 300 graphemes, four images of up to a million bytes each. */
+export const LIMITS = { characters: 300, images: 4, imageBytes: 1000000 };
+
 /** The page that stands for an account: its key in the saved accounts, an HTTPS address like every other kind's. */
 export const actorKey = (did) => `https://bsky.app/profile/${did}`;
 
@@ -14,6 +17,7 @@ export async function accountFor(did) {
     did,
     actor: actorKey(did),
     handle: profile.handle && profile.handle !== "handle.invalid" ? profile.handle : did,
+    limits: LIMITS,
     ...(profile.avatar && { avatar: profile.avatar }),
   };
 }

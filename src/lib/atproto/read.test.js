@@ -63,6 +63,24 @@ describe("previewAtLink", () => {
     expect(new URL(fetcher.mock.calls[1][0]).searchParams.get("uris")).toBe(uri);
   });
 
+  it("carries the start of the thread a post belongs to, and nothing for a malformed one", async () => {
+    const root = { uri: `at://${did}/app.bsky.feed.post/3root`, cid: "bafyroot" };
+    const answer = (reply) =>
+      serve({
+        "app.bsky.actor.getProfile": author,
+        "app.bsky.feed.getPosts": {
+          posts: [{ uri, cid: "bafy", author, record: { text: "Hi", reply } }],
+        },
+      });
+    const link = `https://bsky.app/profile/bsky.app/post/${rkey}`;
+    answer({ root, parent: root });
+    expect((await previewAtLink(link)).root).toEqual(root);
+    answer({ root: { uri: "https://elsewhere.example/", cid: "x" } });
+    expect((await previewAtLink(link)).root).toBeNull();
+    answer(undefined);
+    expect((await previewAtLink(link)).root).toBeNull();
+  });
+
   it("falls back to the DID when the handle no longer points at the account", async () => {
     serve({ "app.bsky.actor.getProfile": { did, handle: "handle.invalid" } });
     expect(await previewAtLink(`https://bsky.app/profile/${did}`)).toMatchObject({

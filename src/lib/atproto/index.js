@@ -2,11 +2,12 @@ import { act, compose, listOutbox, resolve, undo } from "./actions.js";
 import { parseAtLink } from "./link.js";
 import { previewPage } from "./page.js";
 import { previewAtLink, profileOf } from "./read.js";
+import { countPost } from "./text.js";
 
 /**
  * The atproto backend (Bluesky and other servers speaking atproto). Signing in is its own flow
  * (`./flow.js`); the account side reads from the public AppView and writes to the account's own server
- * through the OAuth client's session. Like, repost, follow and undo are built; writing a post is not.
+ * through the OAuth client's session. Like, repost, follow, undo, posts and replies (with links, mentions, tags and images) are built.
  */
 export const atproto = {
   type: "atproto",
@@ -21,8 +22,10 @@ export const atproto = {
   undo,
   compose,
   composeText: (text) => text.trim(),
-  /** No bookmarks or image upload yet. */
-  can: { bookmark: false, images: false },
+  /** Counted as Bluesky counts: graphemes, with a link as long as it is written. */
+  count: countPost,
+  /** Images go up as blobs; there are no bookmarks yet. */
+  can: { bookmark: false, images: true },
   /** Everything on Bluesky is public. */
   visibilities: () => ["public"],
   /** An account is sound when it names its DID: its server and tokens belong to the OAuth client. */

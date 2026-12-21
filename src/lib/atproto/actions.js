@@ -1,11 +1,12 @@
 import { readJson } from "../http.js";
-import { linkNotFound, Problem } from "../problem.js";
+import { linkNotFound, Problem, uncertain } from "../problem.js";
 import { cleanText, shortDate } from "../text.js";
 import { APPVIEW } from "./config.js";
 import { parseAtLink } from "./link.js";
 import { previewPage } from "./page.js";
-import { previewAtLink } from "./read.js";
+import { previewAtLink, profileOf } from "./read.js";
 import { xrpc } from "./session.js";
+import { facetsOf, MAX_GRAPHEMES, tooLong } from "./text.js";
 
 const LIKE = "app.bsky.feed.like";
 const REPOST = "app.bsky.feed.repost";
@@ -76,12 +77,80 @@ export async function undo(account, sent, renew) {
   if (!response.ok) throw await rejected(response);
 }
 
-/** Writing a post is not built yet: sending says so, and nothing is sent. */
-export async function compose() {
-  throw new Problem(
-    "Posting isn’t available yet",
-    "Bluesky accounts can like, repost and follow so far.",
+const POST = "app.bsky.feed.post";
+
+/** The DID of a handle mentioned in a post, or null when nobody has it (it then stays plain text). */
+const didOf = (handle) =>
+  profileOf(handle).then(
+    (profile) => (typeof profile?.did === "string" ? profile.did : null),
+    () => null,
   );
+
+/** Uploads one image to the account's server and returns the embed entry for it. */
+async function upload(account, image, renew) {
+  const response = await xrpc(account, renew, "com.atproto.repo.uploadBlob", {
+    method: "POST",
+    headers: { "Content-Type": image.file.type || "application/octet-stream" },
+    body: image.file,
+    signal: AbortSignal.timeout(90000),
+  });
+  if (!response.ok) throw await rejected(response);
+  const { blob } = (await readJson(response, 20000)) ?? {};
+  if (!blob || typeof blob !== "object") {
+    throw new Problem(null, "Your server didn’t accept the image.", {
+      detail: "The answer had no blob.",
+    });
+  }
+  return { alt: image.alt?.trim() ?? "", image: blob };
+}
+
+/**
+ * Sends a reply (to `draft.reply`) or a new post: the text with its facets, the images uploaded first
+ * (up to four, each with its description), the language when one is set. A reply names the post it
+ * answers and the first post of its thread. Posts are public. Nothing can be undone here, and a record
+ * has no idempotency key, so an answer that was lost says the post may have gone through.
+ */
+export async function compose(account, draft, renew) {
+  const { text = "", language = "", images = [], reply = null } = draft;
+  const body = text.replace(/\r\n?/g, "\n").trim();
+  if (!body && images.length === 0) throw new Error("Write something first.");
+  if (tooLong(body)) {
+    throw new Problem("The post is too long", `A post holds ${MAX_GRAPHEMES} characters at most.`);
+  }
+  if (reply && (reply.isActor || !reply.cid)) {
+    throw new Error("There is no post to reply to.");
+  }
+
+  const embedded = [];
+  for (const [index, image] of images.entries()) {
+    try {
+      embedded.push(await upload(account, image, renew));
+    } catch (failure) {
+      // Say which image, so the person knows what to remove or replace.
+      if (failure instanceof Problem) {
+        failure.message = `Image ${index + 1} (${image.file.name || "unnamed"}) wasn’t accepted. ${failure.message}`;
+      }
+      throw failure;
+    }
+  }
+
+  const facets = await facetsOf(body, didOf);
+  const parent = reply && { uri: reply.id, cid: reply.cid };
+  try {
+    await create(account, renew, POST, {
+      text: body,
+      ...(facets.length && { facets }),
+      ...(language && { langs: [language] }),
+      ...(reply && { reply: { root: reply.root ?? parent, parent } }),
+      ...(embedded.length && { embed: { $type: "app.bsky.embed.images", images: embedded } }),
+    });
+  } catch (failure) {
+    // A lost answer may hide a post that was made.
+    if (!(failure instanceof Problem)) throw uncertain(String(failure?.message ?? failure));
+    if (/^HTTP 5\d\d/.test(failure.detail)) throw uncertain(failure.detail);
+    throw failure;
+  }
+  return { undo: false, action: reply ? "reply" : "post" };
 }
 
 const PAGE = 20;

@@ -30,12 +30,15 @@ Goal: open a Bluesky post or profile and like, repost, reply, follow or write a 
 - [ ] `resolve` with the account's own view, so a blocked or muted author is shown as such (it reads the public view today)
 - [ ] Sign in from a PDS address (`https://bsky.social`), not only a handle or DID
 - [ ] Check sign-in against real Bluesky (owner): the library, the page's address as `client_id` (the metadata must be served at it) and the CSP are tried only against the mock
-- [ ] `compose` (today it says posting isn't available): new post, reply, facets, images, language (`langs`)
+- [x] `compose`: new post and reply (`root` and `parent`), facets for links, mentions and hashtags, images with descriptions through `uploadBlob`, language (`langs`); the counter uses the backend's `count`
+- [ ] Image `aspectRatio`, `app.bsky.embed.external` link cards, threadgates and postgates, and a post of several parts for text over 300 graphemes
+- [ ] Check posting against real Bluesky (owner): facets, blob limits and the reply refs are tried only against the mock
 - [ ] Bookmarks (`app.bsky.bookmark.createBookmark`), once the lexicon is stable
 - [ ] `outbox`: `app.bsky.feed.getAuthorFeed`
 - [x] Mock server: the public AppView, record reads and an ATmosphere-style WordPress post (`tools/mock-atproto.js`); the e2e tests reach it through `VITE_ATPROTO_APPVIEW` and `VITE_ATPROTO_CLIENT_HOSTS`
 - [x] The matrix of addresses (ActivityPub or atproto head tags, both, neither, a document with no Bluesky post, a front page, content negotiation, no CORS) as pages of the mock (`tools/mock-site.js`) and tests; `rel="alternate"` read for ActivityPub too
 - [ ] Check blog posts against a real ATmosphere site (owner): the head tags, the document's `bskyPostRef` and CORS on the page. A page read is blocked by a site that doesn't allow this page to read it, as an ActivityPub link is
-- [ ] Mock server: `applyWrites`, uploadBlob, once posting is built
+- [x] Mock server: `uploadBlob`
+- [ ] Mock server: `applyWrites`
 - [ ] Other web clients' addresses (the host list in `link.js`), and `web+` links
 - [ ] Mock server routes for the e2e tests, README row and `docs/development.md` section
