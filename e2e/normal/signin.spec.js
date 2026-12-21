@@ -82,6 +82,31 @@ test.describe("signing in", () => {
     }
   });
 
+  test("a shared Bluesky post is previewed before sign-in", async ({ page }) => {
+    const did = "did:plc:z72i7hdynmk6r22z27h6tvur";
+    const author = { did, handle: "bsky.app", displayName: "Bluesky" };
+    const uri = `at://${did}/app.bsky.feed.post/3l6oveex3ii2l`;
+    await page.route("https://public.api.bsky.app/xrpc/**", (route) => {
+      const posts = route.request().url().includes("getPosts");
+      route.fulfill({
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: JSON.stringify(
+          posts
+            ? { posts: [{ uri, cid: "bafy", author, record: { text: "Hello from Bluesky" } }] }
+            : author,
+        ),
+      });
+    });
+    await page.goto(
+      `/?url=${encodeURIComponent("https://bsky.app/profile/bsky.app/post/3l6oveex3ii2l")}`,
+    );
+    await expectView(page, "signed-out");
+    await expect(page.locator("#preview #target-excerpt")).toHaveText("Hello from Bluesky");
+    await expect(page.locator("#preview #target-meta")).toContainText("@bsky.app");
+    await expect(page.locator("#preview [data-action=like]")).toBeDisabled();
+  });
+
   test("a shared link that can't be read keeps the plain card", async ({ page }) => {
     await page.goto(`/?url=${encodeURIComponent(mockUrl(page, "/notes/404"))}`);
     await expect(page.locator("#pending-link")).toHaveText(mockUrl(page, "/notes/404"));
