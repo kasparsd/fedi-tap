@@ -1,7 +1,8 @@
 <script>
-  // The status under the actions: what just happened and as whom ("Liked as @mira@social.example"), or why it failed
-  // with a Retry. It replaces the toast: feedback sits next to the thing it describes (HIG Feedback), is announced to
-  // VoiceOver, and the success state is also in the button itself (filled symbol, "Liked") plus a haptic.
+  // The status under the cards for what isn't one account's ("Posted as @mira@social.example", "Draft kept for …"). An
+  // account's own state ("Reply sent", a failed Like with Retry) is a line inside its card instead. It replaces the toast:
+  // feedback sits next to the thing it describes (HIG Feedback), is announced to VoiceOver; a like's success is the
+  // button itself (filled symbol, "Liked") plus a haptic.
   // SwiftUI: a `Text(status).font(.footnote).foregroundStyle(.secondary)` row with `.accessibilityAddTraits(.updatesFrequently)`;
   // on change `AccessibilityNotification.Announcement(status).post()` and `.sensoryFeedback(.success | .error, trigger: status)`.
   import { useWorld } from "../devices/context.js";
@@ -9,7 +10,7 @@
   import Icon from "../kit/Icon.svelte";
 
   const w = useWorld();
-  const s = $derived(w.ui.status);
+  const s = $derived(w.ui.status?.accountId ? null : w.ui.status);
 </script>
 
 <div class="line" role="status" aria-live="polite">

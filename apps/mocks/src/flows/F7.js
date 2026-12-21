@@ -6,7 +6,7 @@ export default {
   title: "Profile link",
   group: "Share sheet",
   devices: ["iphone", "ipad", "mac"],
-  summary: "Profile card, Follow, Follow requested, recent posts, Mention; browsing further opens the app.",
+  summary: "Profile card, your account’s card with Follow and Mention, Follow requested, recent posts; browsing further opens the app.",
   base(w) {
     signedIn(w);
   },
@@ -23,12 +23,12 @@ export default {
       id: "card",
       title: "Profile card",
       set: (w) => inExtension(w, "profile"),
-      next: "Tap Follow",
+      next: "Tap Follow in your account’s card",
       advanceWhen: (w) => w.reaction("profile").follow !== "no",
       notes: [
-        "UX: A profile has Follow (the one prominent button until it is on) and Mention; the first few recent posts are plain text so the person knows who this is.",
+        "UX: The profile header says who this is, then each of your accounts has a card with Follow and Mention (so each account has its own Following state, and a Mention composes as that account); the first few recent posts follow as plain text. With several accounts see F8.",
         "UX: Locked accounts say so up front, because Follow becomes a request.",
-        "SwiftUI: `ScrollView` header + `Section(\"Recent posts\")`; recent posts load with the profile (one request).",
+        "SwiftUI: `ScrollView` header + `ForEach(accounts)` cards + `Section(\"Recent posts\")`; recent posts load with the profile (one request).",
       ],
     },
     {
@@ -38,12 +38,12 @@ export default {
         inExtension(w, "profile");
         done(w, "follow", "profile");
       },
-      next: "Tap Mention",
+      next: "Tap Mention in the card",
       advanceTo: "mention",
       advanceWhen: (w) => w.ui.extView === "write",
       notes: [
-        "UX: For a locked account the label says “Follow requested” and stays until the account answers. Pressing the button again withdraws the request.",
-        "UX: For an open account it reads “Following”.",
+        "UX: For a locked account the button says “Follow Requested” (with a clock on the person symbol) and the card adds “Follow requested, waiting for approval”; it stays until the account answers. Pressing the button again withdraws the request.",
+        "UX: For an open account it reads “Following”, with no extra line.",
       ],
     },
     {
@@ -78,7 +78,7 @@ export default {
         w.openMention();
       },
       next: "Write your post, tap Post",
-      notes: ["UX: Mention opens a new post with the handle filled in; the From row is available (F15) because it is a post, not a reply."],
+      notes: ["UX: Mention opens a new post with the handle filled in, from the account whose card you used. The From row is available (F15) because it is a post, not a reply."],
     },
   ],
 };

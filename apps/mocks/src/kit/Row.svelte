@@ -84,6 +84,8 @@
   .value {
     color: var(--label2);
     text-align: right;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   :global([data-idiom="mac"]) .row {
     padding: 0.35em 1em;

@@ -22,14 +22,14 @@ export default {
       next: "Tap Like",
       advanceWhen: (w) => w.ui.system === "shortcuts-action",
       notes: [
-        "UX: Six actions: Open in FediTap, Like, Repost, Bookmark, Follow, Write a post. Each takes a link and an account, so a Shortcut can act without opening the app.",
+        "UX: Six actions: Open in FediTap, Like, Repost, Bookmark, Follow, New Post. Each takes a link and an account, so a Shortcut can act without opening the app.",
         "SwiftUI: `AppIntent` types with `@Parameter`s; `AppShortcutsProvider` makes them appear in Spotlight and Siri without setup.",
         "Risk: Intents run in the app’s process, so they can use the Keychain and `FediTapKit` directly; no extension memory limit.",
       ],
     },
     {
       id: "action",
-      title: "A shortcut using Like",
+      title: "A shortcut that uses Like",
       devices: ["iphone"],
       set: (w) => {
         w.ui.host = "shortcuts";
@@ -43,7 +43,7 @@ export default {
     },
     {
       id: "control-gallery",
-      title: "A Control for Write a post",
+      title: "A control for New Post",
       devices: ["iphone"],
       set: (w) => {
         w.ui.host = "shortcuts";
@@ -62,7 +62,7 @@ export default {
       set: (w) => {
         w.ui.host = "control";
       },
-      next: "Tap Write a post",
+      next: "Tap New Post",
       notes: ["UX: Also available on the Lock Screen and, with the Action button, from a press-and-hold."],
     },
     {
@@ -101,10 +101,10 @@ export default {
         w.ui.selection = true;
         w.ui.system = "macservices";
       },
-      next: "Choose Write a post with FediTap",
+      next: "Choose New Post with FediTap",
       advanceWhen: (w) => w.ui.share === "ext",
       notes: [
-        "UX: Selected text from any app becomes a post with the selection quoted, without leaving the page: right-click › Services › Write a post with FediTap (or the app menu › Services).",
+        "UX: Selected text from any app becomes a post with the selection quoted, without leaving the page: right-click › Services › New Post with FediTap (or the app menu › Services).",
         "SwiftUI: an `NSServices` entry in the app’s Info.plist (`NSSendTypes` = public.utf8-plain-text); the handler opens the same composer as the Share card.",
       ],
     },

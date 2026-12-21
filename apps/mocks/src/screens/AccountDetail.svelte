@@ -30,9 +30,9 @@
         <strong>{a.name}</strong>
         <span>{w.full(a)}</span>
       </div>
-      <Section footer={a.api === "mastodon" ? "" : "This server has no Bookmark."}>
+      <Section footer={a.caps.actions.includes("bookmark") ? "" : "This server has no Bookmark."}>
         <Row title="Server" value={a.server} />
-        <Row title="Software" value={a.software} />
+        <Row title="Software" value={a.serverKind} />
       </Section>
       {#if ended}
         <Section footer="Reconnect to use {w.full(a)} on this {w.deviceName}. What you started is kept.">

@@ -84,7 +84,7 @@ export default {
       notes: [
         "UX: After sign-in the app opens the link that was shared, with the same card and actions as the extension. The Share-sheet setup page is skipped here.",
         "UX: The standard back button (a chevron, edge swipe in SwiftUI) leaves the link; Recent is its own tab.",
-        "SwiftUI: `TargetView` is the same SwiftUI view in the app and the extension (shared `FediTapUI` target). The Open tab keeps the account menu in its toolbar.",
+        "SwiftUI: `TargetView` is the same SwiftUI view in the app and the extension (shared `FediTapUI` target). The Open tab has no account menu: the same account cards sit under the post.",
       ],
     },
     {
@@ -95,7 +95,7 @@ export default {
         done(w, "like", "post");
       },
       next: "From now on, Share works in one step (F2)",
-      notes: ["UX: The same caption as in the extension under the actions (“Liked as @mira@social.example”), the filled symbol, a haptic and a VoiceOver announcement. Pressing Liked again unlikes."],
+      notes: ["UX: The same card as in the extension: the filled symbol and “Liked”, a haptic and a VoiceOver announcement. Pressing Liked again unlikes."],
     },
   ],
 };

@@ -21,7 +21,7 @@
 <List label="Post From">
   <Section footer={gaps.map((g) => g.text).join(" ")}>
     {#each w.here as a}
-      <Row title={a.name} subtitle="@{a.handle}@{a.server}{!a.images ? ' · No images' : ''}" selected={chosen.some((c) => c.id === a.id)} onclick={() => w.toggleFrom(draft, a.id)}>
+      <Row title={a.name} subtitle="@{a.handle}@{a.server}{!a.caps.images ? ' · No images' : ''}" selected={chosen.some((c) => c.id === a.id)} onclick={() => w.toggleFrom(draft, a.id)}>
         {#snippet leading()}<Avatar name={a.name} hue={a.hue} size="2.2em" />{/snippet}
       </Row>
     {/each}

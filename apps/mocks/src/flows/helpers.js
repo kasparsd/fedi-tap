@@ -39,9 +39,13 @@ export function inApp(w, tab = "open") {
   }
 }
 
-/** A completed action, as if the person had pressed and the server answered (the caption under the actions says so). @param {World} w @param {'like'|'repost'|'bookmark'|'follow'} kind @param {string} target */
+/** A completed action, as if the person had pressed and the server answered (that account's card shows it). @param {World} w @param {'like'|'repost'|'bookmark'|'follow'} kind @param {string} target */
 export function done(w, kind, target, accountId = w.active?.id ?? "mira") {
   w.applyAction(kind, target, accountId);
-  const text = { like: "Liked", repost: "Reposted", bookmark: "Bookmarked", follow: w.target(target)?.author?.locked ? "Follow requested" : "Following" }[kind];
-  w.ui.status = { id: `t-${kind}`, text: `${text} as ${w.full(w.account(accountId) ?? null)}` };
+  w.noteUsed(accountId);
+}
+
+/** These accounts' cards are still looking the shown post up on their own servers ("Looking up on …"). @param {World} w @param {string[]} ids */
+export function looking(w, ...ids) {
+  for (const id of ids) w.lookups[id] = "loading";
 }

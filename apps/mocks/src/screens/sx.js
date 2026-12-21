@@ -13,9 +13,9 @@ export function iconState(w) {
   const t = w.target(id);
   const open = w.ui.sx.popup;
   const seen = w.sxDetect || open;
-  const r = w.reaction(id);
+  const acted = Object.entries(w.reactions).some(([k, r]) => k.startsWith(`${id}|`) && (r.liked || r.reposted || r.bookmarked || r.follow !== "no"));
   if (w.ui.sx.checking) return { state: "checking", badge: "", words: "Checking this page" };
-  if (seen && (r.liked || r.reposted || r.bookmarked || r.follow !== "no")) return { state: "acted", badge: "✓", words: "Already acted on" };
+  if (seen && acted) return { state: "acted", badge: "✓", words: "Already acted on" };
   if (res === "failed" && seen) return { state: "failed", badge: "!", words: "Couldn’t check this page" };
   if (res === "found-on-page" && seen) return { state: "page", badge: t?.kind === "profile" || t?.kind === "remote" ? "@" : "P", words: "Found on this page" };
   if (res === "found-via-server" && open) return { state: "server", badge: "", words: "Found through your server" };

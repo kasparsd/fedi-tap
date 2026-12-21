@@ -36,7 +36,7 @@
     { n: "Open in FediTap", s: "Show a link in the app", i: "arrow.up.forward.app" },
     { n: "Like", s: "Like a post as an account", i: "heart" },
     { n: "Repost", s: "Repost a post as an account", i: "arrow.2.squarepath" },
-    { n: "Bookmark", s: "Bookmark a post (Mastodon API accounts)", i: "bookmark" },
+    { n: "Bookmark", s: "Bookmark a post (on servers that offer it)", i: "bookmark" },
     { n: "Follow", s: "Follow an account", i: "person.badge.plus" },
     { n: "New Post", s: "Open the composer, optionally with text", i: "square.and.pencil" },
   ];
@@ -70,7 +70,7 @@
       </Section>
     </List>
   {:else if kind === "shortcuts-action"}
-    <NavigationBar title="Like a post" sheet={false}>
+    <NavigationBar title="Like Post" sheet={false}>
       {#snippet leading()}<Button variant="glass" tone="label" iconOnly icon="chevron.left" label="Back" onclick={() => (w.ui.system = "shortcuts-list")} />{/snippet}
       {#snippet trailing()}<Button variant="glassProminent" icon="bolt" onclick={() => (w.ui.status = { id: "s", text: `Liked as ${w.full(w.active)}` })}>Run</Button>{/snippet}
     </NavigationBar>
@@ -106,7 +106,7 @@
   {:else if kind === "action-button"}
     <NavigationBar title="Action Button" large />
     <List label="Action Button">
-      <Section header="Control" footer="Press and hold the Action button to write a post with FediTap.">
+      <Section header="Control" footer="Press and hold the Action button to start a new post in FediTap.">
         <Row title="Control" subtitle="New Post · FediTap" icon="hand.tap" iconTint="#ff9500" selected />
         <Row title="Shortcut" subtitle="Choose a shortcut" icon="bolt" iconTint="#ff9f0a" chevron />
         <Row title="Camera" icon="photo" iconTint="#8e8e93" />
@@ -140,6 +140,8 @@
     flex: none;
   }
   .st {
+    min-width: 0;
+    overflow-wrap: anywhere;
     display: flex;
     flex-direction: column;
     gap: 0.15em;

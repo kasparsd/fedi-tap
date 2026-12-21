@@ -1,18 +1,15 @@
 <script>
-  // A profile link: header with Follow, then a few recent posts. Follow requested for locked accounts.
+  // A profile link: header, then a few recent posts. Follow and Mention are in each account's card (Follow Requested for locked accounts).
   // SwiftUI: a header VStack + Section("Recent posts") of plain-text rows.
   import { useWorld } from "../devices/context.js";
   import Avatar from "../kit/Avatar.svelte";
-  import Button from "../kit/Button.svelte";
   import Row from "../kit/Row.svelte";
   import Section from "../kit/Section.svelte";
 
-  /** @type {{ target: import('../model/fixtures.js').Target, onmention: () => void }} */
-  let { target, onmention } = $props();
+  /** @type {{ target: import('../model/fixtures.js').Target, cards?: import('svelte').Snippet }} */
+  let { target, cards } = $props();
   const w = useWorld();
   const a = $derived(/** @type {import('../model/fixtures.js').Author} */ (target.author));
-  const r = $derived(w.reaction(target.id));
-  const label = $derived(r.follow === "yes" ? "Following" : r.follow === "requested" ? "Follow requested" : "Follow");
 </script>
 
 <div class="prof">
@@ -20,17 +17,8 @@
   <h2>{a.name}</h2>
   <span class="handle">@{a.handle}@{a.server}{a.locked ? " · Locked account" : ""}</span>
   <p class="bio">{a.bio}</p>
-  <div class="acts">
-    <Button
-      variant={r.follow === "no" ? "borderedProminent" : "bordered"}
-      icon={r.follow === "yes" ? "person.fill.checkmark" : "person.badge.plus"}
-      busy={w.ui.busy === "follow"}
-      pressed={r.follow !== "no"}
-      onclick={() => w.act("follow", target.id)}
-    >{label}</Button>
-    <Button variant="bordered" icon="at" onclick={onmention}>Mention</Button>
-  </div>
 </div>
+{@render cards?.()}
 <Section header="Recent posts">
   {#each target.recent ?? [] as p}
     <div class="post"><p>{p.text}</p><time>{p.time}</time></div>
@@ -62,11 +50,8 @@
     margin: 0.4em 0;
     max-width: 24em;
   }
-  .acts {
-    display: flex;
-    gap: 0.6em;
-    flex-wrap: wrap;
-    justify-content: center;
+  .prof + :global(.cards) {
+    margin-bottom: 1.6em;
   }
   .post {
     padding: 0.7em 1em;

@@ -1,4 +1,4 @@
-import { done, inApp, inExtension } from "./helpers.js";
+import { done, inApp, inExtension, looking } from "./helpers.js";
 
 const THREE = ["mira", "lumen", "mira-tiny"];
 
@@ -8,73 +8,115 @@ export default {
   title: "Several accounts",
   group: "Accounts",
   devices: ["iphone", "ipad", "mac"],
-  summary: "Choose the account from the toolbar menu, act as another account with a long press, add and remove accounts.",
+  summary: "One action card per account under the post: like as one, repost as another, a WordPress card without Bookmark, a card that fails with Retry, reply as the second account; add and remove an account.",
   base(w) {
     w.signInOnDevice(THREE);
     w.activeId = "mira";
   },
   steps: [
     {
-      id: "acting-as",
-      title: "The account menu",
+      id: "cards",
+      title: "An action card per account",
       set: (w) => inExtension(w, "post"),
-      next: "Tap your avatar and choose the second account",
-      advanceWhen: (w) => w.activeId === "lumen",
+      next: "Scroll down, then tap Like in the first card",
+      advanceWhen: (w) => w.reaction("post", "mira").liked,
       notes: [
-        "UX: With more than one account the toolbar shows the current account’s avatar as a menu (the pattern of Safari’s profile chooser, Mail’s account chooser and Ivory): one checkmark item per account. With one account there is no control. The caption under the actions (“Liked as @mira@social.example”) says who acted; the old “Acting as” strip is gone.",
-        "UX: The choice persists (shared with the app) until changed. In the app’s Open tab the same menu sits in its toolbar.",
-        "SwiftUI: `ToolbarItem(placement: .topBarTrailing) { Menu { Picker(\"Account\", selection: $current) { ForEach(accounts) { Label($0.handle, …).tag($0.id) } } } label: { AvatarView(current) } }` (or `.toolbarTitleMenu`, verify); VoiceOver reads name and handle, a revoked account has a “Session ended” badge; state in the shared `AccountStore`.",
+        "UX (owner): No account switcher and no long-press menu. Under the post, every connected account has its own card: avatar, name and handle, then the actions its server supports with its own state for this post. “Scrolling on iOS is cheap”, so each account is one tap away, nothing is hidden, and you see at a glance which of your accounts already liked or followed.",
+        "UX: The most recently used account comes first; with one account (F2) the same card is shown, lighter. There is no “do it as all accounts” button: repeating a like from several accounts reads as spam.",
+        "UX: Three cards fit in about one extra screen on an iPhone: the card is a header line plus one row of icon-over-label buttons (at least 44 pt), not a stack of full-width buttons. At accessibility text sizes the buttons reflow to icon-beside-label rows and the sheet scrolls.",
+        "SwiftUI: `ScrollView`/`List` with `ForEach(accounts.sortedByLastUse) { AccountCard($0) }`, a `Section` per account (`.listSectionSpacing(.compact)`); each card is its own view with its own `@State` and `.task(id: account.id)`; shared model in the app group so the app and the extension agree.",
+        "Risk: Opening the card asks every connected account’s own server about the link at once. Only your own servers, and only when you open the card; the page is never sent anywhere else. Passive page detection in Safari (F16) never asks any of them.",
       ],
     },
     {
-      id: "menu-open",
-      title: "Choose an account",
+      id: "looking-up",
+      title: "Cards load on their own",
       set: (w) => {
         inExtension(w, "post");
-        w.ui.accountMenu = true;
+        looking(w, "lumen", "mira-tiny");
       },
-      next: "Choose @lumen",
-      advanceWhen: (w) => w.activeId === "lumen",
-      notes: ["UX: The menu lists handles with the current one checked; a session that ended says so in the item."],
-    },
-    {
-      id: "switched",
-      title: "A WordPress account",
-      set: (w) => {
-        inExtension(w, "post");
-        w.activeId = "lumen";
-      },
-      next: "(note: no Bookmark here)",
+      next: "(wait: each card finishes by itself)",
       notes: [
-        "UX: The actions adapt to what the account’s server supports: ActivityPub-client servers (this blog) have no Bookmark.",
-        "UX: Capabilities come from discovery, not from a name check.",
+        "UX: Each card resolves the post through its own server, so cards load one by one: a skeleton with “Looking up on blog.example…” in the cards still waiting, the buttons in the card that has answered. The post card shows as soon as the public fetch or any lookup succeeds, so the sheet never waits for the slowest server.",
+        "SwiftUI: `.task(id: account.id)` per card (cancelled when the sheet closes); the skeleton is the real layout with `.redacted(reason: .placeholder)`, so nothing jumps when the answer arrives.",
+        "Risk: Three servers answer at three speeds; a card that takes over 15 seconds becomes “Couldn’t reach …” with Retry (below).",
       ],
     },
     {
-      id: "long-press",
-      title: "Press and hold: act as another account",
+      id: "liked-one",
+      title: "Like as one account",
       set: (w) => {
         inExtension(w, "post");
-        w.ui.actionMenu = "like";
+        done(w, "like", "post", "mira");
       },
-      next: "Press and hold Like (or right-click), then choose an account",
-      advanceWhen: (w) => Object.values(w.reactions).some((r) => r.liked),
+      next: "Tap Repost in the third card",
+      advanceWhen: (w) => w.reaction("post", "mira-tiny").reposted,
       notes: [
-        "UX: A long press lists the connected accounts, one `Toggle` item each (“Like as @mira@tiny.example”), with a checkmark where it is already liked; choosing one acts as that account without switching. No header (“A context menu seldom displays a title”) and no dimmed items: accounts that can’t do it (no Bookmark on a WordPress account) are left out.",
-        "UX: There is no “all accounts” entry on purpose: repeating a like from several accounts reads as spam.",
-        "SwiftUI: `Menu { ForEach(accounts) { a in Toggle(\"Like as \\(a.handle)\", isOn: …) } } label: { … } primaryAction: { like() }` (tap acts as the current account, long press opens the menu); right-click on the Mac and iPad pointer comes free. VoiceOver can’t long press this way, so each account is also an `.accessibilityAction(named: \"Like as …\")`, and the account menu above is the visible route. Shortcuts on the Mac: ⌘L like, ⇧⌘R repost, ⌘B bookmark.",
-        "UX: Discoverability: a TipKit tip (`.popoverTip`, shown once after the second account is added) says “Press and hold an action to use another account”. It replaces the sentence that used to be printed under the actions and in Accounts.",
+        "UX: Only @mira@social.example’s card changed: the heart fills and reads “Liked”. The other cards still say Like, because they haven’t liked it. There is no “Liked as @mira@…” caption: the card already says who.",
+        "SwiftUI: each card’s buttons are `Toggle(isOn:)` bound to that account’s own `Reaction` for the post, so a like in one card can’t leak into another.",
       ],
     },
     {
-      id: "liked-as-other",
-      title: "Liked as the other account",
+      id: "reposted-another",
+      title: "Repost as another account",
       set: (w) => {
         inExtension(w, "post");
-        done(w, "like", "post", "mira-tiny");
+        done(w, "like", "post", "mira");
+        done(w, "repost", "post", "mira-tiny");
       },
-      next: "(the status names the account)",
-      notes: ["UX: The caption names who acted (“Liked as @mira@tiny.example”). The Like button on the card still reflects the current account, which hasn’t liked it."],
+      next: "(the account you used last moves to the top)",
+      notes: [
+        "UX: The card of the account you used last moves to the top, so a second action as it is one tap away; the others keep their order. Reposted cards show the green repost symbol, liked ones the pink heart: you can read the state of all accounts without opening anything.",
+        "SwiftUI: the order is `lastUsedAt` in the shared `AccountStore`, updated when an action succeeds.",
+      ],
+    },
+    {
+      id: "wordpress",
+      title: "A WordPress account has no Bookmark",
+      set: (w) => {
+        inExtension(w, "post");
+        done(w, "like", "post", "mira");
+        done(w, "repost", "post", "mira-tiny");
+        done(w, "follow", "post", "lumen");
+        w.lastUsed = ["mira", "mira-tiny", "lumen"];
+      },
+      next: "(note: the blog’s card has four buttons)",
+      notes: [
+        "UX: Each card lists only what its account’s server supports. A WordPress ActivityPub account (@lumen@blog.example) has no Bookmark, so its card has Like, Repost, Reply and Follow. A small “WordPress” after its handle says why. The row stays evenly spaced, so cards of different kinds still line up.",
+        "UX: Follow is per account too: @lumen already follows the author (“Following”), the other accounts don’t. The author’s Follow button used to sit in the post card’s header; it lives in each card now.",
+        "UX: Capabilities come from discovery, not from a name check, so the same card works for a server FediTap has never seen.",
+        "SwiftUI: `account.capabilities.actions` drives `ForEach(actions)`; no `if account.software == …` in the view.",
+      ],
+    },
+    {
+      id: "one-fails",
+      title: "One card can’t reach its server",
+      set: (w) => {
+        inExtension(w, "post");
+        w.down = ["tiny.example"];
+      },
+      next: "Tap Retry in the card",
+      advanceWhen: (w) => !w.down.length,
+      notes: [
+        "UX: A server that doesn’t answer fails only its own card: “Couldn’t reach tiny.example.” with Retry, in the card’s own place so nothing moves. The post and the other cards keep working. No alert, no toast.",
+        "SwiftUI: the card’s `.task` stores `.failed(error)`; Retry sets it back to `.loading` and re-runs the lookup; `AccessibilityNotification.Announcement` says which account failed.",
+      ],
+    },
+    {
+      id: "reply-second",
+      title: "Reply as the second account",
+      set: (w) => {
+        inExtension(w, "post");
+        done(w, "like", "post", "mira");
+        w.lastUsed = ["mira", "lumen", "mira-tiny"];
+        w.openReply("ext", "lumen");
+      },
+      next: "Write the reply and tap Post",
+      notes: [
+        "UX: Reply in a card opens the reply composer as that account: “Replying as @lumen@blog.example” under the post being answered, and no From row, because the card you pressed already chose. The From row is only for new posts (F15).",
+        "UX: Back at the post, that card says “Reply sent” and moves to the top.",
+        "SwiftUI: `Button(\"Reply\") { path.append(.reply(post, as: account)) }`; the composer takes the account as a parameter instead of reading a global “current account”.",
+      ],
     },
     {
       id: "accounts-tab",

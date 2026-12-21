@@ -3,11 +3,13 @@
   // so it is built to look like system controls: the system font, system colours and `color-scheme`, grouped inset rows of at
   // least 44 px (a vertical list, never a row of cramped buttons), `prefers-reduced-motion`. No brand header: Safari already
   // shows the extension's name and icon (above the popup on iPhone, the toolbar button on Mac), and the icon's state is in the
-  // headline and the toolbar badge, with a text alternative. Requests go to the native handler in the app bundle
+  // headline and the toolbar badge, with a text alternative. One group of rows per connected account (no account picker): each
+  // shows that account's own state, and loads, fails or says "Session ended" on its own. Requests go to the native handler in the app bundle
   // (`SafariWebExtensionHandler`, native messaging), which reads the shared Keychain; tokens never enter this JavaScript.
   // Credit: the resolution states follow FediFox (github.com/pfefferle/fedifox) and the ActivityPub HTML discovery link
   // (`<link rel="alternate" type="application/activity+json">`).
   import { useWorld } from "../devices/context.js";
+  import Avatar from "../kit/Avatar.svelte";
   import Icon from "../kit/Icon.svelte";
 
   const w = useWorld();
@@ -15,11 +17,10 @@
   const t = $derived(w.target(id));
   const a = $derived(t?.author);
   const res = $derived(w.resolution(id));
-  const r = $derived(w.reaction(id));
   const kind = $derived(t?.kind === "profile" || t?.kind === "remote" ? "Profile" : "Post");
   const who = $derived(a ? `@${a.handle}@${a.server}` : "");
   const status = $derived(w.ui.status);
-  const mastodon = $derived(w.active?.api === "mastodon");
+  const accounts = $derived(w.cardAccounts);
   const headline = $derived(
     w.ui.sx.checking
       ? "Checking this page…"
@@ -36,22 +37,21 @@
   const labels = { like: ["Like", "Liked", "heart", "var(--pink)"], repost: ["Repost", "Reposted", "arrow.2.squarepath", "var(--green)"], bookmark: ["Bookmark", "Bookmarked", "bookmark", "var(--orange)"] };
 </script>
 
-{#snippet toggle(/** @type {'like'|'repost'|'bookmark'} */ k)}
-  {@const on = w.isOn(k, id)}
-  <button class="row" aria-pressed={on} style:--c={labels[k][3]} onclick={() => w.act(k, id)}>
+{#snippet toggle(/** @type {'like'|'repost'|'bookmark'} */ k, /** @type {string} */ acc)}
+  {@const on = w.isOn(k, id, acc)}
+  <button class="row" aria-pressed={on} style:--c={labels[k][3]} aria-label="{on ? labels[k][1] : labels[k][0]}, as {w.full(w.account(acc) ?? null)}" onclick={() => w.act(k, id, acc)}>
     <Icon name={labels[k][2]} filled={on} /><span>{on ? labels[k][1] : labels[k][0]}</span>
   </button>
 {/snippet}
 
+{#snippet follow(/** @type {string} */ acc)}
+  {@const fr = w.reaction(id, acc)}
+  <button class="row" aria-pressed={fr.follow !== "no"} style:--c="var(--tint)" onclick={() => w.act("follow", id, acc)}>
+    <Icon name={fr.follow === "no" ? "person.badge.plus" : fr.follow === "requested" ? "person.badge.clock" : "person.fill.checkmark"} /><span>{fr.follow === "yes" ? "Following" : fr.follow === "requested" ? "Follow Requested" : "Follow"}</span>
+  </button>
+{/snippet}
+
 <div class="popup" role="dialog" aria-label="FediTap">
-  {#if w.here.length > 1}
-    <label class="acct">
-      <span>Account</span>
-      <select value={w.activeId} onchange={(e) => w.switchAccount(/** @type {HTMLSelectElement} */ (e.currentTarget).value)}>
-        {#each w.here as acc}<option value={acc.id}>{w.full(acc)}</option>{/each}
-      </select>
-    </label>
-  {/if}
   {#if w.ui.sx.weblink}<p class="via">Opened from a <code>web+activitypub:</code> link.</p>{/if}
   <p class="head" class:bad={res === "failed" && !w.ui.sx.checking} role="status">{headline}</p>
 
@@ -63,19 +63,32 @@
         {#if t?.text}<p>{t.text}</p>{/if}
         {#if t?.kind === "profile" && t.author?.bio}<p>{t.author.bio}</p>{/if}
       </div>
-      <div class="list">
-        {#if t?.kind === "post"}
-          {@render toggle("like")}
-          {@render toggle("repost")}
-          {#if mastodon}{@render toggle("bookmark")}{/if}
-          <button class="row" onclick={() => w.openReply()}><Icon name="arrowshape.turn.up.left" /><span>Reply</span></button>
-        {:else}
-          <button class="row" aria-pressed={r.follow !== "no"} style:--c="var(--tint)" onclick={() => w.act("follow", id)}>
-            <Icon name={r.follow === "no" ? "person.badge.plus" : "person.fill.checkmark"} /><span>{r.follow === "yes" ? "Following" : r.follow === "requested" ? "Follow requested" : "Follow"}</span>
-          </button>
-          <button class="row"><Icon name="at" /><span>Mention</span></button>
-        {/if}
-      </div>
+      {#each accounts as acc (acc.id)}
+        {@const st = w.cardState(acc.id)}
+        <section class="acct" aria-label="Actions as {w.full(acc)}">
+          <h2><Avatar name={acc.name} hue={acc.hue} size="1.9em" /><span>{w.full(acc)}</span></h2>
+          <div class="list">
+            {#if st === "loading"}
+              <p class="note" role="status">Looking up on {acc.server}…</p>
+            {:else if st === "failed"}
+              <p class="note bad" role="alert">Couldn’t reach {acc.server}. <button class="retry" onclick={() => w.retryLookup(acc.id)}>Retry</button></p>
+            {:else if st === "ended"}
+              <p class="note bad" role="alert">Session ended <button class="retry" onclick={() => w.reconnect(acc.id, "ext")}>Connect in FediTap</button></p>
+            {:else if st === "unavailable"}
+              <p class="note" role="status">Not available to this account.</p>
+            {:else if t?.kind === "post"}
+              {#each ["like", "repost", "bookmark"] as k}
+                {#if w.can(acc, /** @type {'like'|'repost'|'bookmark'} */ (k))}{@render toggle(/** @type {'like'|'repost'|'bookmark'} */ (k), acc.id)}{/if}
+              {/each}
+              <button class="row" onclick={() => w.openReply("ext", acc.id)}><Icon name="arrowshape.turn.up.left" /><span>Reply</span></button>
+              {@render follow(acc.id)}
+            {:else}
+              {@render follow(acc.id)}
+              <button class="row" onclick={() => w.openMention(acc.id)}><Icon name="at" /><span>Mention</span></button>
+            {/if}
+          </div>
+        </section>
+      {/each}
     {:else if res === "author-only"}
       <div class="list">
         <button class="row"><Icon name="person.badge.plus" /><span>Follow</span></button>
@@ -109,21 +122,30 @@
   }
   .acct {
     display: flex;
+    flex-direction: column;
+    gap: 0.4em;
+  }
+  .acct h2 {
+    display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.6em;
+    gap: 0.5em;
+    margin: 0;
+    padding: 0 0.2em;
+    font-size: 0.85em;
+    font-weight: 400;
+    color: var(--label2);
+    overflow-wrap: anywhere;
+  }
+  .note {
+    margin: 0;
+    padding: 0.7em 0.9em;
+    min-height: 2.9em;
+    box-sizing: border-box;
     font-size: 0.92em;
     color: var(--label2);
   }
-  .acct select {
-    font: inherit;
-    max-width: 14em;
-    min-height: 2.75em;
-    padding: 0 0.6em;
-    border: 0;
-    border-radius: 0.6em;
-    background: var(--fill2);
-    color: var(--tint);
+  .note.bad {
+    color: var(--orange);
   }
   .via {
     font-size: 0.85em;

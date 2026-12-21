@@ -59,13 +59,13 @@ const freshUi = () => ({
   /** True while the extension is still fetching the shared link. */
   loading: false,
   extView: /** @type {'target'|'reply'|'write'|'photos'} */ ("target"),
-  /** Pop-over account picker in the extension header. */
-  switcher: false,
   busy: /** @type {null|ActionKind|'send'} */ (null),
+  /** The account whose card the busy action belongs to. */
+  busyId: "",
   /** An error card in place of the post or in the composer. */
   problem: /** @type {null|{ kind: 'offline'|'refused'|'notfound'|'plain'|'ended'|'unsupported', retry?: boolean }} */ (null),
-  /** Inline status under the actions ("Liked as @mira@social.example"), or the failure with its Retry. No toast. */
-  status: /** @type {null|{ id: string, text: string, tone?: 'ok'|'bad', retry?: { kind: ActionKind, targetId: string, accountId: string } }} */ (null),
+  /** Inline status: shown in the account's card when it has an `accountId` ("Reply sent", a failed action with Retry), else under the cards. No toast. */
+  status: /** @type {null|{ id: string, text: string, tone?: 'ok'|'bad', accountId?: string, retry?: { kind: ActionKind, targetId: string, accountId: string } }} */ (null),
   /** Sign-in: system alert, then the server's browser page. */
   auth: /** @type {null|{ stage: 'alert'|'browser'|'finishing', host: string, accountId: string }} */ (null),
   app: {
@@ -95,9 +95,6 @@ const freshUi = () => ({
   shortcuts: false,
   /** Mac: which menu-bar menu is open, which submenu, and the page context menu's Services submenu. */
   mac: { menu: "", sub: "", ctxSub: "" },
-  /** Which action's long-press menu is open (post card), and the account menu in the toolbar. */
-  actionMenu: /** @type {null|'like'|'repost'|'bookmark'|'reply'|'follow'} */ (null),
-  accountMenu: false,
   /** The composer's pushed "Post From" list, and the pushed description editor (index of the image). */
   fromOpen: false,
   alt: /** @type {null|number} */ (null),
@@ -146,6 +143,10 @@ export class World {
   ui = $state(freshUi());
   /** Servers that currently don't answer (a single-server outage, unlike `network`). */
   down = $state(/** @type {string[]} */ ([]));
+  /** Accounts whose own server is still being asked about the shown post ("Looking up on blog.example…"). */
+  lookups = $state(/** @type {Record<string, 'loading'>} */ ({}));
+  /** Account ids, most recently used first (the order of the action cards). */
+  lastUsed = $state(/** @type {string[]} */ ([]));
 
   /** Back to a known baseline: signed in as Mira on this device, nothing liked, nothing open. */
   reset() {
@@ -164,6 +165,8 @@ export class World {
     this.readyAction = null;
     this.sxDetect = false;
     this.down = [];
+    this.lookups = {};
+    this.lastUsed = [];
     this.extDraft = emptyDraft();
     this.appDraft = emptyDraft();
     this.ui = freshUi();
@@ -245,7 +248,6 @@ export class World {
   closeShare() {
     this.ui.share = null;
     this.ui.status = null;
-    this.ui.switcher = false;
     this.ui.busy = null;
     this.ui.problem = null;
     this.ui.extView = "target";
@@ -260,11 +262,14 @@ export class World {
     }
     this.ui.share = "ext";
     this.ui.extView = "target";
-    this.ui.switcher = false;
     this.loadShared();
   }
 
-  /** The extension fetches the link; shows what fails. */
+  /**
+   * The extension fetches the link. A post or profile is then looked up by every connected account through its own
+   * server, independently: each account's card shows "Looking up on …", fails or says the session ended on its own, and
+   * the post shows as soon as the public fetch or any lookup succeeds.
+   */
   loadShared() {
     this.ui.problem = null;
     const t = TARGETS[this.ui.shareTarget];
@@ -273,25 +278,84 @@ export class World {
       this.ui.problem = { kind: "offline", retry: true };
       return;
     }
+    const ms = this.network === "slow" ? timing.slow : timing.normal;
+    if ((t?.kind === "post" || t?.kind === "profile") && this.network !== "refused") {
+      const ids = this.cardAccounts.map((a) => a.id);
+      this.lookups = Object.fromEntries(ids.map((id) => [id, /** @type {const} */ ("loading")]));
+      this.ui.loading = t.resolution !== "found-on-page";
+      ids.forEach((id, i) =>
+        later(() => {
+          delete this.lookups[id];
+          if (this.cardState(id) === "ok" || !Object.keys(this.lookups).length) this.ui.loading = false;
+        }, Math.round(ms * (1 + i * 0.6))),
+      );
+      return;
+    }
     this.ui.loading = true;
-    later(
-      () => {
-        this.ui.loading = false;
-        if (this.network === "offline") this.ui.problem = { kind: "offline", retry: true };
-        else if (this.network === "refused" || t?.kind === "failing") this.ui.problem = { kind: "refused", retry: true };
-        else if (t?.kind === "plain") this.ui.problem = { kind: "plain" };
-        else if (t?.kind === "article" || t?.kind === "plain") this.openWrite();
-        else if (this.ended.includes(this.active?.id ?? "")) this.ui.problem = { kind: "ended" };
-      },
-      this.network === "slow" ? timing.slow : timing.normal,
-    );
+    later(() => {
+      this.ui.loading = false;
+      if (this.network === "offline") this.ui.problem = { kind: "offline", retry: true };
+      else if (this.network === "refused" || t?.kind === "failing") this.ui.problem = { kind: "refused", retry: true };
+      else if (t?.kind === "plain") this.ui.problem = { kind: "plain" };
+      else if (t?.kind === "article") this.openWrite();
+    }, ms);
+  }
+
+  /** The cards' order: most recently used first, then the current account, then the rest. */
+  get cardAccounts() {
+    const ids = [...this.lastUsed, this.activeId, ...this.here.map((a) => a.id)];
+    return [...new Set(ids)].map((id) => this.here.find((a) => a.id === id)).filter((a) => !!a);
+  }
+
+  /** Does this account's server offer the action? @param {import('./fixtures.js').Account|undefined|null} a @param {import('./fixtures.js').ActionName} name */
+  can(a, name) {
+    return !!a?.caps.actions.includes(name);
+  }
+
+  /** Is the shown target something this account's network can resolve? A link on another network maps to nothing. @param {string} targetId @param {import('./fixtures.js').Account} a */
+  resolvable(targetId, a) {
+    const on = TARGETS[targetId]?.on ?? ["fediverse"];
+    return on.includes(a.network);
+  }
+
+  /** What one account's card shows for the shown post. @param {string} id @returns {'loading'|'ended'|'failed'|'unavailable'|'ok'} */
+  cardState(id) {
+    if (this.lookups[id]) return "loading";
+    if (this.ended.includes(id)) return "ended";
+    const a = this.account(id);
+    if (a && !this.resolvable(this.ui.shareTarget, a)) return "unavailable";
+    return a && this.down.includes(a.server) ? "failed" : "ok";
+  }
+
+  /** Retry on a failed card: asks that server again (the mock lets the server answer this time). @param {string} id */
+  retryLookup(id) {
+    const a = this.account(id);
+    this.lookups[id] = "loading";
+    later(() => {
+      this.down = this.down.filter((s) => s !== a?.server);
+      delete this.lookups[id];
+      this.ui.loading = false;
+    }, timing.normal);
+  }
+
+  /** Connect in FediTap / Reconnect on a card whose session ended: sign in again, then come back to the same link. @param {string} id @param {'ext'|'app'} where */
+  reconnect(id, where) {
+    if (where === "ext") {
+      this.ui.app.openTarget = this.ui.shareTarget;
+      this.closeShare();
+      this.ui.host = "feditap";
+    }
+    this.beginConnect(this.account(id)?.server ?? "", id);
+  }
+
+  /** Make an account the one Shortcuts and the Mac menus use. @param {string} id */
+  switchAccount(id) {
+    this.activeId = id;
   }
 
   /** @param {string} id */
-  switchAccount(id) {
-    this.activeId = id;
-    this.ui.switcher = false;
-    this.ui.problem = this.ended.includes(id) ? { kind: "ended" } : null;
+  noteUsed(id) {
+    this.lastUsed = [id, ...this.lastUsed.filter((x) => x !== id)];
   }
 
   // ---- actions on a post or profile ------------------------------------------------------------
@@ -304,8 +368,7 @@ export class World {
 
   /**
    * Like, Repost, Bookmark or Follow as an account. These are toggles: pressing one that is on turns it off. Runs
-   * the simulated network, then flips the state and says so in a caption under the actions (the button itself
-   * changes too). On a revoked token, keeps the action to finish after reconnect; on a failure the status carries
+   * the simulated network, then flips the state (the button in that account's card changes: filled symbol, new label). On a revoked token, keeps the action to finish after reconnect; on a failure the status carries
    * a Retry. There is no toast and no Undo: pressing again undoes.
    * @param {ActionKind} kind @param {string} targetId
    */
@@ -313,30 +376,31 @@ export class World {
     const acct = this.account(accountId) ?? this.active;
     if (!acct || this.ui.busy) return;
     this.ui.status = null;
-    this.ui.actionMenu = null;
     this.readyAction = null;
     this.ui.busy = kind;
+    this.ui.busyId = acct.id;
     const turnOff = this.isOn(kind, targetId, acct.id);
     later(
       () => {
         this.ui.busy = null;
+        this.ui.busyId = "";
         if (this.ended.includes(acct.id)) {
           this.pending = { kind, targetId, accountId: acct.id };
-          this.ui.problem = { kind: "ended" };
           return;
         }
         if (this.network === "offline" || this.network === "refused" || this.down.includes(acct.server)) {
           this.ui.status = {
             id: uid(),
             tone: "bad",
-            text: this.network === "offline" ? "You’re offline. Nothing was sent." : `${acct.server} didn’t answer. Nothing was sent.`,
+            accountId: acct.id,
+            text: this.network === "offline" ? "You’re offline. Nothing was sent." : `Couldn’t reach ${acct.server}. Nothing was sent.`,
             retry: { kind, targetId, accountId: acct.id },
           };
           return;
         }
         this.applyAction(kind, targetId, acct.id, turnOff);
+        this.noteUsed(acct.id);
         const done = doneText(kind, this.reaction(targetId, acct.id).follow, turnOff);
-        this.ui.status = { id: uid(), text: `${done} as ${this.full(acct)}` };
         if (turnOff) this.outbox.shift();
         else this.outbox.unshift({ id: uid(), text: `${done} ${labelFor(targetId)}`, accountId: acct.id, time: "now" });
       },
@@ -362,34 +426,34 @@ export class World {
     return where === "ext" ? "extDraft" : "appDraft";
   }
 
-  /** Reply composer for the shown post. @param {'ext'|'app'} [where] */
-  openReply(where = "ext") {
+  /** Reply composer for the shown post, as the account whose card Reply was pressed in. @param {'ext'|'app'} [where] @param {string} [accountId] */
+  openReply(where = "ext", accountId = this.active?.id ?? "") {
     const t = TARGETS[where === "ext" ? this.ui.shareTarget : (this.ui.app.openTarget ?? "")];
     this.ui.status = null;
     this.ui.fromOpen = false;
-    const d = { ...emptyDraft(), mode: /** @type {const} */ ("reply"), from: [this.active?.id ?? ""], visibility: this.defaults.visibility, language: this.defaults.language };
+    const d = { ...emptyDraft(), mode: /** @type {const} */ ("reply"), from: [accountId], visibility: this.defaults.visibility, language: this.defaults.language };
     if (t?.author) d.text = `@${t.author.handle}@${t.author.server} `;
     this[this.draftFor(where)] = d;
     if (where === "ext") this.ui.extView = "reply";
     else this.ui.app.sheet = "compose";
   }
 
-  /** A new post that mentions the profile being shown. */
-  openMention() {
+  /** A new post that mentions the profile being shown, as the account whose card asked. @param {string} [accountId] */
+  openMention(accountId = this.active?.id ?? "") {
     const t = TARGETS[this.ui.shareTarget];
     this.ui.fromOpen = false;
-    this.extDraft = { ...emptyDraft(), mode: "post", from: [this.active?.id ?? ""], visibility: this.defaults.visibility, language: this.defaults.language, text: t?.author ? `@${t.author.handle}@${t.author.server} ` : "" };
+    this.extDraft = { ...emptyDraft(), mode: "post", from: [accountId], visibility: this.defaults.visibility, language: this.defaults.language, text: t?.author ? `@${t.author.handle}@${t.author.server} ` : "" };
     this.ui.extView = "write";
   }
 
-  /** Write a post with the shared link (article or any link). @param {'ext'|'app'} [where] */
-  openWrite(where = "ext") {
+  /** Write a post with the shared link (article or any link), as an account when one's card asked. @param {'ext'|'app'} [where] @param {string} [accountId] */
+  openWrite(where = "ext", accountId = this.active?.id ?? "") {
     const t = TARGETS[where === "ext" ? this.ui.shareTarget : (this.ui.app.openTarget ?? "")];
     this.ui.problem = null;
     this.ui.fromOpen = false;
     this[this.draftFor(where)] = {
       ...emptyDraft(),
-      from: [this.active?.id ?? ""],
+      from: [accountId],
       mode: "link",
       visibility: this.defaults.visibility,
       language: this.defaults.language,
@@ -503,8 +567,8 @@ export class World {
   strictLimit(draft) {
     const list = this.fromAccounts(draft);
     // Each server counts its own way (see countFor); the strictest is the one with the least room left.
-    const worst = list.reduce((a, b) => (b.limit - this.countFor(draft, b) < a.limit - this.countFor(draft, a) ? b : a), list[0]);
-    return { limit: worst?.limit ?? 500, used: worst ? this.countFor(draft, worst) : draft.text.length, server: worst?.server ?? "", several: list.length > 1 };
+    const worst = list.reduce((a, b) => (b.caps.limit - this.countFor(draft, b) < a.caps.limit - this.countFor(draft, a) ? b : a), list[0]);
+    return { limit: worst?.caps.limit ?? 500, used: worst ? this.countFor(draft, worst) : draft.text.length, server: worst?.server ?? "", several: list.length > 1 };
   }
 
   /**
@@ -515,9 +579,9 @@ export class World {
    */
   countFor(draft, acct) {
     const quote = draft.quote ? draft.quote.length + 4 : 0;
-    const link = draft.mode === "link" && draft.link ? 1 + (acct.api === "mastodon" ? 23 : draft.link.length) : 0;
+    const link = draft.mode === "link" && draft.link ? 1 + (acct.caps.counting === "mastodon" ? 23 : draft.link.length) : 0;
     let text = draft.text;
-    if (acct.api === "mastodon") text = text.replace(/https?:\/\/\S+/g, "x".repeat(23)).replace(/(^|\s)@([\w.-]+)@[\w.-]+/g, "$1@$2");
+    if (acct.caps.counting === "mastodon") text = text.replace(/https?:\/\/\S+/g, "x".repeat(23)).replace(/(^|\s)@([\w.-]+)@[\w.-]+/g, "$1@$2");
     return text.length + quote + link;
   }
 
@@ -525,7 +589,7 @@ export class World {
   gaps(draft) {
     const out = /** @type {{ accountId: string, text: string }[]} */ ([]);
     for (const a of this.fromAccounts(draft)) {
-      if (draft.images.length && !a.images && this.fromIds(draft).length > 1) out.push({ accountId: a.id, text: `Images won’t go to ${a.server}.` });
+      if (draft.images.length && !a.caps.images && this.fromIds(draft).length > 1) out.push({ accountId: a.id, text: `Images won’t go to ${a.server}.` });
     }
     return out;
   }
@@ -533,7 +597,7 @@ export class World {
   /** Visibility options every chosen account supports. @param {ReturnType<typeof emptyDraft>} draft */
   visibilityOptions(draft) {
     const list = this.fromAccounts(draft);
-    return VISIBILITIES.filter((v) => list.every((a) => a.visibilities.includes(v.id)));
+    return VISIBILITIES.filter((v) => list.every((a) => a.caps.visibilities.includes(v.id)));
   }
 
   /** @param {import('./fixtures.js').Account} acct @param {ReturnType<typeof emptyDraft>} draft */
@@ -541,7 +605,7 @@ export class World {
     if (this.ended.includes(acct.id)) return { state: /** @type {const} */ ("failed"), message: "Your session ended. Reconnect to send." };
     if (this.network === "offline") return { state: /** @type {const} */ ("failed"), message: "You’re offline." };
     if (this.network === "refused" || this.down.includes(acct.server)) return { state: /** @type {const} */ ("failed"), message: `${acct.server} didn’t answer.` };
-    if (draft.images.length && !acct.images) return { state: /** @type {const} */ ("posted"), message: "", note: "Posted without images" };
+    if (draft.images.length && !acct.caps.images) return { state: /** @type {const} */ ("posted"), message: "", note: "Posted without images" };
     return { state: /** @type {const} */ ("posted"), message: "" };
   }
 
@@ -569,7 +633,8 @@ export class World {
             return;
           }
           this.recordPosted(a, draft);
-          this.ui.status = { id: uid(), text: `${draft.mode === "reply" ? "Replied" : "Posted"} as ${this.full(a)}` };
+          this.noteUsed(a.id);
+          this.ui.status = draft.mode === "reply" ? { id: uid(), text: "Reply sent", accountId: a.id } : { id: uid(), text: `Posted as ${this.full(a)}` };
           this.afterSend(draft, where);
           return;
         }
@@ -741,12 +806,10 @@ export class World {
           handle: "mira",
           server: a.host,
           name: "Mira Okafor",
-          software: known?.software ?? "Mastodon",
-          api: "mastodon",
+          network: "fediverse",
+          serverKind: known?.serverKind ?? "Mastodon",
           hue: 300,
-          limit: 500,
-          images: true,
-          visibilities: ["public", "unlisted", "followers", "direct"],
+          caps: { actions: ["like", "repost", "bookmark", "reply", "follow"], images: true, visibilities: ["public", "unlisted", "followers", "direct"], limit: 500, counting: "mastodon" },
         });
       }
       if (!this.connected[this.device].includes(id)) this.connected[this.device].push(id);

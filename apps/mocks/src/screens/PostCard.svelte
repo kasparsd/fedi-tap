@@ -1,20 +1,18 @@
 <script>
-  // The post being reacted to: author, text, image thumbnails, time and server. Shown first, then the actions.
+  // The post being reacted to: author, text, image thumbnails, time and server. Shown first, then one action card per
+  // account (Follow lives in those cards, as the author's state differs per account).
   // SwiftUI: a VStack in a grouped Section/GroupBox; remote text is plain Text (never rendered as HTML). The author row is a
   // Button (or Link) that opens the app on the account: it states where it goes with the trailing arrow.up.forward.app
   // symbol, with no confirmation alert (opening an app destroys nothing).
   import { useWorld } from "../devices/context.js";
   import Avatar from "../kit/Avatar.svelte";
-  import Button from "../kit/Button.svelte";
   import Icon from "../kit/Icon.svelte";
   import Thumb from "../kit/Thumb.svelte";
 
-  /** @type {{ target: import('../model/fixtures.js').Target, compact?: boolean, disabled?: boolean }} */
-  let { target, compact = false, disabled = false } = $props();
+  /** @type {{ target: import('../model/fixtures.js').Target }} */
+  let { target } = $props();
   const w = useWorld();
   const a = $derived(/** @type {import('../model/fixtures.js').Author} */ (target.author));
-  const r = $derived(w.reaction(target.id));
-  const followLabel = $derived(r.follow === "yes" ? "Following" : r.follow === "requested" ? "Follow requested" : "Follow");
 </script>
 
 <article class="card" aria-label="Post by {a.name}">
@@ -39,16 +37,6 @@
   {/if}
   <footer>
     <span class="meta">{a.server} · Public{#if w.sourceLine(target.id)}<br /><span class="src"><Icon name="checkmark.seal" size="0.95em" /> {w.sourceLine(target.id)}</span>{/if}</span>
-    {#if !compact}
-      <Button
-        size="small"
-        variant="bordered"
-        icon={r.follow === "yes" ? "person.fill.checkmark" : "person.badge.plus"}
-        pressed={r.follow !== "no"}
-        busy={w.ui.busy === "follow"}
-        onclick={() => w.act("follow", target.id)}
-      >{followLabel}</Button>
-    {/if}
   </footer>
 </article>
 

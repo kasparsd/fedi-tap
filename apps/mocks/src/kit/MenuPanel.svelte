@@ -1,5 +1,5 @@
 <script>
-  // The floating panel shared by Menu and ContextMenu: a Liquid Glass list of actions.
+  // The floating panel used by Menu: a Liquid Glass list of actions.
   // SwiftUI: the content of Menu { Button… ; Divider() ; Picker… } / .contextMenu { … }.
   import { untrack } from "svelte";
   import Icon from "./Icon.svelte";

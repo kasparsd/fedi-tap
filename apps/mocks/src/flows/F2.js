@@ -1,4 +1,4 @@
-import { done, inExtension, inSafari, signedIn } from "./helpers.js";
+import { done, inExtension, inSafari, looking, signedIn } from "./helpers.js";
 
 /** @type {import('./index.js').Flow} */
 export default {
@@ -6,7 +6,7 @@ export default {
   title: "Share a post, signed in",
   group: "Share sheet",
   devices: ["iphone", "ipad", "mac"],
-  summary: "Safari › Share › FediTap › the post › Like › Liked › press again to unlike › Close.",
+  summary: "Safari › Share › FediTap › the post › your account’s card › Like › Liked › press again to unlike › Close.",
   base(w) {
     signedIn(w);
   },
@@ -40,31 +40,31 @@ export default {
     },
     {
       id: "loading",
-      title: "Loading the post",
+      title: "Looking up the post",
       set: (w) => {
         inExtension(w, "post");
-        w.ui.loading = true;
+        looking(w, "mira");
       },
-      next: "Wait a moment (the post loads by itself)",
+      next: "Wait a moment (the card loads by itself)",
       notes: [
-        "UX: The sheet opens at once with a spinner; the link is never shown as an error while loading.",
+        "UX: The sheet opens at once. The post shows as soon as it is known (here the page itself carried it); the account’s card looks the post up on its own server and shows a skeleton with “Looking up on social.example…” until then. The link is never shown as an error while loading.",
         "UX: Nothing is sent until a button is pressed.",
-        "SwiftUI: `.task { await kit.resolve(url) }` in the extension’s root view; `ProgressView(\"Loading post…\")`.",
+        "SwiftUI: `.task(id: account.id) { await backend(for: account).resolve(url) }` in each card, so every card loads on its own; `ProgressView(\"Looking up on social.example…\")` over redacted placeholders (`.redacted(reason: .placeholder)`).",
         "Risk: Extensions have a small memory limit (~120 MB). Images load on demand, only from the post’s own server.",
       ],
     },
     {
       id: "post-card",
-      title: "The post and its actions",
+      title: "The post and your account’s card",
       set: (w) => inExtension(w, "post"),
-      next: "Tap Like",
+      next: "Tap Like in the card",
       advanceTo: "liked",
       advanceWhen: (w) => w.reaction("post").liked,
       notes: [
         "UX: The card acts on the one post; it never browses. The sheet is titled by what it shows (“Post”), not by the app name; the close button is the standard glass xmark at the leading edge, and there is no Done because nothing is pending.",
-        "UX: Post first (who, what, when, which server), then the actions. Tapping the author row opens the app on that account directly (trailing arrow, no alert; see F7).",
-        "UX: Bookmark appears only for Mastodon-API accounts; Reply opens the composer (F4); Follow acts on the author. Actions are labelled here (four large, discoverable buttons); lists of posts in the app use icon-only buttons.",
-        "SwiftUI: a `Grid` (2 × 2 on a phone, one row on iPad and Mac, one column at accessibility Dynamic Type sizes via `ViewThatFits`) of `Toggle(isOn:) { Label(\"Like\", systemImage: \"heart\") }.toggleStyle(.button)`; toolbar `Button(role: .close)`; `.presentationDragIndicator(.hidden)` (full height; the medium detent is a question for device testing).",
+        "UX: Post first (who, what, when, which server), then one action card per connected account (here one, so the card is light: just who acts and the actions). Tapping the author row opens the app on that account directly (trailing arrow, no alert; see F7).",
+        "UX: The card lists what that account’s server supports: Like, Repost, Bookmark (Mastodon-API servers only), Reply and Follow for the author, which now lives in the card because it differs per account. Actions are labelled icon-over-text buttons in one row, each at least 44 pt, and reflow to icon-beside-text rows at accessibility text sizes. There is no account picker anywhere in the card; see F8 for several accounts.",
+        "SwiftUI: `Section` per account in a `List`/`ScrollView`; the actions in `ViewThatFits { HStack { ForEach(actions) { Toggle(isOn:) { Label(\"Like\", systemImage: \"heart\") }.toggleStyle(.button).labelStyle(.verticalIconAbove) } } ; Grid { … } }`; toolbar `Button(role: .close)`; `.presentationDragIndicator(.hidden)` (full height; the medium detent is a question for device testing).",
       ],
     },
     {
@@ -73,10 +73,11 @@ export default {
       set: (w) => {
         inExtension(w, "post");
         w.ui.busy = "like";
+        w.ui.busyId = "mira";
       },
       next: "Wait a moment",
       notes: [
-        "UX: Only the tapped button shows progress; the others stay usable (one action at a time is enforced).",
+        "UX: Only the tapped button shows progress (in its own account’s card); the others stay usable (one action at a time is enforced).",
         "UX: Haptic: `.sensoryFeedback(.success, trigger:)` on completion.",
         "UX: Reduce Motion: no bounce on the symbol (`.symbolEffect(.bounce)` is skipped).",
         "Risk: Extensions get suspended quickly; keep the sheet open until the server answers.",
@@ -92,9 +93,9 @@ export default {
       next: "Tap Liked again to unlike (or press another action)",
       advanceWhen: (w) => !w.reaction("post").liked,
       notes: [
-        "UX: The button itself says it: the heart fills and turns pink, the label becomes “Liked”. It is never the loud blue pill; no toast, no Undo button (HIG Feedback: status next to the item it describes).",
-        "UX: A caption under the actions says as whom: “Liked as @mira@social.example”. Haptic: `.sensoryFeedback(.success, trigger:)`. VoiceOver: `AccessibilityNotification.Announcement(\"Liked as @mira@social.example\")`, and the button’s value is “Liked”.",
-        "SwiftUI: `Toggle(isOn:)` with `.toggleStyle(.button)` and `.tint(.pink)` only while on; `.contentTransition(.symbolEffect(.replace))` and `.symbolEffect(.bounce, value:)`; the caption is a `Text` in `.footnote`, secondary.",
+        "UX: The button itself says it: the heart fills and turns pink, the label becomes “Liked”. It is never the loud blue pill; no toast, no Undo button (HIG Feedback: status next to the item it describes). The card already names the account, so there is no “Liked as @mira…” caption; a state line appears only when it adds something (“Follow requested, waiting for approval”, a failure with Retry).",
+        "UX: Haptic: `.sensoryFeedback(.success, trigger:)`. VoiceOver: each button’s label includes the account (“Liked, as @mira@social.example”) and `AccessibilityNotification.Announcement(\"Liked\")` confirms.",
+        "SwiftUI: `Toggle(isOn:)` with `.toggleStyle(.button)` and `.tint(.pink)` only while on; `.contentTransition(.symbolEffect(.replace))` and `.symbolEffect(.bounce, value:)`; the optional state line is a `Text` in `.footnote`, secondary.",
       ],
     },
     {
@@ -102,13 +103,13 @@ export default {
       title: "Unliked",
       set: (w) => {
         inExtension(w, "post");
-        w.ui.status = { id: "u", text: `Like removed as ${w.full(w.active)}` };
+        w.ui.status = null;
       },
       next: "Tap Repost and Bookmark",
       advanceWhen: (w) => w.reaction("post").reposted && w.reaction("post").bookmarked,
       notes: [
         "UX: Pressing again undoes it, on the server too: a like or repost is removed, a follow is unfollowed. Posts and replies can’t be undone here. On the Mac ⌘Z does the same through `UndoManager`; on iPhone shake works when the view registers undo.",
-        "UX: The caption says what changed (“Like removed as …”).",
+        "UX: The button is back to “Like”; the card is the record of that account’s state for this post.",
       ],
     },
     {
@@ -123,7 +124,7 @@ export default {
       advanceWhen: (w) => w.ui.share === null,
       notes: [
         "UX: Actions are independent; each is confirmed by its own button and each can be undone from it.",
-        "UX: Only the last caption shows; Recent in the app keeps the history.",
+        "UX: Each button carries its own state, so nothing is lost when the next one is pressed; Recent in the app keeps the history.",
       ],
     },
     {
@@ -135,7 +136,7 @@ export default {
         w.ui.app.tab = "open";
         inExtension(w, "post");
       },
-      next: "Tap Like (FediTap’s own window stays open beside Safari)",
+      next: "Tap Like in the card (FediTap’s own window stays open beside Safari)",
       advanceWhen: (w) => w.reaction("post").liked,
       notes: [
         "UX: With Safari and FediTap side by side, the Share card is a form sheet over the pane that started it (Safari); the FediTap pane keeps its own state. FediTap’s pane is compact, so it shows the tab bar like the iPhone.",

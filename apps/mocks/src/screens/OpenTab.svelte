@@ -1,6 +1,6 @@
 <script>
   // Open a Link: paste a Fediverse link and react to it in the app. After sign-in from the Share sheet it opens on the same
-  // link. The title bar holds New Post (and Drafts) and, once a link is open, the account menu and the standard back button.
+  // link. The title bar holds New Post (and Drafts) and, once a link is open, the standard back button (no account menu: each account has its own action card under the post).
   // SwiftUI: NavigationStack { List { TextField + Buttons } .navigationTitle("Open a Link") .toolbar { New Post } }
   // with NavigationLink(value:) to TargetView.
   import { useWorld } from "../devices/context.js";
@@ -10,7 +10,6 @@
   import NavigationBar from "../kit/NavigationBar.svelte";
   import Section from "../kit/Section.svelte";
   import TextField from "../kit/TextField.svelte";
-  import AccountSwitcher from "./AccountSwitcher.svelte";
   import ComposeButton from "./ComposeButton.svelte";
   import TargetView from "./TargetView.svelte";
 
@@ -28,11 +27,9 @@
 
 <div class="open">
   {#if open}
-    <NavigationBar title={TARGETS[open]?.kind === "profile" ? "Profile" : "Link"} subtitle={TARGETS[open]?.url.replace("https://", "")} onback={() => { w.ui.app.openTarget = null; w.ui.status = null; w.ui.problem = null; }}>
-      {#snippet trailing()}<AccountSwitcher />{/snippet}
-    </NavigationBar>
+    <NavigationBar title={TARGETS[open]?.kind === "profile" ? "Profile" : "Link"} subtitle={TARGETS[open]?.url.replace("https://", "")} onback={() => { w.ui.app.openTarget = null; w.ui.status = null; w.ui.problem = null; }} />
     <List label="Link">
-      <TargetView targetId={open} where="app" loading={w.ui.loading} problem={w.ui.problem} onreply={() => w.openReply("app")} onwrite={() => w.openWrite("app")} />
+      <TargetView targetId={open} where="app" loading={w.ui.loading} problem={w.ui.problem} onreply={(id) => w.openReply("app", id)} onwrite={() => w.openWrite("app")} />
     </List>
   {:else}
     <NavigationBar title="Open a Link" large>

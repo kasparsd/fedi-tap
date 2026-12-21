@@ -30,12 +30,12 @@ export default {
       title: "A slow connection",
       set: (w) => {
         w.network = "slow";
-        inExtension(w, "post");
+        inExtension(w, "images");
         w.ui.loading = true;
       },
       next: "(wait)",
       notes: [
-        "UX: A spinner with words, and the sheet still closes with the x at any time.",
+        "UX: A spinner with words when nothing is known yet (this post is found only through your server), and the sheet still closes with the x at any time. When the page itself carried the post, it shows at once and each account’s card shows its own “Looking up on …” skeleton (F2).",
         "UX: A request that takes over 15 seconds becomes “didn’t answer” with Try Again.",
       ],
     },
@@ -53,16 +53,16 @@ export default {
       ],
     },
     {
-      id: "toast-fail",
+      id: "action-fails",
       title: "An action fails",
       set: (w) => {
         w.network = "refused";
         inExtension(w, "post");
-        w.ui.status = { id: "e", tone: "bad", text: "social.example didn’t answer. Nothing was sent.", retry: { kind: "like", targetId: "post", accountId: "mira" } };
+        w.ui.status = { id: "e", tone: "bad", accountId: "mira", text: "Couldn’t reach social.example. Nothing was sent.", retry: { kind: "like", targetId: "post", accountId: "mira" } };
       },
       next: "Tap Retry",
       notes: [
-        "UX: A failed action is an inline row under the actions with the reason and a Retry button (like Mail’s connection status), never a dialog or a toast; the buttons stay as they were. Reserve an `.alert` for failures that need a decision.",
+        "UX: A failed action is an inline line in that account’s card, under its actions, with the reason and a Retry button (like Mail’s connection status), never a dialog or a toast; the buttons stay as they were. A server that fails to answer when the card opens is the card’s own state instead (F8). Reserve an `.alert` for failures that need a decision.",
         "SwiftUI: a `Label` row with a `Button(\"Retry\")`, `.sensoryFeedback(.error, trigger:)`, announced with `AccessibilityNotification.Announcement`.",
       ],
     },

@@ -83,7 +83,7 @@ export function menusFor(w) {
           return [
             { label: on("like") ? "Remove Like" : "Like", shortcut: "⌘L", disabled: !post, onselect: () => w.act("like", id) },
             { label: on("repost") ? "Remove Repost" : "Repost", shortcut: "⇧⌘R", disabled: !post, onselect: () => w.act("repost", id) },
-            { label: on("bookmark") ? "Remove Bookmark" : "Bookmark", shortcut: "⌘B", disabled: !post || w.active?.api !== "mastodon", onselect: () => w.act("bookmark", id) },
+            { label: on("bookmark") ? "Remove Bookmark" : "Bookmark", shortcut: "⌘B", disabled: !post || !w.active?.caps.actions.includes("bookmark"), onselect: () => w.act("bookmark", id) },
             { label: on("follow") ? "Unfollow" : "Follow", shortcut: "⇧⌘F", disabled: !t?.author, onselect: () => w.act("follow", id) },
             { divider: true },
             { label: "Reply…", shortcut: "⌘R", disabled: !post, onselect: () => w.openReply("app") },

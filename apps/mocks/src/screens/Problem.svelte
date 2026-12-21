@@ -11,15 +11,7 @@
   const target = $derived(w.target(w.ui.shareTarget));
   const host = $derived(target?.author?.server ?? (target?.url ? new URL(target.url).host : "the server"));
 
-  function reconnect() {
-    const id = w.active?.id ?? "";
-    if (where === "ext") {
-      w.ui.app.openTarget = w.ui.shareTarget;
-      w.closeShare();
-      w.ui.host = "feditap";
-    }
-    w.beginConnect(w.account(id)?.server ?? "", id);
-  }
+  const reconnect = () => w.reconnect(w.active?.id ?? "", where);
 </script>
 
 <div role="alert" aria-live="polite">

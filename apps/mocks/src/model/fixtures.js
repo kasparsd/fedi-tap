@@ -2,13 +2,23 @@
 // Every name, handle and domain is invented (example-style domains only).
 
 /**
- * @typedef {'mastodon'|'activitypub'} Api
- *   mastodon: Mastodon API (Like, Repost, Bookmark, Reply, Follow); activitypub: ActivityPub client API (no Bookmark).
- * @typedef {{ id: string, handle: string, server: string, name: string, software: string, api: Api, hue: number, limit: number, images: boolean, visibilities: string[] }} Account
+ * @typedef {'fediverse'|'atproto'} Network
+ *   The protocol family an account lives on. A shared link is resolved by each account through its own backend, so the
+ *   same link can map to different objects per network, or to none ("Not available to this account").
+ * @typedef {'like'|'repost'|'bookmark'|'reply'|'follow'} ActionName
+ * @typedef {{
+ *   actions: ActionName[], images: boolean, visibilities: string[], limit: number,
+ *   counting: 'mastodon'|'plain'|'graphemes'
+ * }} Capabilities
+ *   What an account's server can do, read from its discovery (never from a name check). Screens read only this: the
+ *   action cards list `actions`, the composer uses `limit` and `counting` (mastodon: links count 23, mentions the user
+ *   name; graphemes: atproto's 300 graphemes, links and mentions as facets; plain: every character).
+ * @typedef {{ id: string, handle: string, server: string, name: string, network: Network, serverKind: string, hue: number, caps: Capabilities }} Account
  * @typedef {{ name: string, handle: string, server: string, hue: number, locked?: boolean, bio?: string }} Author
  * @typedef {{ hue: number, scene: 'hills'|'sea'|'city'|'food'|'sky', alt: string }} Pic
  * @typedef {{
  *   id: string, kind: 'post'|'profile'|'article'|'failing'|'plain'|'remote', url: string, author?: Author, text?: string,
+ *   on?: Network[],
  *   time?: string, images?: Pic[], recent?: { text: string, time: string }[], title?: string, site?: string,
  *   byline?: string, creator?: string, selection?: string, summary?: string,
  *   resolution?: 'found-on-page'|'found-via-server'|'author-only'|'none'|'failed'
@@ -27,6 +37,11 @@ export const SERVERS = [
 /** Servers that exist but have no client API FediTap can use. */
 export const UNSUPPORTED_SERVERS = ["legacy.example"];
 
+/** @type {ActionName[]} */
+const ALL = ["like", "repost", "bookmark", "reply", "follow"];
+/** An ActivityPub client API server: no Bookmark. @type {ActionName[]} */
+const NO_BOOKMARK = ["like", "repost", "reply", "follow"];
+
 /** @type {Account[]} */
 export const ACCOUNTS = [
   {
@@ -34,36 +49,30 @@ export const ACCOUNTS = [
     handle: "mira",
     server: "social.example",
     name: "Mira Okafor",
-    software: "Mastodon",
-    api: "mastodon",
+    network: "fediverse",
+    serverKind: "Mastodon",
     hue: 240,
-    limit: 500,
-    images: true,
-    visibilities: ["public", "unlisted", "followers", "direct"],
+    caps: { actions: ALL, images: true, visibilities: ["public", "unlisted", "followers", "direct"], limit: 500, counting: "mastodon" },
   },
   {
     id: "lumen",
     handle: "lumen",
     server: "blog.example",
     name: "Lumen Journal",
-    software: "WordPress",
-    api: "activitypub",
+    network: "fediverse",
+    serverKind: "WordPress",
     hue: 135,
-    limit: 5000,
-    images: false,
-    visibilities: ["public", "unlisted"],
+    caps: { actions: NO_BOOKMARK, images: false, visibilities: ["public", "unlisted"], limit: 5000, counting: "plain" },
   },
   {
     id: "mira-tiny",
     handle: "mira",
     server: "tiny.example",
     name: "Mira Tiny",
-    software: "GoToSocial",
-    api: "mastodon",
+    network: "fediverse",
+    serverKind: "GoToSocial",
     hue: 25,
-    limit: 5000,
-    images: true,
-    visibilities: ["public", "followers", "direct"],
+    caps: { actions: ALL, images: true, visibilities: ["public", "followers", "direct"], limit: 5000, counting: "mastodon" },
   },
 ];
 

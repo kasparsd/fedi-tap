@@ -17,10 +17,10 @@ export default {
       id: "post",
       title: "The post",
       set: (w) => inExtension(w, "post"),
-      next: "Tap Reply",
+      next: "Tap Reply in your account’s card",
       advanceWhen: (w) => w.ui.extView === "reply",
       notes: [
-        "UX: Reply is an action like the others; it opens the composer in the same sheet instead of leaving.",
+        "UX: Reply is an action in the account’s card like the others; it opens the composer in the same sheet, as that account.",
         "UX: If the post doesn’t say who can see it, FediTap says it can’t reply safely (as the web app does).",
       ],
     },
@@ -35,7 +35,7 @@ export default {
       advanceWhen: (w) => w.extDraft.text.trim().length > "@noor@pixel.example".length + 3,
       notes: [
         "UX: Like Mail and Messages: the editor first, the keyboard up (it is drawn, so the space is judged honestly) and the secondary controls in the bar above it: photos, who can see it, language and the characters left. Cancel leading, Post trailing and prominent; no From row for a reply (it comes from the one account that can see the post; the rule lives in the plan, not on screen).",
-        "UX: “Reply to Noor Haddad” heads the sheet with the original post collapsed to three lines. The author’s handle is prefilled.",
+        "UX: “Reply to Noor Haddad” heads the sheet with the original post collapsed to three lines, and “Replying as @mira@social.example” names the account whose card was used. There is no From row: a reply always comes from the one account you pressed Reply in (with several accounts, each card’s Reply replies as that account; F8). The author’s handle is prefilled.",
         "SwiftUI: `TextEditor` with `.focused($focus)`; `ToolbarItemGroup(placement: .keyboard)` for the bar; sheet `presentationDetents([.large])` with `.presentationDragIndicator(.hidden)`. On iPad and Mac the same bar sits at the bottom of the sheet (there is no on-screen keyboard).",
       ],
     },
@@ -49,7 +49,7 @@ export default {
       },
       next: "Tap Post",
       advanceTo: "replied",
-      advanceWhen: (w) => !!w.ui.status?.text.startsWith("Replied"),
+      advanceWhen: (w) => !!w.ui.status?.text.startsWith("Reply sent"),
       notes: [
         "UX: The counter in the bar counts down the characters left, orange near the limit and red past it (with the strictest server named when several accounts post); Post is disabled when over. Crossing a threshold is announced to VoiceOver.",
         "UX: Visibility (globe, lock.open, lock, at) and language are menus in the bar, with a checkmark on the choice; language lists recents first and “More Languages…” for the rest. They default from Settings (F14); changing them affects this post only.",
@@ -90,12 +90,12 @@ export default {
       title: "Replied",
       set: (w) => {
         inExtension(w, "post");
-        w.ui.status = { id: "r", text: `Replied as ${w.full(w.active)}` };
+        w.ui.status = { id: "r", text: "Reply sent", accountId: "mira" };
       },
       next: "Tap Close (x)",
       advanceWhen: (w) => w.ui.share === null,
       notes: [
-        "UX: Back at the post with a caption under the actions (“Replied as @mira@social.example”), a success haptic and a VoiceOver announcement; there is no toast. Replies can’t be undone from here; the server owns them (delete in the server’s own app).",
+        "UX: Back at the post with a short state line in that account’s card (“Reply sent”: a reply has no on/off button, so this one adds something), a success haptic and a VoiceOver announcement; there is no toast. Replies can’t be undone from here; the server owns them (delete in the server’s own app).",
         "Q: Offer “View reply” opening the server’s page in Safari?",
       ],
     },

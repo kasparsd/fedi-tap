@@ -2,16 +2,14 @@
   // The FediTap Share extension: it does the work inside the sheet. Post card first, then the actions.
   // SwiftUI: a UIHostingController inside NSExtensionContext (iOS) / an NSSharingService-style popover (macOS),
   // content = NavigationStack { TargetView } with .presentationDragIndicator(.hidden) (full height; medium if the
-  // extension can ask for it, to verify). Toolbar: Button(role: .close) leading, the account Menu trailing; the title is
-  // the object ("Post", "Profile", "Link"), never the app name. On the Mac it is a popover from Safari's Share
+  // extension can ask for it, to verify). Toolbar: Button(role: .close) leading, nothing trailing (no account switcher: each
+  // account has its own action card under the post); the title is the object ("Post", "Profile", "Link"), never the app name. On the Mac it is a popover from Safari's Share
   // button: no title bar, no Done; Esc or a click outside closes it, and a draft survives (saved when it closes).
   import { useDevice, useWorld } from "../devices/context.js";
   import Alert from "../kit/Alert.svelte";
   import NavigationBar from "../kit/NavigationBar.svelte";
   import Row from "../kit/Row.svelte";
   import Sheet from "../kit/Sheet.svelte";
-  import AccountSwitcher from "./AccountSwitcher.svelte";
-  import ActionRow from "./ActionRow.svelte";
   import Composer from "./Composer.svelte";
   import LinkCard from "./LinkCard.svelte";
   import PostCard from "./PostCard.svelte";
@@ -30,20 +28,14 @@
     <Composer draft={w.extDraft} where="ext" oncancel={() => (w.ui.extView = "target")} />
   {:else}
     <div class="ext">
-      {#if mac}
-        {#if w.here.length > 1}<div class="macbar"><AccountSwitcher /></div>{/if}
-      {:else}
-        <NavigationBar sheet {title} subtitle={t?.author ? t.author.server : (t?.site ?? "")} onclose={() => w.requestClose()}>
-          {#snippet trailing()}{#if w.signedIn}<AccountSwitcher />{/if}{/snippet}
-        </NavigationBar>
+      {#if !mac}
+        <NavigationBar sheet {title} subtitle={t?.author ? t.author.server : (t?.site ?? "")} onclose={() => w.requestClose()} />
       {/if}
       <div class="body" class:macbody={mac}>
         {#if !w.signedIn}
           <!-- Delay sign-in: the public post is shown first, the actions wait for an account. -->
           {#if t?.kind === "post"}
-            <PostCard target={t} compact disabled />
-            <div class="gap"></div>
-            <ActionRow targetId={t.id} onreply={() => {}} disabled />
+            <PostCard target={t} />
           {:else if t}
             <div class="keep"><LinkCard target={t.kind === "profile" || t.kind === "failing" ? { ...t, title: t.url.replace("https://", ""), site: "Link kept" } : t} /></div>
           {/if}
@@ -58,7 +50,7 @@
             where="ext"
             loading={w.ui.loading}
             problem={w.ui.problem}
-            onreply={() => (t?.kind === "profile" ? w.openMention() : w.openReply())}
+            onreply={(id) => (t?.kind === "profile" ? w.openMention(id) : w.openReply("ext", id))}
             onwrite={() => w.openWrite()}
           />
         {/if}
@@ -95,14 +87,6 @@
   }
   .macbody {
     padding-top: 0.9em;
-  }
-  .macbar {
-    display: flex;
-    justify-content: flex-end;
-    padding: 0.6em 0.8em 0;
-  }
-  .gap {
-    height: 0.9em;
   }
   .connect {
     margin-top: 1.2em;

@@ -3,7 +3,7 @@
   // Layout follows Mail and Messages: the editor first, the secondary controls (photos, who can see it, language, the
   // characters left) in the bar above the keyboard, which iPhone always shows while composing (so it is drawn). On iPad
   // and the Mac the same bar sits at the bottom of the sheet. Cancel leading, Post trailing and prominent; on the
-  // result list Done takes Post's place. Cancel with text asks: Delete Draft / Save Draft.
+  // result list Done alone (trailing) takes Post's place and Cancel goes. Cancel with text asks: Delete Draft / Save Draft.
   // SwiftUI: NavigationStack { List/ScrollView { … } .toolbar { Cancel / Post } } with
   // ToolbarItemGroup(placement: .keyboard) { PhotosPicker; Menu { Picker("Who Can See It") }; Menu { Picker("Language") };
   // Spacer(); Text(remaining) }, TextEditor, and .confirmationDialog on Cancel. From and Description are pushed screens.
@@ -98,7 +98,7 @@
   {:else}
     <NavigationBar {title} sheet>
       {#snippet leading()}
-        <Button variant="glass" tone="label" onclick={() => (results ? close() : w.cancelCompose(draft, close))}>Cancel</Button>
+        {#if !results}<Button variant="glass" tone="label" onclick={() => w.cancelCompose(draft, close)}>Cancel</Button>{/if}
       {/snippet}
       {#snippet trailing()}
         {#if results}
@@ -136,7 +136,7 @@
         {/if}
         {#if reply && target?.author}
           <Section>
-            <Row title="Reply to {target.author.name}">
+            <Row title="Reply to {target.author.name}" subtitle="Replying as {w.fromAccounts(draft).map((a) => w.full(a)).join(', ')}">
               {#snippet leading()}<Icon name="arrowshape.turn.up.left" />{/snippet}
               <span class="orig">{target.text}</span>
             </Row>

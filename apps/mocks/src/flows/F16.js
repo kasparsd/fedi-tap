@@ -64,14 +64,31 @@ export default {
       id: "found-on-page",
       title: "Found on this page",
       set: (w) => popup(w, "post"),
-      next: "Tap Like",
+      next: "Tap Like in your account’s group",
       advanceWhen: (w) => w.reaction("post").liked,
       notes: [
         "UX: State 2: the page links to its ActivityPub object (discovery link), or the address is one. Icon: accent with a P (post) or @ (profile) badge. Popup: “Post by @noor@pixel.example on pixel.example. Found on this page.”",
-        "UX: Same actions as the Share card, as toggles (pressing again undoes) with the status under them, and a menu to choose the account. It is HTML, not SwiftUI, so it is built to look like system controls: system font and colours, `color-scheme`, grouped inset rows of at least 44 px stacked vertically (not three cramped buttons), `prefers-reduced-motion`. There is no wordmark or “Icon: …” line: Safari already shows the extension’s name and icon, and the icon state is in the headline and the badge (with an accessible name).",
+        "UX: Same actions as the Share card, as toggles (pressing again undoes) in one group of rows per connected account (header: avatar and handle), so there is no account menu in the popup; each group loads, fails or says “Session ended” on its own. It is HTML, not SwiftUI, so it is built to look like system controls: system font and colours, `color-scheme`, grouped inset rows of at least 44 px stacked vertically (not three cramped buttons), `prefers-reduced-motion`. There is no wordmark or “Icon: …” line: Safari already shows the extension’s name and icon, and the icon state is in the headline and the badge (with an accessible name).",
         "Risk: The popup is JavaScript and talks to a native handler in the app bundle (`SafariWebExtensionHandler`, native messaging). Tokens never enter the JavaScript or the page.",
         "Q: Share the Svelte components with the web app (`src/components`) and swap `fetch` for native messaging? That keeps wording identical.",
         CREDIT,
+      ],
+    },
+    {
+      id: "several-accounts",
+      title: "Several accounts in the popup",
+      set: (w) => {
+        popup(w, "post");
+        signedIn(w, ["mira", "lumen", "mira-tiny"]);
+        w.down = ["tiny.example"];
+      },
+      next: "Tap Like in the group of the account you want",
+      advanceWhen: (w) => Object.values(w.reactions).some((r) => r.liked),
+      notes: [
+        "UX: The popup follows the Share card (F8): one group of rows per connected account under the headline, most recently used first, each with that account’s own state and only the actions its server supports (the WordPress account has no Bookmark). A server that doesn’t answer shows “Couldn’t reach tiny.example.” with Retry in its own group.",
+        "UX: The popup is a scrolling list like the card; there is no account picker. Rows stay 44 px and stacked, as everywhere in the popup.",
+        "Risk: Opening the popup asks every connected account’s own server about the page’s address, all at once. Only your own servers, and only when you open the popup; passive detection never does.",
+        "WebExtension: one `browser.runtime.sendNativeMessage({ resolve, account })` per account, rendered as each answer arrives.",
       ],
     },
     {
@@ -82,7 +99,7 @@ export default {
         done(w, "like", "post");
       },
       next: "(the toolbar icon shows a ✓ badge)",
-      notes: ["UX: State 7: the badge becomes ✓ and the popup says “Liked as @mira…” under the action; pressing Liked again unlikes. Visible later, on a reload, after a check."],
+      notes: ["UX: State 7: the badge becomes ✓ when any account acted and the popup shows that account’s row as “Liked”; pressing Liked again unlikes. Visible later, on a reload, after a check."],
     },
     {
       id: "found-via-server",

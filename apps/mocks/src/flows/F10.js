@@ -12,7 +12,7 @@ export default {
   title: "Session ended",
   group: "Accounts",
   devices: ["iphone", "ipad", "mac"],
-  summary: "A revoked token in the extension and in the app: connect in FediTap, the action is ready, never sent on its own.",
+  summary: "A revoked token shows in that account’s card only: connect in FediTap, the action is ready, never sent on its own.",
   base() {},
   steps: [
     {
@@ -21,12 +21,11 @@ export default {
       set: (w) => {
         ended(w);
         inExtension(w, "post");
-        w.ui.problem = { kind: "ended" };
       },
-      next: "Tap Connect in FediTap",
+      next: "Tap Connect in FediTap in the card",
       advanceWhen: (w) => w.ui.host === "feditap",
       notes: [
-        "UX: The tap on Like found the token revoked. The card keeps the link and the pending action (Like) and says so; no half-sent state.",
+        "UX: The account’s own card says “Session ended” with one button, Connect in FediTap, and its avatar carries a badge; the post stays visible above it (nothing about the link was lost) and your other accounts’ cards keep working (F8). No half-sent state: what you started is kept.",
         "UX: The only way forward is in the app: connecting never happens in an extension.",
         "SwiftUI: `FediTapKit` returns `.sessionEnded(account)`; the extension writes `{url, action}` to the app group, then offers the open-app path (F3 notes).",
       ],
@@ -74,7 +73,7 @@ export default {
       next: "Tap Like",
       advanceWhen: (w) => w.reaction("post").liked,
       notes: [
-        "UX: The app opens the same link with the Like you started highlighted as “Ready”. It is never sent automatically: the person confirms with a tap.",
+        "UX: The app opens the same link; in the account’s card the Like you started is outlined and the card says “Ready to like. Nothing is sent until you press it.” It is never sent automatically: the person confirms with a tap.",
         "Risk: Auto-sending after a reconnect would surprise people minutes later; a tap costs one second.",
       ],
     },
@@ -90,8 +89,8 @@ export default {
       next: "Tap Reconnect…",
       advanceWhen: (w) => !!w.ui.auth,
       notes: [
-        "UX: In Settings › Accounts the row says “Session ended” (and the avatar carries a badge, also in the Share card’s account menu); its page has Reconnect…, which keeps the action you started.",
-        "UX: Other accounts keep working.",
+        "UX: In Settings › Accounts the row says “Session ended” (and the avatar carries a badge, as in its action card); its page has Reconnect…, which keeps the action you started.",
+        "UX: Other accounts keep working, and their cards under a post show no sign of it.",
         "SwiftUI: `.badge(…)` on the Settings tab item and the Accounts row when any session has ended.",
       ],
     },

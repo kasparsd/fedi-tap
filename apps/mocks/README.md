@@ -13,7 +13,7 @@ npm run build        # static site in dist/ (relative URLs, host it anywhere)
 npm run screenshots  # one PNG per flow step into docs/native/mocks/ and docs/native/mocks.md
 ```
 
-`npm run screenshots -- --devices iphone,ipad,mac --themes light,dark --flows F2,F4` narrows or widens the capture. `-- --dt xxxLarge` captures at another Dynamic Type size (iPhone/iPad; the Mac ignores it). `-- --check` loads every step and reports script errors and steps that would advance on their own (no images). The script needs the Chromium that Playwright finds (or `CHROMIUM_PATH`); `tools/optimize-images.py` shrinks the PNGs when Pillow is installed.
+`npm run screenshots -- --devices iphone,ipad,mac --themes light,dark --flows F2,F4` narrows or widens the capture; PNGs from older step names in the flows, devices and themes a run covers are deleted. `-- --dt xxxl` (or `xxxLarge`, or `ax3`) captures at another Dynamic Type size (iPhone/iPad; the Mac ignores it). `-- --check` loads every step and reports script errors and steps that would advance on their own (no images). The script needs the Chromium that Playwright finds (or `CHROMIUM_PATH`); `tools/optimize-images.py` shrinks the PNGs when Pillow is installed.
 
 In the gallery: pick a flow on the left, press ← / → (or click the step list) to move between steps, and interact with the device: clicking the right control (the step's **Next**) moves on, anything else stays interactive. Device, light/dark and Dynamic Type (Default, xxxLarge, AX3) are in the toolbar, and **All screens** renders every step of every flow for review. The URL holds the state, e.g. `#/flow/F2/step/4?device=iphone&theme=dark&dt=xxxl`; add `bare=1` for the device alone and `instant=1` for no timers or motion.
 
@@ -30,17 +30,18 @@ src/
 tools/       screenshots.js, optimize-images.py
 ```
 
-- **One model.** `World` holds accounts (the iCloud list), per-device connected tokens, reactions, drafts, Recent, network condition, ended sessions and all UI state. Mutations are plain methods (`act`, `send`, `beginConnect`, …). It is an instance, not a singleton, so the Screens index can hold one per step. Timers are simulated and skipped with `instant=1`.
+- **One model.** `World` holds accounts (the iCloud list; each has a `network`, a `serverKind` and a `caps` object that the screens read: the action cards list `caps.actions`, never a protocol name), per-device connected tokens, reactions, drafts, Recent, network condition, ended sessions and all UI state. Mutations are plain methods (`act`, `send`, `beginConnect`, …). It is an instance, not a singleton, so the Screens index can hold one per step. Timers are simulated and skipped with `instant=1`.
+- **Action cards.** Under a post or profile, `AccountCards` shows one `AccountCard` per connected account (most recently used first), each resolving the link through its own account (`World.cardState`: loading, ok, failed, ended, unavailable) with its own per-account state (`World.reaction(target, account)`). There is no account switcher; the composer's From row is the only account picker.
 - **Scene.** `screens/Scene.svelte` turns `world.ui` into pixels: the host app behind (Safari, Photos, the FediTap app, system screens), then what is presented over it (system share sheet, the Share extension, sign-in). Flows never draw anything; they set state.
 - **Screens adapt, they don't branch.** A screen reads `useDevice()` (`sizeClass: compact|regular`, `idiom: touch|mac`) and never the device name for content. Tokens are scoped by `[data-idiom]` in `kit/tokens.css`, so Mac controls can differ without touching screens. Sizes are in `em`; the frame's font size is the body size times the Dynamic Type scale.
-- **Kit components** name their SwiftUI API in the header comment (`NavigationBar`, `List/Section/Row`, `Button`, `Menu`, `ContextMenu`, `Sheet`, `Alert`, `TextEditor`, `Picker`, `Toggle`, `TabBar`, `Sidebar`, `ContentUnavailable`, `SystemShareSheet`, `AuthSession`, …). The Safari extension popup is the one exception: it is HTML, styled like the web app.
+- **Kit components** name their SwiftUI API in the header comment (`NavigationBar`, `List/Section/Row`, `Button`, `Menu`, `Sheet`, `Alert`, `TextEditor`, `Picker`, `Toggle`, `TabBar`, `Sidebar`, `ContentUnavailable`, `SystemShareSheet`, `AuthSession`, …). The Safari extension popup is the one exception: it is HTML, styled like the web app.
 
 ## Copy rules
 
 - **Title Case** for buttons, navigation titles, menu items, alert titles and tab labels ("Open a Link", "Add an Account", "Sign Out on This iPhone").
 - **Sentence case** for descriptions, captions, footers and notes.
 - No emoji anywhere: icons are SF Symbol names (`kit/Icon.svelte` draws look-alikes; every name must exist in SF Symbols 7).
-- No toast and no Undo: actions are toggles (press Liked again to unlike) with a caption under them; failures show inline with Retry.
+- No toast and no Undo: actions are toggles (press Liked again to unlike) in the account's own card; failures show inline in that card with Retry.
 - System UI (share sheet, sign-in sheet, Control Center, Settings) is illustrative, not a pixel copy.
 - Light screenshots only are committed; dark mode is in the live gallery.
 
