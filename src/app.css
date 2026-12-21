@@ -1093,23 +1093,17 @@ section:empty {
   flex: none;
   margin-inline: 0 var(--space-1);
 }
-/* Group labels: body text on a top rule that runs out from behind the label, like a fieldset's legend. */
+/* Group labels: body text at the start with a rule running out from it to the end. */
 .group-label {
   display: flex;
   align-items: center;
   gap: var(--space-1);
   font-weight: 400;
 }
-.group-label::before,
 .group-label::after {
   content: "";
-  border-block-start: var(--rule);
-}
-.group-label::before {
-  inline-size: var(--space-1);
-}
-.group-label::after {
   flex: 1;
+  border-block-start: var(--rule);
 }
 /* The reply's own label sits as far under the action buttons as the other group labels do: the form already
    brings two steps of it. */
