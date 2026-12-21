@@ -6,7 +6,10 @@
   import Icon from "../kit/Icon.svelte";
   import NavigationBar from "../kit/NavigationBar.svelte";
   import Thumb from "../kit/Thumb.svelte";
+  import Window from "../kit/Window.svelte";
 
+  /** @type {{ overlays?: import('svelte').Snippet }} */
+  let { overlays } = $props();
   const w = useWorld();
   const d = useDevice();
   const sel = $derived(w.ui.photosSelected);
@@ -16,6 +19,24 @@
   }
 </script>
 
+{#if d.idiom === "mac"}
+  <Window title="Photos — Recents">
+    {#snippet toolbar()}
+      <strong class="wt">Recents</strong>
+      <Button variant="glass" tone="label" onclick={() => (w.ui.photosSelected = [])}>{sel.length ? "Deselect" : "Select"}</Button>
+      <Button variant="glass" iconOnly icon="square.and.arrow.up" label="Share" tone="label" disabled={!sel.length} onclick={() => { w.ui.shareTarget = "photos"; w.ui.share = w.ui.share ? null : "system"; }} />
+    {/snippet}
+    <div class="grid wide mac">
+      {#each PHOTOS as p}
+        <button class="cell" class:on={sel.includes(p.id)} aria-pressed={sel.includes(p.id)} aria-label="Photo {p.id + 1}" onclick={() => toggle(p.id)}>
+          <Thumb hue={p.hue} scene={p.scene} radius="0" />
+          {#if sel.includes(p.id)}<span class="tick"><Icon name="checkmark" size="0.8em" /></span>{/if}
+        </button>
+      {/each}
+    </div>
+    {@render overlays?.()}
+  </Window>
+{:else}
 <div class="photos">
   <NavigationBar title="Recents" large={d.sizeClass === "compact"}>
     {#snippet trailing()}<Button variant="glass" tone="label" onclick={() => (w.ui.photosSelected = [])}>{sel.length ? "Deselect" : "Select"}</Button>{/snippet}
@@ -33,6 +54,7 @@
     <Button variant="plain" iconOnly icon="square.and.arrow.up" label="Share" disabled={!sel.length} onclick={() => { w.ui.shareTarget = "photos"; w.ui.share = "system"; }} />
   </div>
 </div>
+{/if}
 
 <style>
   .photos {
@@ -50,6 +72,17 @@
     grid-template-columns: repeat(3, 1fr);
     gap: 2px;
     align-content: start;
+  }
+  .grid.mac {
+    position: absolute;
+    inset: 0;
+    grid-template-columns: repeat(7, 1fr);
+    overflow: auto;
+  }
+  .wt {
+    flex: 1;
+    padding-left: 0.4em;
+    font-size: 1.15em;
   }
   .grid.wide {
     grid-template-columns: repeat(8, 1fr);

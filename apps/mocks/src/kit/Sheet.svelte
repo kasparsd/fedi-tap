@@ -126,7 +126,7 @@
     top: 3.9em;
     right: 5.2em;
     width: 29em;
-    height: 38em;
+    height: 44em;
     max-height: calc(100% - 5em);
     margin: 0;
     border-radius: 0.9em;

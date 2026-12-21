@@ -2,7 +2,7 @@
   // The one composer, used for Reply, Write a post with a link, Share photos and the app's Post tab.
   // SwiftUI: NavigationStack { List { … } .toolbar { Cancel / Post } }, TextEditor, PhotosPicker-backed image
   // rows, Picker(.menu) for visibility and language. From row only when posting (a reply comes from one account).
-  import { useWorld } from "../devices/context.js";
+  import { useDevice, useWorld } from "../devices/context.js";
   import { LANGUAGES, TARGETS } from "../model/fixtures.js";
   import Avatar from "../kit/Avatar.svelte";
   import Button from "../kit/Button.svelte";
@@ -22,6 +22,8 @@
   /** @type {{ draft: ReturnType<typeof import('../model/world.svelte.js').emptyDraft>, where: 'ext'|'app', chrome?: 'sheet'|'tab', oncancel?: () => void }} */
   let { draft, where, chrome = "sheet", oncancel } = $props();
   const w = useWorld();
+  const d = useDevice();
+  const keys = $derived(d.sizeClass === "regular");
   const reply = $derived(draft.mode === "reply");
   const lim = $derived(w.strictLimit(draft));
   const vis = $derived(w.visibilityOptions(draft));
@@ -55,7 +57,16 @@
       w.send(draft, where);
     }
   }
+  /** ⌘↩ posts (iPad keyboard and Mac). @param {KeyboardEvent} e */
+  function key(e) {
+    if (keys && e.metaKey && e.key === "Enter" && !results) {
+      e.preventDefault();
+      post();
+    }
+  }
 </script>
+
+<svelte:window onkeydown={key} />
 
 <div class="composer">
   <NavigationBar {title} sheet={chrome === "sheet"} large={chrome === "tab"}>
@@ -66,7 +77,7 @@
       {#if chrome === "tab"}
         <Button variant="glass" tone="label" iconOnly icon="tray" label="Drafts" onclick={() => (w.ui.app.sheet = "drafts")} />
       {/if}
-      {#if !results}<Button variant="glassProminent" disabled={!canPost} busy={draft.sending} onclick={post}>Post</Button>{/if}
+      {#if !results}<Button variant="glassProminent" disabled={!canPost} busy={draft.sending} title={keys ? "Post (⌘↩)" : undefined} onclick={post}>Post{#if keys}<kbd>⌘↩</kbd>{/if}</Button>{/if}
     {/snippet}
   </NavigationBar>
 
@@ -134,7 +145,7 @@
           {#each draft.images as img, i}
             <div class="img">
               <div class="th"><Thumb hue={img.hue} scene={img.scene} label={img.alt || `Image ${i + 1}, no description`} radius="0.55em" /></div>
-              <div class="alt"><TextField id="alt{i}" label="Description for image {i + 1}" placeholder="Describe this image" bind:value={img.alt} /></div>
+              <div class="alt"><TextField id="alt{i}" label="Description for image {i + 1}" placeholder="Add a description" bind:value={img.alt} /></div>
               <Button variant="plain" size="small" iconOnly icon="trash" label="Remove image {i + 1}" onclick={() => removeImage(img.id)} />
             </div>
           {/each}
@@ -174,6 +185,17 @@
     gap: 0.6em;
     padding: 0 var(--inset) 0.8em;
     flex-wrap: wrap;
+  }
+  kbd {
+    font: inherit;
+    font-size: 0.78em;
+    font-weight: 400;
+    opacity: 0.8;
+    letter-spacing: 0.05em;
+    margin-left: 0.35em;
+  }
+  .chiprow :global(.btn) {
+    max-width: 100%;
   }
   .hint {
     font-size: 0.8em;

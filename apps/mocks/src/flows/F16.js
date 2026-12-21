@@ -191,7 +191,7 @@ export default {
       next: "(the popup opens over the current page)",
       notes: [
         "UX: A `web+activitypub:` or `acct:` link in Safari opens the popup over the page you’re on instead of leaving it. In the app (F13) FediTap is also the system handler for these schemes.",
-        "Q: Verify Safari’s support for `web+` protocol handlers in extensions.",
+        "Q: To verify on device: whether a content script can take over `web+` link clicks in Safari (it has no `registerProtocolHandler`).",
       ],
     },
     {

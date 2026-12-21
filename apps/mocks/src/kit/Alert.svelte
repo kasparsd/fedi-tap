@@ -71,6 +71,9 @@
     display: grid;
     place-items: center;
   }
+  .layer:has(.macalert) .scrim {
+    background: rgba(0, 0, 0, 0.14);
+  }
   .layer:has(.macalert) {
     place-items: start center;
   }

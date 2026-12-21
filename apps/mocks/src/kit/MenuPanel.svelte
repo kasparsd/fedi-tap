@@ -118,6 +118,12 @@
   :global([data-idiom="mac"]) .item:hover .mark {
     color: #fff;
   }
+  :global([data-idiom="mac"]) .txt {
+    white-space: nowrap;
+  }
+  :global([data-idiom="mac"]) .panel {
+    max-width: none;
+  }
   :global([data-idiom="mac"]) .item {
     padding: 0.2em 0.6em 0.2em 0.3em;
     min-height: 1.75em;
@@ -176,6 +182,11 @@
     height: 0.4em;
     margin: 0.2em -0.35em;
     background: var(--fill2);
+  }
+  :global([data-idiom="mac"]) hr {
+    height: 1px;
+    margin: 0.3em 0.5em;
+    background: var(--sep);
   }
   .head {
     padding: 0.5em 0.9em 0.2em;

@@ -59,6 +59,13 @@
           {#if d.id === app}<i class="run"></i>{/if}
         </div>
       {/each}
+      {#if w.ui.handoff}
+        <i class="sep"></i>
+        <button class="slot ho" title="Handoff from iPhone: FediTap" onclick={() => { w.ui.handoff = false; w.macNewPost(); }}>
+          <AppIcon size="3.9em" radius="22%" />
+          <span class="badge" aria-hidden="true"><Icon name="mic" size="0.8em" /></span>
+        </button>
+      {/if}
     </div>
   </div>
 </div>
@@ -200,6 +207,29 @@
     display: grid;
     place-items: center;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), inset 0 0 0 0.5px rgba(255, 255, 255, 0.5);
+  }
+  .sep {
+    width: 1px;
+    margin: 4px 2px;
+    background: rgba(255, 255, 255, 0.5);
+  }
+  .ho {
+    border: 0;
+    background: none;
+    padding: 0;
+  }
+  .badge {
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    color: #333;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   }
   .run {
     position: absolute;

@@ -57,7 +57,7 @@ export default {
         "UX: Each image has a description field right beside it. An image without a description is allowed, but the footer asks for one.",
         "UX: The From row starts with the current account; more accounts is F15.",
         "SwiftUI: thumbnails via `CGImageSourceCreateThumbnailAtIndex`: don’t decode full photos in an extension (memory).",
-        "Q: Should Post be disabled until every image has a description? Proposing no; a nudge only.",
+        "UX: Decided: descriptions are asked for, not required. Post stays enabled; each image without one shows “Add a description” and the composer says why once.",
       ],
     },
     {
@@ -106,7 +106,7 @@ export default {
         "UX: Closing early saves the post to the shared outbox and says “FediTap will finish this when you open it”. Honest about the limit; no promise of background work.",
         "UX: The app finishes it on next launch and lists it in Recent (see the next step).",
         "SwiftUI: `.confirmationDialog` on Cancel while `sending`; the outbox is a JSON file in the app group container.",
-        "Q: Should the app also post a local notification “Open FediTap to finish your post” a few minutes later? Helpful, but adds a notification permission. Proposing no for 1.0.",
+        "UX: Decided: no notifications in 1.0. A post left in the outbox is finished on the next launch and listed in Recent; asking for notification permission just for that isn’t worth it.",
       ],
     },
     {

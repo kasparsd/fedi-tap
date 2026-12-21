@@ -52,7 +52,7 @@ export default {
         "UX: No post exists to react to, so the composer opens straight away with the link as a card and the selection as a quote (removable).",
         "UX: The page names its author with `<meta name=\"fediverse:creator\">`; FediTap offers a one-tap mention, never adds it silently.",
         "SwiftUI: `LinkPresentation` (`LPMetadataProvider`) for the card; the selection becomes a quote block above the card.",
-        "Q: Mastodon has no blockquote. Proposing the quote on its own line in typographic quotes, then the link.",
+        "UX: Decided: a shared selection is posted as a quote in text (the selection in quotation marks, then the link). Native quote posts are a later composer follow-up.",
       ],
     },
     {
@@ -68,7 +68,7 @@ export default {
       advanceWhen: (w) => !!w.ui.toast?.text.startsWith("Posted"),
       notes: [
         "UX: The link is added to the end of the post when it is sent, so the text can be edited freely.",
-        "UX: The counter includes the link as 23 characters, and the quote.",
+        "UX: The counter includes the link (23 characters on Mastodon-API servers, its full length elsewhere) and the quote.",
       ],
     },
     {

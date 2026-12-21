@@ -126,6 +126,23 @@ export default {
       ],
     },
     {
+      id: "split-view",
+      title: "In Split View",
+      devices: ["ipad"],
+      set: (w) => {
+        w.ui.layout = "split";
+        w.ui.app.tab = "open";
+        inExtension(w, "post");
+      },
+      next: "Tap Like (FediTap’s own window stays open beside Safari)",
+      advanceWhen: (w) => w.reaction("post").liked,
+      notes: [
+        "UX: With Safari and FediTap side by side, the Share card is a form sheet over the pane that started it (Safari); the FediTap pane keeps its own state. FediTap’s pane is compact, so it shows the tab bar like the iPhone.",
+        "SwiftUI: nothing extra. The app adapts to the size class each window is given; the extension presents in the host’s window.",
+        "UX: Esc closes the card and ⌘↩ posts from the composer; with a pointer, buttons highlight on hover.",
+      ],
+    },
+    {
       id: "closed",
       title: "Back where you were",
       set: (w) => {

@@ -18,7 +18,7 @@
   const kind = $derived(w.ui.system);
   const serviceItems = $derived(
     /** @type {import('../kit/MenuPanel.svelte').MenuItem[]} */ ([
-      { label: "Look Up “Software that waits…”" },
+      { label: w.ui.selectedLink ? "Look Up “social.example/@noor/114820345”" : "Look Up “Software that waits…”" },
       { label: "Translate" },
       { label: "Copy" },
       { divider: true },
@@ -191,7 +191,8 @@
     position: absolute;
     left: 14em;
     top: 9em;
-    width: 17em;
+    min-width: 16em;
+    width: max-content;
     padding: 0.3em;
     border-radius: 0.7em;
     background: var(--menu);

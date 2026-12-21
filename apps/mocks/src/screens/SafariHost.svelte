@@ -42,7 +42,8 @@
       {#if d.idiom === "mac"}<span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>{/if}
       <Button variant="plain" iconOnly icon="chevron.left" label="Back" disabled />
       <Button variant="plain" iconOnly icon="chevron.right" label="Forward" disabled />
-      <div class="addr"><Icon name="lock" size="0.8em" /> {host}</div>
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+      <div class="addr" draggable="true" tabindex="0" role="group" aria-label="Address: drag the link into another app" ondragstart={() => (w.ui.dragging = true)} onkeydown={(e) => e.key === "Enter" && (w.ui.dragging = true)}><Icon name="lock" size="0.8em" /> {host}</div>
       <SxIcon onclick={() => (sx.popup ? (sx.popup = false) : openPopup())} />
       <Button variant="plain" iconOnly icon="square.and.arrow.up" label="Share" onclick={share} />
       <Button variant="plain" iconOnly icon="plus" label="New tab" />

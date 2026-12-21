@@ -9,7 +9,7 @@
    *   destructive?: boolean, icon?: string, iconOnly?: boolean, label?: string, size?: 'small'|'regular'|'large',
    *   full?: boolean, disabled?: boolean, pressed?: boolean, filledIcon?: boolean, busy?: boolean,
    *   onclick?: (e: MouseEvent) => void, children?: import('svelte').Snippet, id?: string, tone?: 'tint'|'label',
-   *   oncontextmenu?: (e: MouseEvent) => void
+   *   oncontextmenu?: (e: MouseEvent) => void, title?: string
    * }}
    */
   let {
@@ -29,11 +29,13 @@
     children,
     id,
     tone = "tint",
+    title,
   } = $props();
 </script>
 
 <button
   {id}
+  {title}
   class="btn {variant} {size}"
   class:destructive
   class:icon-only={iconOnly}

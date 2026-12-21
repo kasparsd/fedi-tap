@@ -88,7 +88,7 @@ export default {
       next: "(accounts stay on each device)",
       notes: [
         "UX: With sync off the list stays on this device; turning it on later merges by handle@server.",
-        "Q: Default on (proposed). Is the privacy cost of the account list in iCloud acceptable to the owner? It holds handles and servers only.",
+        "UX: Decided: iCloud sync is on by default. The synced list holds handles, servers and avatar URLs only; no tokens.",
       ],
     },
   ],

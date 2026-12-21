@@ -72,7 +72,7 @@ export default {
         "UX: One text for all. The counter uses the smallest limit and names the server (“n of 500, social.example”).",
         "UX: A feature a chosen account lacks is said under the From row (“Images won’t go to blog.example”) with a choice to drop that account. Posting anyway sends that account the text only.",
         "UX: Visibility lists only what every chosen account supports (here: Public and Quiet public are not both available everywhere).",
-        "Q: Posting anyway sends text only to the account without images, and the result says “Posted without images”. Or should Post stay disabled until the person decides? Proposing: allow, say so in the results.",
+        "UX: Decided: posting anyway sends text only to the account that can’t take images, and its result says “Posted without images”. The warning under the From row offers to remove that account first.",
       ],
     },
     {

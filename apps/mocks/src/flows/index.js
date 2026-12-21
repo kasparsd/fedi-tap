@@ -40,4 +40,8 @@ export const GROUPS = /** @type {const} */ (["Share sheet", "App", "Accounts", "
 export const flowById = (id) => FLOWS.find((f) => f.id === id);
 
 /** Steps of a flow that apply to a device. @param {Flow} f @param {DeviceId} d */
-export const stepsFor = (f, d) => f.steps.filter((s) => !s.devices || s.devices.includes(d));
+export const stepsFor = (f, d) =>
+  f.steps
+    .filter((s) => !s.devices || s.devices.includes(d))
+    // A pointer says click, a finger says tap: the same step reads right on every device.
+    .map((s) => (d === "mac" ? { ...s, next: s.next.replace(/\bTap\b/g, "Click").replace(/\btap\b/g, "click") } : s));

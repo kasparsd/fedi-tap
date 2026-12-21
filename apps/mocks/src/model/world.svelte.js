@@ -82,6 +82,8 @@ const freshUi = () => ({
     field: "",
     removeId: /** @type {null|string} */ (null),
   },
+  /** Mac: the Dock offers a draft from another device (Handoff). */
+  handoff: false,
   /** iPad: one app full screen, or Safari and FediTap side by side (Split View). */
   layout: /** @type {'full'|'split'} */ ("full"),
   /** iPad: a link is being dragged from Safari (a drop onto the composer adds it). */

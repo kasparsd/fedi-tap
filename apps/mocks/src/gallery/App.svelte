@@ -87,9 +87,9 @@
           <button aria-pressed={route.theme === "light"} onclick={() => go({ theme: "light" })}>Light</button>
           <button aria-pressed={route.theme === "dark"} onclick={() => go({ theme: "dark" })}>Dark</button>
         </div>
-        <div class="seg" role="group" aria-label="Dynamic Type">
+        <div class="seg" role="group" aria-label="Dynamic Type" title={route.device === "mac" ? "The Mac does not use Dynamic Type: text size comes from the system’s display settings, so this is ignored." : "Dynamic Type: the text size the person chose in Settings › Display & Brightness › Text Size or Accessibility"}>
           {#each Object.keys(DT) as k}
-            <button aria-pressed={route.dt === k} onclick={() => go({ dt: /** @type {any} */ (k) })}>{{ default: "Default", xxxl: "xxxLarge", ax3: "AX3" }[k]}</button>
+            <button aria-pressed={route.dt === k} disabled={route.device === "mac"} onclick={() => go({ dt: /** @type {any} */ (k) })}>{{ default: "Default", xxxl: "xxxLarge", ax3: "AX3" }[k]}</button>
           {/each}
         </div>
       </div>

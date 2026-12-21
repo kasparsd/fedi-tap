@@ -38,7 +38,7 @@ export default {
       next: "(Run it from the Share sheet or the Action button)",
       notes: [
         "UX: Replaces the Apple Shortcut of the web app: a shortcut can receive links from the Share sheet and like them without a sheet at all.",
-        "Q: Keep the Share card as the main path and treat Shortcuts as a power-user extra (proposed)?",
+        "UX: Decided: the actions ship in 1.0 (cheap with App Intents) but are not part of onboarding; the Share card stays the main path.",
       ],
     },
     {
@@ -77,6 +77,22 @@ export default {
       notes: ["UX: The same control can be the Action button’s job, so one press opens the composer."],
     },
     {
+      id: "share-menu",
+      title: "Safari’s Share menu",
+      devices: ["mac"],
+      set: (w) => {
+        inSafari(w, "post");
+        w.ui.mac.menu = "file";
+        w.ui.mac.sub = "share";
+      },
+      next: "Choose FediTap (File › Share, or the Share button in the toolbar)",
+      advanceWhen: (w) => w.ui.share === "ext",
+      notes: [
+        "UX: FediTap is an item in Safari’s Share menu, both from the toolbar button and from File › Share. Choosing it opens the Share card as a popover under the button.",
+        "SwiftUI: the Share extension (`NSExtensionPointIdentifier = com.apple.share-services`); the person turns it on once in System Settings › Extensions › Sharing, which onboarding explains.",
+      ],
+    },
+    {
       id: "services",
       title: "Services: selected text",
       devices: ["mac"],
@@ -86,10 +102,27 @@ export default {
         w.ui.system = "macservices";
       },
       next: "Choose Write a post with FediTap",
+      advanceWhen: (w) => w.ui.share === "ext",
       notes: [
-        "UX: Selected text from any app becomes a post with the selection quoted, without leaving the page.",
-        "SwiftUI: an `NSServices` entry in the app’s Info.plist; the handler opens the same composer as the Share card.",
-        "Q: Mac parts are minimal for now; the iPad/Mac polish pass should add the Share menu variants and Spotlight.",
+        "UX: Selected text from any app becomes a post with the selection quoted, without leaving the page: right-click › Services › Write a post with FediTap (or the app menu › Services).",
+        "SwiftUI: an `NSServices` entry in the app’s Info.plist (`NSSendTypes` = public.utf8-plain-text); the handler opens the same composer as the Share card.",
+      ],
+    },
+    {
+      id: "services-link",
+      title: "Services: Open in FediTap",
+      devices: ["mac"],
+      set: (w) => {
+        inSafari(w, "post");
+        w.ui.selection = true;
+        w.ui.selectedLink = true;
+        w.ui.system = "macservices";
+      },
+      next: "Choose Open in FediTap",
+      advanceWhen: (w) => w.ui.host === "feditap",
+      notes: [
+        "UX: When the selected text is a link (in Mail, Messages, a note), Services › Open in FediTap opens the app on it: the post or profile with its actions, in the main window.",
+        "SwiftUI: a second `NSServices` entry accepting URLs (`NSSendTypes` = public.url).",
       ],
     },
     {

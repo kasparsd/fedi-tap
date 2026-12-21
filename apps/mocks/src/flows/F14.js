@@ -47,7 +47,7 @@ export default {
       next: "(the footer explains what syncs)",
       notes: [
         "UX: Says exactly what syncs (the list: names, servers, avatars) and what never does (sign-in).",
-        "Q: Default on? Proposed yes.",
+        "UX: Decided: on by default (the owner’s call); turning it off is this setting.",
       ],
     },
     {

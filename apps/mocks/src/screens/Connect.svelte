@@ -68,10 +68,11 @@
     height: 100%;
     min-height: 0;
   }
-  :global([data-idiom="mac"]) .connect {
+  :global([data-idiom="mac"]) .connect :global(.nav) {
     width: 100%;
-    max-width: 38em;
+    max-width: 46em;
     margin: 0 auto;
+    box-sizing: border-box;
   }
   .field {
     padding: 0.8em 1em;

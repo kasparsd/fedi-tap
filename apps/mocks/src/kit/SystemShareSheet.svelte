@@ -133,7 +133,8 @@
     display: flex;
     gap: 0.9em;
     padding: 0 var(--inset);
-    overflow: hidden;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
   .app {
     flex: none;

@@ -185,8 +185,8 @@ Architecture (decided):
 ## Todos
 
 - [x] Mocks: foundation (model, kit, device frames, gallery) and the iPhone flows (F1–F16)
-- [ ] Mocks: iPad (regular size class, sidebar, Split View) and Mac (Share menu, Services, `web+` links, Settings window)
-- [x] Mocks: screenshots in `docs/native/mocks/` and `docs/native/mocks.md` (iPhone, light and dark; iPad and Mac with the polish pass)
+- [x] Mocks: iPad (regular size class, sidebar, Split View) and Mac (Share menu, Services, `web+` links, Settings window)
+- [x] Mocks: screenshots in `docs/native/mocks/` and `docs/native/mocks.md` (iPhone, iPad and Mac, light and dark)
 - [ ] Owner review of the flows and the open questions
 - [ ] `FediTapKit` with tests ported from `src/lib`
 - [ ] App, Share extension, intents and control

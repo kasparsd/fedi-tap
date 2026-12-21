@@ -7,6 +7,7 @@
   // tab bar on iPhone and the sidebar on iPad; `.keyboardShortcut("n")` on the New Post command.
   import { useDevice, useWorld } from "../devices/context.js";
   import Avatar from "../kit/Avatar.svelte";
+  import Icon from "../kit/Icon.svelte";
   import Sidebar from "../kit/Sidebar.svelte";
   import TabBar from "../kit/TabBar.svelte";
   import Accounts from "./Accounts.svelte";
@@ -78,7 +79,14 @@
         {/snippet}
       </Sidebar>
     {/if}
-    <div class="detail">
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="detail" ondragover={(e) => e.preventDefault()} ondrop={() => w.dropLink(w.ui.hostTarget)}>
+      {#if w.ui.dragging}
+        <button class="drop" onclick={() => w.dropLink(w.ui.hostTarget)}>
+          <span class="chip"><Icon name="link" /> {w.target(w.ui.hostTarget)?.url.replace("https://", "")}</span>
+          Drop to add the link to a new post
+        </button>
+      {/if}
       {#if tab === "open"}<OpenTab />
       {:else if tab === "post"}<Composer draft={w.appDraft} where="app" chrome="tab" />
       {:else if tab === "recent"}<Recent />
@@ -105,6 +113,34 @@
     flex: 1;
     min-width: 0;
     position: relative;
+  }
+  .drop {
+    position: absolute;
+    inset: 0.6em;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 9em;
+    gap: 0.8em;
+    border: 0.2em dashed var(--tint);
+    border-radius: 1.6em;
+    background: color-mix(in srgb, var(--tint) 9%, transparent);
+    color: var(--tint);
+    font: inherit;
+    font-weight: 600;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    padding: 0.4em 0.9em;
+    border-radius: 2em;
+    background: var(--cell);
+    color: var(--label);
+    box-shadow: var(--glass-shadow);
+    font-weight: 400;
   }
   .me {
     display: flex;

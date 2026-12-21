@@ -36,6 +36,67 @@ export default {
       notes: ["UX: The counter is quiet until near the limit. The drafts button (tray) is always one tap away."],
     },
     {
+      id: "new-post",
+      title: "New Post from the File menu",
+      devices: ["mac"],
+      set: (w) => {
+        inApp(w, "open");
+        w.ui.mac.menu = "file";
+      },
+      next: "Choose New Post (⌘N)",
+      advanceWhen: (w) => w.ui.app.tab === "post",
+      notes: [
+        "UX: File › New Post ⌘N and File › Post ⌘↩ are the keyboard route; the sidebar’s Post and the toolbar button do the same. The menu bar is part of the Mac app, so every command is discoverable and gets a shortcut.",
+        "SwiftUI: `.commands { CommandGroup(replacing: .newItem) { Button(\"New Post\") { … }.keyboardShortcut(\"n\") } }`.",
+      ],
+    },
+    {
+      id: "split-drag",
+      title: "Drag a link from Safari",
+      devices: ["ipad"],
+      set: (w) => {
+        w.ui.layout = "split";
+        w.ui.host = "safari";
+        w.ui.hostTarget = "article";
+        w.ui.shareTarget = "article";
+        w.ui.app.tab = "post";
+        w.ui.dragging = true;
+      },
+      next: "Drop the link on the composer (drag the address, or press Enter on it)",
+      advanceWhen: (w) => w.appDraft.mode === "link",
+      notes: [
+        "UX: In Split View, drag the page’s address from Safari onto the Post tab and the composer opens with the link as a card, the way Write a post with this link does in the Share card.",
+        "SwiftUI: `.dropDestination(for: URL.self)` on the composer; the same handler serves a drop on the Mac window and on the app’s Dock icon.",
+        "UX: Keyboard: ⌘N new post, ⌘↩ post. Holding ⌘ lists them (the shortcut overlay).",
+      ],
+    },
+    {
+      id: "split-dropped",
+      title: "Link dropped into the composer",
+      devices: ["ipad"],
+      set: (w) => {
+        w.ui.layout = "split";
+        w.ui.host = "safari";
+        w.ui.hostTarget = "article";
+        w.ui.shareTarget = "article";
+        w.ui.app.tab = "post";
+        w.dropLink("article");
+      },
+      next: "Write a line, then Post (⌘↩)",
+      notes: ["UX: The link goes to the end of the post when it is sent, so the text stays freely editable; the counter already includes it (23 characters on Mastodon-API servers)."],
+    },
+    {
+      id: "shortcuts",
+      title: "Keyboard shortcuts",
+      devices: ["ipad"],
+      set: (w) => {
+        inApp(w, "post");
+        w.ui.shortcuts = true;
+      },
+      next: "(hold ⌘ to see them)",
+      notes: ["UX: iPad shows the app’s shortcuts when ⌘ is held: ⌘N new post, ⌘O open a link, ⌘↩ post, ⌘1/⌘2 switch account. Menu items declared with `.keyboardShortcut` appear automatically."],
+    },
+    {
       id: "images",
       title: "Images with descriptions",
       set: (w) => {
@@ -86,14 +147,15 @@ export default {
       id: "handoff",
       title: "Handoff to the Mac",
       set: (w) => {
-        inApp(w, "post");
+        inApp(w, w.device === "mac" ? "open" : "post");
         w.appDraft.text = "Slow software is a feature. Here is a short list of apps that wait for me instead of asking for me.";
+        w.ui.handoff = w.device === "mac";
       },
-      next: "(the Mac offers the draft in its Dock)",
+      next: "(the Mac offers the draft in its Dock; click it to continue)",
       notes: [
         "UX: A draft started on the iPhone appears as a Handoff icon in the Mac’s Dock and iPad’s app switcher; opening it continues the same text.",
         "SwiftUI: `NSUserActivity` with `isEligibleForHandoff = true`, text and selected accounts in `userInfo` (images don’t travel; they’re too big).",
-        "Q: Handoff is optional polish for 1.0; keep it in scope?",
+        "UX: Decided: Handoff ships in 1.0 if it stays a small `NSUserActivity`; it is the first thing cut if time is short.",
       ],
     },
   ],

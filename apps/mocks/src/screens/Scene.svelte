@@ -65,7 +65,7 @@
 
 {#snippet host()}
   {#if ui.host === "safari"}<SafariHost {overlays} />
-  {:else if ui.host === "photos"}<PhotosHost />
+  {:else if ui.host === "photos"}<PhotosHost {overlays} />
   {:else if ui.host === "feditap"}
     {#if ui.app.onboarding && d.idiom !== "mac"}<Onboarding />{:else}<AppHome {overlays} />{/if}
   {:else if ui.host === "shortcuts"}<SystemHost />

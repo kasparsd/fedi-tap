@@ -54,7 +54,7 @@ export default {
         "UX: The counter (“n of 500”) turns orange near the limit and red past it; Post is disabled when over.",
         "UX: Visibility and language default from Settings (F14); changing them affects this post only.",
         "SwiftUI: `Picker(…).pickerStyle(.menu)`; a `Menu` on the Mac. The counter is a `Text` bound to `text.count`.",
-        "Q: Mastodon counts a URL as 23 characters and a mention as the username only. Port that rule exactly in FediTapKit?",
+        "UX: Decided: the counter follows each server’s rules. On Mastodon-API servers a link counts as 23 characters and a mention counts only its user name, as Mastodon does; elsewhere every character counts. FediTapKit ports the rule.",
       ],
     },
     {
