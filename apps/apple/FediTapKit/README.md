@@ -25,7 +25,7 @@ Tests use Swift Testing and a canned-response `StubHTTPClient`. Nothing touches 
 | `Backends/Fediverse/` | WebFinger, OAuth metadata and intents shared by those two |
 | `Backends/ATProto/` | A skeleton: links, text, page discovery and capabilities. The network calls throw "Not Available Yet" (`TODO(atproto)`, see `docs/plans/atproto.md`) |
 | `Networking/` | `HTTPClient`, the `URLSession` implementation and the stub used in tests |
-| `Auth/` | PKCE, the authorization URL, callback parsing, code exchange and the presenter protocol (no implementation: that is `ASWebAuthenticationSession`, in the app) |
+| `Auth/` | PKCE (CryptoKit's SHA-256 on Apple platforms, a hand-written one where there is none, as on Linux), the authorization URL, callback parsing, code exchange and the presenter protocol (no implementation: that is `ASWebAuthenticationSession`, in the app) |
 | `Links/`, `Text/`, `Compose/`, `Discovery/`, `Instances/`, `Accounts/` | Pure logic |
 | `Problems/` | `Problem` and the `Notice` it becomes on screen |
 | `Storage/` | `SecretStore`, `AccountListStore`, `OutboxStore` with in-memory versions, and `AccountStore` |

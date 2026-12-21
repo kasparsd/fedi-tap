@@ -91,16 +91,21 @@ public actor AccountStore {
     }
 
     /// Renews the token of an account once, however many tasks ask at the same time.
+    ///
+    /// The renewal is registered before anything is awaited. Reading the secrets first would leave a gap in
+    /// which a second caller (an actor lets other calls in at every `await`) found nothing running and
+    /// started its own renewal, and a refresh token that rotates would then fail for one of them. So the
+    /// secrets are read inside the shared task.
     private func renewed(_ account: Account) async throws -> Credentials {
         if let running = renewals[account.id] { return try await running.value }
-        guard let backend = registry.backend(for: account), let credentials = try await secrets.credentials(for: account.id) else {
-            try await markSignedOut(account.id)
-            throw Problem.sessionEnded(handle: account.handle)
-        }
-        var client: ClientRegistration?
-        if let origin = account.home?.origin { client = try await secrets.client(for: origin) }
+        let backend = registry.backend(for: account)
         let secrets = self.secrets
         let task = Task<Credentials, any Error> {
+            guard let backend, let credentials = try await secrets.credentials(for: account.id) else {
+                throw Problem.sessionEnded(handle: account.handle)
+            }
+            var client: ClientRegistration?
+            if let origin = account.home?.origin { client = try await secrets.client(for: origin) }
             let fresh = try await backend.renew(account: account, credentials: credentials, client: client)
             try await secrets.setCredentials(fresh, for: account.id)
             return fresh
@@ -147,6 +152,10 @@ public actor AccountStore {
     /// the saved value and leaves the account stale. It never renews or drops a token. Returns true when
     /// what the interface shows changed.
     @discardableResult
+    ///
+    /// JS differs: `refresh.js` works out `httpsUrl(actorId).origin` and passes it to `valid`, so an ID with
+    /// no HTTPS origin (a DID) could never be valid. Here the backend decides from the account alone
+    /// (`valid(_:)`), and a DID account is judged by its own backend.
     public func refreshProfile(_ id: String) async throws -> Bool {
         guard let before = try await list.load().account(id), let backend = registry.backend(for: before),
             backend.valid(before), let credentials = try await secrets.credentials(for: id)

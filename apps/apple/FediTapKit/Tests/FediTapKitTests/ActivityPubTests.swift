@@ -41,8 +41,39 @@ struct ActivityPubTests {
         #expect(PageLinks.creators(in: tags).count == 1)
     }
 
-    @Test func detectsAnActorServer() async {
-        let found = ServerFound(document: ["id": "https://social.example/users/dana", "type": "Person", "inbox": "https://social.example/inbox"], id: url("https://social.example/users/dana"))
-        _ = await backend.detects(found)
+    @Test func detectsAServerWhoseActorAdvertisesTheClientAPI() async {
+        let found = ServerFound(
+            document: ["id": "https://social.example/users/dana", "type": "Person", "endpoints": ["proxyUrl": "https://social.example/proxy"]],
+            id: url("https://social.example/users/dana")
+        )
+        #expect(await backend.detects(found))
+        // An actor that names the API needs no metadata request.
+        #expect(await stub.calls.isEmpty)
+    }
+
+    @Test func doesNotDetectAPlainActorServer() async {
+        let found = ServerFound(
+            document: ["id": "https://social.example/users/dana", "type": "Person", "inbox": "https://social.example/inbox"],
+            id: url("https://social.example/users/dana")
+        )
+        #expect(await backend.detects(found) == false)
+        // With an account given, the server's metadata is not asked about.
+        #expect(await stub.calls.isEmpty)
+    }
+
+    @Test func detectsAServerNamedAloneByItsMetadata() async {
+        let found = FediverseDiscovery.findInstance(origin: "https://social.example")
+        await stub.route(
+            "GET https://social.example/.well-known/oauth-authorization-server",
+            .json(["client_id_metadata_document_supported": true])
+        )
+        #expect(await backend.detects(found ?? ServerFound(id: url("https://social.example"), serverOnly: true)))
+        #expect(await stub.calls(to: "/.well-known/oauth-authorization-server").count == 1)
+    }
+
+    @Test func doesNotDetectAServerNamedAloneWhoseMetadataSaysNothing() async {
+        let found = ServerFound(id: url("https://social.example"), serverOnly: true)
+        await stub.route("GET https://social.example/.well-known/oauth-authorization-server", .json(["issuer": "https://social.example"]))
+        #expect(await backend.detects(found) == false)
     }
 }

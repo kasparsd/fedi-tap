@@ -1,7 +1,18 @@
 import Foundation
 
+#if canImport(CryptoKit)
+import CryptoKit
+
+/// SHA-256 of the bytes. On Apple platforms this is CryptoKit's.
+func sha256(_ message: [UInt8]) -> [UInt8] {
+    Array(CryptoKit.SHA256.hash(data: message))
+}
+#else
+/// SHA-256 of the bytes. Linux has no CryptoKit, so this is the hand-written one in `PortableSHA256`.
+func sha256(_ message: [UInt8]) -> [UInt8] { PortableSHA256.hash(message) }
+
 /// SHA-256, in pure Swift so the package needs no crypto dependency on Linux. Used for PKCE only.
-enum SHA256 {
+enum PortableSHA256 {
     private static let k: [UInt32] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
         0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -54,6 +65,7 @@ enum SHA256 {
 
     private static func rotr(_ x: UInt32, _ n: UInt32) -> UInt32 { (x >> n) | (x << (32 - n)) }
 }
+#endif
 
 /// URL-safe, unpadded base64 (RFC 4648 §5), as PKCE and the authorization request write it.
 public func base64URL(_ bytes: [UInt8]) -> String {
@@ -71,5 +83,5 @@ public func randomString() -> String {
 
 /// The PKCE code challenge (method `S256`) for a code verifier.
 public func codeChallenge(for verifier: String) -> String {
-    base64URL(SHA256.hash(Array(verifier.utf8)))
+    base64URL(sha256(Array(verifier.utf8)))
 }

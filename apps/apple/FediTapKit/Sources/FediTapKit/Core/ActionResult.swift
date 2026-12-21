@@ -42,6 +42,11 @@ public struct OutboxPage: Sendable, Codable, Hashable {
 
 /// What identifies a finished action: account, target and kind. Following goes to the author, so it is
 /// keyed by the author, not the post.
+///
+/// JS differs for a follow with no verified author: `backend.js` writes the template with `undefined`
+/// (`"me undefined follow"`). Swift uses an empty string (`"me  follow"`), because it has no `undefined`.
+/// A follow with no author can't be done (the backends refuse it), so the key is never used for a real one.
+/// Every other key is the same as in JS.
 public func activityKey(accountID: String, target: Target, action: Action) -> String {
     "\(accountID) \(action == .follow ? (target.author ?? "") : target.id) \(action.rawValue)"
 }

@@ -74,6 +74,10 @@ extension MastodonBackend {
                 limit: 600
             ),
             date: isStatus ? shortDate(status["created_at"].string) : "",
+            // JS differs: `actions.js` gives every object `visibility: "public"` unless the status names one, a
+            // profile included. Here a profile has none (`nil`), because it has no audience, and `Intents`
+            // and the reply rules already look at `isActor` first. A status that names no known visibility
+            // is still `.public`, as in JS.
             visibility: isStatus ? (status["visibility"].string.flatMap(Visibility.init(rawValue:)) ?? .public) : nil,
             extras: extras
         )

@@ -33,6 +33,11 @@ public struct ATProtoBackend: Backend {
     }
 
     /// An account is sound when it is named by its DID: its server and tokens belong to the OAuth client.
+    ///
+    /// JS differs: `valid(account, origin)` in `src/lib` is handed `httpsUrl(actorId).origin` and checks the
+    /// account's addresses against it. A DID is not an HTTPS address and has no origin, and an atproto
+    /// account's server (its PDS) can change while the DID stays. So there is no origin check here: the
+    /// form of the DID is the whole test, and `Backend.valid` takes the account alone.
     public func valid(_ account: Account) -> Bool {
         account.id.hasPrefix("did:") && atIdentifier(account.id) != nil
     }
