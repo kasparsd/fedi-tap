@@ -1478,7 +1478,7 @@ export function separateText(actor, on) {
 
 /** The handles in the shared words that aren't this account's network's, with what it writes for each instead. */
 export function mentionRows(account) {
-  const { text, texts, swaps } = app.drafts.post;
+  const { text, swaps } = app.drafts.post;
   const mentions = backendFor(account)?.mentions;
   if (!mentions) return [];
   return handlesIn(text)
