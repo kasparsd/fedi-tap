@@ -50,8 +50,7 @@ The limits behind the rule:
 |---|---|---|---|
 | Preview the post, profile or article, with images | ✓ | ✓ | |
 | Like, Repost, Bookmark, Follow (press again to undo) | ✓ | ✓ | |
-| Act as another connected account (long press) | ✓ | ✓ | |
-| Switch between connected accounts | ✓ | ✓ | |
+| One action card per connected account | ✓ | ✓ | |
 | Reply, mention | ✓ | ✓ | |
 | Write a post with the link, a quoted selection or the author's mention | ✓ | ✓ | |
 | Post with up to four photos and descriptions | ✓ (from Photos, Files, screenshots) | | |
@@ -96,7 +95,7 @@ Details:
 
 With the Share sheet, photos and several accounts, FediTap edges toward a Buffer-style tool that posts to many accounts. It supports that where it helps, but it stays an app for native Fediverse actions. Reacting to what you see comes first; posting to several accounts is a choice inside the composer, not a separate product with a queue, a calendar or analytics.
 
-- **Reactions act as one account.** Like, Repost, Bookmark, Reply and Follow use the current account in one tap, as now. A long press (a right-click on the Mac) on an action opens a context menu with every account and its state for this post ("Liked as @mira", "Like as @studio"), so acting as a second account is possible but never in the way. There is no "do it as all accounts" button: repeating a like from several accounts reads as spam.
+- **One action card per account, no account switcher.** Under the post, each connected account has its own card: its avatar, name and handle as the header, then the actions that account's server supports (Like, Repost, Bookmark only on Mastodon-API servers, Reply, Follow) with that account's own state for this post ("Liked", "Following"). Scrolling is cheap on iOS, so every account is one tap away and nothing is hidden behind a menu or a long press; it also shows at a glance which of your accounts already acted. The most recently used account's card comes first. Each card looks the post up through its own server, so cards load and fail independently ("Couldn't reach tiny.example", Retry), and an account whose session ended shows Connect in FediTap in its card. There is still no "do it as all accounts" button: repeating a like from several accounts reads as spam.
 - **The composer has a From row.** At the top of the composer, the selected accounts as avatar chips (like the From field in Mail). It starts with the current account only. Tapping it opens a multi-select list (`List` with selection) of the connected accounts. The choice is not remembered between posts, so posting to several accounts is always deliberate.
 - **One text, the strictest rules.** With several accounts the character counter counts against the smallest limit and names it ("480 of 500, social.example"). A feature an account lacks is said under the From row, not hidden: "Images won't go to blog.example" with a choice to drop that account. Visibility offers only what every selected account supports. Writing a different text per account is out of scope.
 - **Results per account.** After Post, a list of the accounts with Posted (and View post) or Failed with Retry. A partial failure keeps the draft for the accounts that failed, and only for them.
@@ -121,7 +120,7 @@ With the Share sheet, photos and several accounts, FediTap edges toward a Buffer
 - **Compose is an action, not a tab.** iPhone tabs: Open, Recent, Settings. Writing a post is a compose button in the toolbar, ⌘N, the Control Center control and Shortcuts.
 - **No toasts and no Undo button.** Like, Repost, Bookmark and Follow are toggles: pressing again undoes. Confirmation is the filled symbol and tint, a haptic, a "Liked as @mira" caption under the actions and a VoiceOver announcement. Failures show inline with Retry. A sent post has no Undo Send; the results list is the confirmation and Delete lives in Recent.
 - **Sheets follow the standard placement:** Close (xmark) or Cancel leading, Done or Post trailing, Post as the prominent button.
-- **The account is chosen from an avatar menu in the toolbar** (a `Menu` with a `Picker`); acting as another account is a context menu with one toggle per account.
+- **Accounts are not chosen at all when acting**: each has its own action card under the post (see Several accounts). The composer's From row is the only account picker, for posting.
 - **Action buttons are labelled in the Share card** and icon-only where posts are listed in the app.
 - **Title Case** for buttons, titles, menu items and tabs; sentence case for descriptions and footers, as Apple's own apps do.
 - **The Share extension keeps its own SwiftUI card**, laid out like the system composition view when writing.
@@ -151,7 +150,7 @@ The mocks show each of these as a step-by-step flow, on every device it applies 
 | F5 | **Share an article that isn't a Fediverse post**: Write a post with this link, quoted selection, the author's `fediverse:creator` mention | all |
 | F6 | **Share photos**: from Photos to a new post with images and descriptions, too many or too large images | iPhone, iPad |
 | F7 | **Profile link**: profile card, Follow, Follow requested, recent posts, Mention | all |
-| F8 | **Several accounts**: switch in the sheet, add an account, remove, Acting as | all |
+| F8 | **Several accounts**: an action card per account, different actions per server, add and remove an account | all |
 | F9 | **A new device**: accounts arrive from iCloud, Connect on this Mac with one tap | iPad, Mac |
 | F10 | **Session ended**: a revoked token in the extension and in the app, reconnect keeps the action | all |
 | F11 | **Write a post in the app**: compose with images, drafts, Handoff to the Mac | all |
