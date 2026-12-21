@@ -53,11 +53,11 @@ test.describe("post to several accounts", () => {
   test("words over one account's limit are said so, and customizing fixes it", async ({ page }) => {
     const bluesky = lane(page, "alice.test");
     await page.locator("#post-text").fill("x".repeat(320));
-    await expect(page.getByText(/Over the limit of 300 for @alice.test/)).toBeVisible();
+    await expect(page.getByText(/Over the limit for @alice.test/)).toBeVisible();
     await expect(page.locator("#post-send")).toBeDisabled();
     await bluesky.getByRole("button", { name: "Customize for this account" }).click();
     await bluesky.locator("textarea").fill("short");
-    await expect(page.getByText(/Over the limit of 300/)).toHaveCount(0);
+    await expect(page.getByText(/Over the limit for/)).toHaveCount(0);
     await expect(page.locator("#post-send")).toBeEnabled();
   });
 });

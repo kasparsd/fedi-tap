@@ -22,6 +22,11 @@
     below, not light-dark(): a browser that doesn't know it would leave the variable unusable and the
     primary button without a background (Safari before 17.5 passes the support check). */
   --danger: color-mix(in srgb, red 70%, CanvasText); /* errors and destructive actions */
+  --warning: color-mix(
+    in srgb,
+    orange 80%,
+    CanvasText
+  ); /* something to fix before going on, that isn't a failure */
   --space-1: 0.5rem; /* a pair that belongs together: label and input, field and help */
   --space-2: 1rem; /* the vertical rhythm, and horizontal padding */
   --space-3: 1.5rem;
@@ -1236,23 +1241,36 @@ section:empty {
    can't be taken for a field. Its words are in the text colour. An empty one (a live region waiting for
    words) takes no room. <p class="notice" role="status">...</p> */
 .notice {
-  border-color: var(--accent);
+  --tone: var(--accent);
+  --mark: "i";
+  border-color: var(--tone);
+}
+/* A warning: the same card in the warning colour with "!", for what has to be fixed before going on (a post
+   over an account's limit). An optional <strong> opens it as the problem card's heading does.
+   <p class="notice" data-tone="warning" role="status"><strong>Over the limit</strong> What to do.</p> */
+.notice[data-tone="warning"] {
+  --tone: var(--warning);
+  --mark: "!";
+}
+.notice > strong {
+  display: block;
+  color: var(--tone);
 }
 .notice:not(:empty) {
   position: relative;
   padding-inline-start: calc(2 * var(--space-2) + 1.25rem);
 }
 .notice:not(:empty)::before {
-  content: "i";
+  content: var(--mark);
   position: absolute;
   /* Centred on the first line of the 1rem text. (`lh` here would be this circle's own line.) */
   inset-block-start: calc(var(--space-2) + (var(--leading) * 1rem - 1.25rem) / 2);
   inset-inline-start: var(--space-2);
   inline-size: 1.25rem;
   block-size: 1.25rem;
-  border: 2px solid var(--accent);
+  border: 2px solid var(--tone);
   border-radius: 50%;
-  color: var(--accent);
+  color: var(--tone);
   font-size: 0.75rem;
   font-weight: 700;
   line-height: calc(1.25rem - 4px);
@@ -1261,7 +1279,7 @@ section:empty {
 /* Keeps the letter out of what a screen reader says, where that is understood. */
 @supports (content: "i" / "") {
   .notice:not(:empty)::before {
-    content: "i" / "";
+    content: var(--mark) / "";
   }
 }
 .notice[role="status"],

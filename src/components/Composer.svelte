@@ -250,8 +250,9 @@
       {@render bar(true)}
     </div>
     {#each overList as account (account.actor)}
-      <p class="notice" role="status">
-        Over the limit of {account.limits.characters} for @{account.handle}. Shorten the words, customize them for that account, or turn it off.
+      <p class="notice" data-tone="warning" role="status">
+        <strong>Over the limit for @{account.handle}</strong>
+        The limit is {account.limits.characters}. Shorten the words, customize them for that account, or turn it off.
       </p>
     {/each}
     <p id="{mode}-image-note" class={note.unseen ? "sr" : "notice"} role="status">{note.text}</p>
@@ -324,7 +325,7 @@
             </label>
           </legend>
           {#if row.reason}
-            <p class="notice">{row.reason}</p>
+            <p class="notice" data-tone="warning">{row.reason}</p>
           {:else if row.on}
             <p id="post-count-{index}" class="quiet" data-over={accountOver(account) ? "" : undefined}>
               {lengthOf(account)}{row.own ? " · customized" : ""}
