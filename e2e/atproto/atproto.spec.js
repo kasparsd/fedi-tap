@@ -4,6 +4,7 @@ import {
   expectSignedIn,
   expectView,
   mockUrl,
+  openAccounts,
   openLink,
   problem,
   resetMock,
@@ -24,6 +25,13 @@ async function signInWithHandle(page, handle, { from = "/", ready = "#post-url" 
   await page.waitForSelector(ready, { timeout: 30000 });
 }
 
+/** The account is in the Settings dialog's list (which is closed again). */
+async function expectListed(page, name) {
+  await openAccounts(page);
+  await expect(page.locator("#account-list")).toContainText(name);
+  await page.click("#sheet-done");
+}
+
 const tab = (page, name) => page.getByRole("tab", { name });
 
 test.describe("atproto", () => {
@@ -34,7 +42,7 @@ test.describe("atproto", () => {
   }) => {
     await signInWithHandle(page, "@alice.test");
     await expectSignedIn(page);
-    await expect(page.locator("#account-active")).toContainText("alice.test");
+    await expectListed(page, "alice");
 
     await openLink(page, "/profile/alice.test/post/3kpostaaaaaaa");
     await expect(page.locator("#target-excerpt")).toHaveText("Hello from the mock Bluesky.");
@@ -116,7 +124,7 @@ test.describe("atproto", () => {
   test("a bare handle signs in once the Fediverse says it isn't a server", async ({ page }) => {
     await signInWithHandle(page, "alice.test");
     await expectSignedIn(page);
-    await expect(page.locator("#account-active")).toContainText("alice.test");
+    await expectListed(page, "alice");
   });
 
   test("follow is a record of the author", async ({ page }) => {

@@ -16,6 +16,8 @@ export const mastodon = {
   undo,
   /** What this API offers beyond like, repost, reply and follow. */
   can: { bookmark: true, images: true },
+  /** A handle here names a server after a second `@`; one with only dots is Bluesky's. */
+  mentions: { fits: (handle) => handle.slice(1).includes("@"), example: "@name@server.example" },
   /** Who can see a new post: everything the API sends. */
   visibilities: () => ["public", "unlisted", "private", "direct"],
   /** True when the saved account's addresses are all on its own origin. */

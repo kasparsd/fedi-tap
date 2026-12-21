@@ -24,6 +24,8 @@ export const atproto = {
   composeText: (text) => text.trim(),
   /** Counted as Bluesky counts: graphemes, with a link as long as it is written. */
   count: countPost,
+  /** A handle here is names joined by dots; one that names a server after a second `@` is the Fediverse's. */
+  mentions: { fits: (handle) => !handle.slice(1).includes("@"), example: "@name.bsky.social" },
   /** Images go up as blobs; there are no bookmarks yet. */
   can: { bookmark: false, images: true },
   /** Everything on Bluesky is public. */

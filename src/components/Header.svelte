@@ -1,66 +1,29 @@
 <script>
-  // Signed out, the product name. With an account, the current one first (it opens the Accounts sheet)
-  // and the others as circles that switch in one tap. Controls are aria-disabled while a task runs, so
-  // focus stays on them.
-  import { headerSplit, initials } from "../lib/accounts.js";
-  import { app, isBusy, openAccountsSheet, switchAccount } from "../state.svelte.js";
-  import AccountName from "./AccountName.svelte";
-  import Avatar from "./Avatar.svelte";
+  // The mark at the start, on every screen, and Settings at the end once an account is connected. Settings
+  // opens the dialog where accounts are added and removed; nothing there switches accounts, because every
+  // account's actions are under the post.
+  import { app, openAccountsSheet } from "../state.svelte.js";
 
-  const letters = $derived(initials(app.accounts.map((account) => account.handle)));
-  const lettersOf = (account) => letters[app.accounts.indexOf(account)];
-  const split = $derived(headerSplit(app.others));
-  const find = (id) => app.accounts.find((account) => account.actor === id);
-  const note = (account) => (account.needsReauth ? ", needs reconnecting" : "");
-  const waiting = $derived(split.hidden.some((id) => find(id)?.needsReauth));
-  const off = $derived(app.busy ? "true" : undefined);
+  const waiting = $derived(app.accounts.some((account) => account.needsReauth));
 </script>
 
 <header class="row">
-  {#if !app.current}
-    <a href="./" aria-label="FediTap"><abbr title="fedi">⁂</abbr>tap</a>
-  {:else}
-    <div class="accounts" role="group" aria-label="Accounts">
-      <button
-        type="button"
-        id="account-active"
-        class="active"
-        aria-label="{app.current.handle}{note(app.current)}, accounts"
-        aria-haspopup="dialog"
-        aria-disabled={off}
-        onclick={() => openAccountsSheet()}
-      >
-        <Avatar account={app.current} letters={lettersOf(app.current)} />
-        <AccountName handle={app.current.handle} />
-        <span class="caret" aria-hidden="true"></span>
-      </button>
-      <span class="others">
-        {#each split.shown as id (id)}
-          {@const account = find(id)}
-          <button
-            type="button"
-            title={account.handle}
-            aria-label="Switch to {account.handle}{note(account)}"
-            aria-disabled={off}
-            aria-busy={isBusy(`switch:${id}`) ? "true" : undefined}
-            onclick={() => switchAccount(id)}
-          >
-            <Avatar {account} letters={lettersOf(account)} />
-          </button>
-        {/each}
-        {#if split.hidden.length}
-          <button
-            type="button"
-            id="account-more"
-            aria-label="+{split.hidden.length} more accounts{waiting ? ', one needs reconnecting' : ''}"
-            aria-haspopup="dialog"
-            aria-disabled={off}
-            onclick={() => openAccountsSheet()}
-          >
-            <Avatar more={split.hidden.length} {waiting} />
-          </button>
-        {/if}
-      </span>
-    </div>
+  <a href="./" aria-label="FediTap"><abbr title="fedi">⁂</abbr>tap</a>
+  {#if app.accounts.length}
+    <button
+      type="button"
+      id="account-settings"
+      class="settings"
+      aria-label="Settings{waiting ? ', an account needs reconnecting' : ''}"
+      aria-haspopup="dialog"
+      aria-disabled={app.busy ? "true" : undefined}
+      onclick={() => openAccountsSheet()}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+      </svg>
+      {#if waiting}<span class="badge" aria-hidden="true">!</span>{/if}
+    </button>
   {/if}
 </header>

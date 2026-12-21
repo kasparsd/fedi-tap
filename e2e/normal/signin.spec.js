@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
-  expectCurrent,
+  expectConnected,
   expectSignedIn,
   expectView,
   mockUrl,
@@ -69,7 +69,7 @@ test.describe("signing in", () => {
     await signIn(page, "alice");
     await expectSignedIn(page);
     expect(page.url()).not.toMatch(/code=|state=|iss=/);
-    await expectCurrent(page, "alice");
+    await expectConnected(page, "alice");
   });
 
   test("a shared post is previewed before sign-in, with its actions off", async ({ page }) => {
@@ -124,7 +124,7 @@ test.describe("signing in", () => {
   test("the account the server authorizes is the one that is saved", async ({ page }) => {
     await signIn(page, "mismatch");
     await expectSignedIn(page);
-    await expectCurrent(page, "shorty");
+    await expectConnected(page, "shorty");
   });
 
   test("a server name alone connects, with the server asking who signs in", async ({ page }) => {
@@ -138,7 +138,7 @@ test.describe("signing in", () => {
       page.click("button[value=approve]"),
     ]);
     await expectSignedIn(page);
-    await expectCurrent(page, "mario");
+    await expectConnected(page, "mario");
   });
 
   test("a server that has the ActivityPub API signs in through it, from its name alone", async ({
@@ -156,7 +156,7 @@ test.describe("signing in", () => {
       page.click("button[value=approve]"),
     ]);
     await expectSignedIn(page);
-    await expectCurrent(page, "alice");
+    await expectConnected(page, "alice");
     await openLink(page, "/notes/1");
   });
 

@@ -2,7 +2,6 @@
 // functions below; the protocol itself lives in lib/ and knows nothing about the page.
 
 import { tick } from "svelte";
-import { currentId, otherIds, selectAccount } from "./lib/accounts.js";
 import { activityKey, backendFor, can, previewLink } from "./lib/backend.js";
 import {
   countCharacters,
@@ -21,6 +20,7 @@ import {
 } from "./lib/compose.js";
 import { ACTIONS, DRAFTS_KEY, TAB_KEY, VISIBILITY_KEY } from "./lib/constants.js";
 import { actorForHandle, repostable } from "./lib/discovery.js";
+import { applySwaps, handlesIn, undoSwaps } from "./lib/handles.js";
 import { openLink } from "./lib/open.js";
 import { Problem, problemOf } from "./lib/problem.js";
 import { isStale, refreshProfile } from "./lib/refresh.js";
@@ -56,7 +56,19 @@ const EMPTY = { status: "", problem: null };
 // chosen for it (null until one is).
 // `key` is the idempotency key of a send in flight or just failed: it stays until the draft changes, so
 // sending the same draft again can't post it twice.
-const blankDraft = () => ({ text: "", images: [], language: "", visibility: null, key: null });
+// A new post is written for every connected account: `off` lists the accounts it isn't for, `texts` the
+// words an account has written separately instead of the shared ones, and `swaps` the handles it names
+// differently ({ actor: { handle: replacement } }); all keyed by actor.
+const blankDraft = () => ({
+  text: "",
+  images: [],
+  language: "",
+  visibility: null,
+  key: null,
+  off: {},
+  texts: {},
+  swaps: {},
+});
 const TABS = ["react", "post"];
 const NO_NOTE = { text: "", unseen: false };
 const REACH_VALUES = VISIBILITIES.map((choice) => choice.value);
@@ -78,17 +90,16 @@ function savedVisibility() {
     return null;
   }
 }
-// A second switch this soon after one is a double tap on circles that have just traded places.
-const SWITCH_GUARD = 400;
-
 class AppState {
-  // In the order they were connected, which is the order the Accounts sheet lists them in.
+  // In the order they were connected, which is the order everything lists them in.
   accounts = $state.raw([]);
-  current = $state.raw(null);
-  // The ids of the other accounts, in the order the header shows them.
-  others = $state.raw([]);
-  // The loaded post or profile. Raw, so a slow task can tell it is still the same object.
+  // What each account made of the loaded link, by actor: `{ status: "loading" | "ready" | "failed", object,
+  // problem }`. Post ids belong to an account's own server, so each account reads the link itself.
+  lanes = $state.raw({});
+  // The loaded post or profile as the card shows it: the first answer that arrived. Raw, so a slow task can
+  // tell it is still the same object. `cardActor` is the account that read it.
   resolved = $state.raw(null);
+  cardActor = $state.raw(null);
   // The link that was opened to get `resolved`. The post is stale once the field no longer holds it.
   resolvedFor = $state.raw("");
   get stale() {
@@ -113,7 +124,11 @@ class AppState {
   // "post" (a new post, with no reference). Both panels stay in the page, so a draft and the loaded post
   // survive a switch. A reply and a new post each keep their own draft.
   tab = $state.raw("react");
-  replyOpen = $state.raw(false);
+  // The account whose Reply was pressed, while its form is open; null when none is. One reply is open at a time.
+  replyFor = $state.raw(null);
+  get replyOpen() {
+    return this.replyFor !== null;
+  }
   drafts = $state.raw({ reply: blankDraft(), post: blankDraft() });
   // The visibility of the last new post sent from this browser; null before the first.
   lastVisibility = $state.raw(savedVisibility());
@@ -155,14 +170,20 @@ class AppState {
     return this.task?.key === "open";
   }
 
+  /** The accounts that can be used: the others have to be connected again. */
+  get usable() {
+    return this.accounts.filter((account) => !account.needsReauth);
+  }
+
+  /** True when there are accounts and every one has to be connected again. */
   get reauth() {
-    return Boolean(this.current?.needsReauth);
+    return this.accounts.length > 0 && this.usable.length === 0;
   }
 
   get view() {
     if (this.unsupported) return "unsupported";
-    if (!this.current) return "signed-out";
-    return this.resolved && !this.reauth ? "loaded" : "ready";
+    if (!this.accounts.length) return "signed-out";
+    return this.resolved ? "loaded" : "ready";
   }
 
   get title() {
@@ -180,13 +201,8 @@ class AppState {
 
 export const app = new AppState();
 
-// The link each account last loaded, as that account's server returned it. Its ids belong to that
-// server, so it is never shared between accounts; switching back to one reuses it.
-const loadedFor = new Map();
-
 let liveSection = null;
 let liveMessage = "";
-let switchedAt = -SWITCH_GUARD;
 // The control that opened the Accounts sheet, which gets focus back when it closes.
 let sheetOpener = "";
 
@@ -210,15 +226,27 @@ export function doneLabel(name) {
   return ACTIONS[name].done ?? ACTIONS[name].idle;
 }
 
-/** What an action already sent for the loaded target (and the current account) returned, if any. */
-export function sentFor(action) {
-  const { resolved, current } = app;
-  return resolved && current ? app.done[activityKey(current.actor, resolved, action)] : undefined;
+const accountOf = (actor) => app.accounts.find((account) => account.actor === actor) ?? null;
+
+/** What an account made of the loaded link, as the row of its actions shows it. */
+export const laneOf = (actor) => app.lanes[actor];
+
+/** The post or profile an account acts on: its own server's view of the loaded link. */
+const targetOf = (actor) => app.lanes[actor]?.object ?? null;
+
+/** The selector of a control in an account's row, which is where focus goes back to. */
+const laneControl = (actor, name) =>
+  document.querySelector(`[data-lane="${CSS.escape(actor ?? "")}"] [data-action="${name}"]`);
+
+/** What an action already sent for the loaded link by this account returned, if any. */
+export function sentFor(actor, action) {
+  const object = targetOf(actor);
+  return object ? app.done[activityKey(actor, object, action)] : undefined;
 }
 
-/** Why an action can't be used on the loaded post, or "" when it can. */
-export function lockedReason(name) {
-  const object = app.resolved;
+/** Why an account can't use an action on the loaded post, or "" when it can. */
+export function lockedReason(actor, name) {
+  const object = targetOf(actor);
   if (!object || object.isActor) return "";
   if (name === "repost" && !repostable(object)) {
     if (object.visibility === "private")
@@ -237,8 +265,8 @@ export function lockedReason(name) {
  * A tap on an action that can't be used says why, in the status line and the pill. The line is cleared
  * first, so a second tap shows the pill and announces the reason again.
  */
-export async function explainLocked(name) {
-  const reason = lockedReason(name);
+export async function explainLocked(actor, name) {
+  const reason = lockedReason(actor, name);
   if (!reason || app.busy) return;
   clearMessages("actions");
   await tick();
@@ -294,53 +322,21 @@ export async function settleFocus() {
   if (app.tab === "post") focusFirst(byId("post-text"));
   else if (app.replyOpen) focusFirst(byId("reply-text"));
   else {
-    const enabled = [...document.querySelectorAll("#action-controls button:not(:disabled)")];
-    focusFirst(...enabled, byId("post-url"), byId("account-active"));
+    const enabled = [...document.querySelectorAll("[data-controls] button:not(:disabled)")];
+    focusFirst(...enabled, byId("post-url"), byId("account-settings"));
   }
 }
 
 // --- Accounts and the page address -------------------------------------------------------------------
 
-// The account the drafts were last written for.
-let draftsFor = null;
-
 function refresh() {
-  const store = readStore();
-  app.accounts = Object.values(store.accounts);
-  const selected = currentId(store);
-  app.current = app.accounts.find((account) => account.actor === selected) ?? null;
-  app.others = otherIds(store);
-  if (app.current?.actor !== draftsFor) {
-    draftsFor = app.current?.actor ?? null;
-    adaptDrafts();
-  }
-  return app.current;
-}
-
-// A new account has its own limits and may not take images: what it can't take is removed, and the Post tab
-// says so. A chosen visibility stays in the draft; the composer says when this account sends it differently
-// or not at all (`visibilityNote`).
-function adaptDrafts() {
-  setDrafts({
-    reply: { ...app.drafts.reply, key: null },
-    post: { ...app.drafts.post, key: null },
-  });
-  clearImageNote("reply");
-  clearImageNote("post");
-  if (!app.current) return;
-  const room = can(app.current, "images") ? maxImages() : 0;
-  let removed = 0;
-  const trimmed = (draft) => {
-    const kept = draft.images.filter((image) => !kindProblem(image.file, limits())).slice(0, room);
-    removed += draft.images.length - kept.length;
-    return { ...draft, images: kept };
-  };
-  const reply = trimmed(app.drafts.reply);
-  const post = trimmed(app.drafts.post);
-  if (!removed) return;
-  setDrafts({ reply, post });
-  const note = `${removed === 1 ? "An image was" : `${removed} images were`} removed: this account’s server can’t take ${removed === 1 ? "it" : "them"}.`;
-  setMessage("post", { status: note });
+  app.accounts = Object.values(readStore().accounts);
+  // What belonged to an account that is gone goes with it.
+  const kept = Object.fromEntries(Object.entries(app.lanes).filter(([actor]) => accountOf(actor)));
+  if (Object.keys(kept).length !== Object.keys(app.lanes).length) app.lanes = kept;
+  if (app.replyFor && !accountOf(app.replyFor)) app.replyFor = null;
+  if (app.cardActor && !accountOf(app.cardActor)) app.cardActor = null;
+  return app.accounts;
 }
 
 // Accounts already refreshed, or being refreshed, since the page loaded.
@@ -362,7 +358,6 @@ function showRefreshed(actorId) {
       ? { ...account, avatar: saved.avatar, visibility: saved.visibility, limits: saved.limits }
       : account,
   );
-  app.current = app.accounts.find((account) => account.actor === app.current?.actor) ?? null;
 }
 
 /**
@@ -395,8 +390,11 @@ function dropTargetParam() {
 
 function resetPreview(keepMessages = false) {
   app.resolved = null;
+  app.cardActor = null;
+  app.lanes = {};
   app.outbox = null;
-  app.replyOpen = false;
+  app.replyFor = null;
+  dropReplyDrafts();
   // A reply belongs to its post; a new post does not.
   setDrafts({ ...app.drafts, reply: blankDraft() });
   clearImageNote("reply");
@@ -469,16 +467,10 @@ async function runTask(
     if (controller.signal.aborted) return cancelled();
     setMessage(section, { status: "" });
     showProblem(section, failure, title, actions);
-    const previous = app.current?.actor;
     try {
-      const selected = refresh();
-      // A draft is kept when its own session ends: Reconnect saves it for the return.
-      const keepDraft =
-        (section === "reply" || section === "post") &&
-        selected?.needsReauth &&
-        previous === selected.actor;
-      if (!keepDraft && (selected?.needsReauth || previous !== selected?.actor)) resetPreview(true);
-      // The session-ended screen says it already; don't repeat it as this task's error.
+      // An account whose session ended shows its own reconnect card in its row; a draft written for it stays.
+      refresh();
+      // The reconnect card says it already; don't repeat it as this task's error.
       if (failure?.sessionEnded) clearMessages(section);
     } catch {
       resetPreview(true);
@@ -577,8 +569,8 @@ export async function submitSignIn() {
   byId("account-input")?.focus();
 }
 
-export function reauthenticate() {
-  const account = app.current;
+export function reauthenticate(actor) {
+  const account = accountOf(actor);
   if (!account) return;
   flushDrafts();
   void runTask(
@@ -586,20 +578,18 @@ export function reauthenticate() {
     "",
     () => authorize(account.actor, { target: app.targetValue.trim(), reconnect: account }),
     {
-      key: "reauth-sign-in",
+      key: `reauth:${actor}`,
       busyLabel: "Looking up…",
       cancellable: true,
       title: "Couldn’t reconnect",
-      actions: [{ label: "Try again", run: reauthenticate }],
+      actions: [{ label: "Try again", run: () => reauthenticate(actor) }],
     },
   );
 }
 
 // --- Accounts sheet ----------------------------------------------------------------------------------
 
-const focusCurrentRow = () => byId("account-list")?.querySelector('[aria-current="true"]')?.focus();
-
-/** Opens the sheet on the current account. `keepMessages` is for a failed return from sign-in. */
+/** Opens the dialog. `keepMessages` is for a failed return from sign-in. */
 export async function openAccountsSheet(keepMessages = false) {
   if (app.busy && !keepMessages) return;
   if (!keepMessages) {
@@ -610,7 +600,7 @@ export async function openAccountsSheet(keepMessages = false) {
   app.accountsOpen = true;
   if (keepMessages) return;
   await tick();
-  focusCurrentRow();
+  byId("account-list")?.querySelector("button")?.focus();
 }
 
 export function closeAccountsSheet() {
@@ -619,52 +609,7 @@ export function closeAccountsSheet() {
 
 export function accountsClosed() {
   app.removing = null;
-  focusFirst(byId(sheetOpener), byId("account-active"), byId("account-input"));
-}
-
-/**
- * Switches accounts, says so, and reopens the link for the new one. One that needs reconnecting shows
- * its card instead: only that card's button leaves the page.
- */
-export async function switchAccount(actorId) {
-  if (app.busy || performance.now() - switchedAt < SWITCH_GUARD) return;
-  if (actorId === app.current?.actor) {
-    app.accountsOpen = false;
-    return;
-  }
-  clearMessages("actions");
-  clearMessages("reauth");
-  const switched = await runTask(
-    "lookup",
-    "",
-    async () => {
-      await useStore((store) => {
-        if (!store.accounts[actorId]) throw new Error("That account was removed in another tab.");
-        selectAccount(store, actorId);
-        saveStore(store);
-      });
-      refresh();
-    },
-    { key: `switch:${actorId}`, title: "Couldn’t switch accounts" },
-  );
-  if (!switched) return;
-  switchedAt = performance.now();
-  sheetOpener = "account-active";
-  app.accountsOpen = false;
-  // The sheet has to be gone first: the page behind it is inert, so nothing there is announced.
-  await tick();
-  byId("account-active")?.focus({ preventScroll: true });
-  setMessage("actions", { status: `Switched to ${app.current.handle}.` });
-  if (app.current.needsReauth) {
-    resetPreview(true);
-    return;
-  }
-  const loaded = loadedFor.get(app.current.actor);
-  if (loaded && loaded.href === app.targetValue.trim()) {
-    resetPreview(true);
-    app.resolved = loaded.object;
-    app.resolvedFor = loaded.href;
-  } else if (app.targetValue) await findTarget({ keepNotice: true });
+  focusFirst(byId(sheetOpener), byId("account-settings"), byId("account-input"));
 }
 
 export async function askRemove(actorId) {
@@ -699,36 +644,33 @@ export async function confirmRemove() {
   const actorId = app.removing;
   app.removing = null;
   if (!actorId) return;
-  const wasCurrent = actorId === app.current?.actor;
   const removed = await runTask(
     "sheet",
     "",
     async () => {
       await useStore((store) => {
-        // The first circle takes over from a removed current account.
-        const next = currentId(store) === actorId ? otherIds(store)[0] : currentId(store);
         delete store.accounts[actorId];
         // The app registered on a server goes with the last account there, secret and all.
         forgetUnusedClient(store, actorId);
-        loadedFor.delete(actorId);
-        store.selectedActorId = next ?? null;
-        store.others = otherIds(store);
         saveStore(store);
       });
-      if (wasCurrent) resetPreview();
+      // The row of the removed account goes with it, and a post only it had opened goes too.
+      const wasCard = actorId === app.cardActor;
       refresh();
+      if (!app.accounts.length) resetPreview();
+      else if (wasCard) showCardFrom(firstReady());
     },
     { title: "Couldn’t remove the account" },
   );
   if (!removed) return;
-  if (!app.current) {
+  if (!app.accounts.length) {
     app.accountsOpen = false;
-    // Drafts are kept for an account; with none left they would only be shown to whoever signs in next.
+    // Drafts are kept for accounts; with none left they would only be shown to whoever connects next.
     forgetDrafts();
     return;
   }
   await tick();
-  focusCurrentRow();
+  byId("account-list")?.querySelector("button")?.focus();
 }
 
 // --- Open a link -------------------------------------------------------------------------------------
@@ -746,17 +688,126 @@ function markTargetInvalid() {
   app.targetDescribedBy = `${SLOTS.lookup.error}-text`;
 }
 
-/** `keepNotice` leaves the actions' status line, for the word that an account was switched. */
+/** The card shows what one account made of the link, and Outbox lists that account's author's posts. */
+function showCardFrom(ready) {
+  if (!ready) {
+    resetPreview(true);
+    return;
+  }
+  app.resolved = ready.object;
+  app.cardActor = ready.actor;
+}
+
+/** The first account, in the order they were connected, that has opened the loaded link. */
+function firstReady() {
+  for (const account of app.accounts) {
+    const lane = app.lanes[account.actor];
+    if (lane?.status === "ready") return { actor: account.actor, object: lane.object };
+  }
+  return null;
+}
+
+// Counts the links opened, so an answer that arrives after another link was opened is dropped.
+let opened = 0;
+
+const canonicalOf = (value) => previewLink(value).then((read) => read.id);
+
+/** One account's own reading of a link, through its server. */
+const readAs = (actor, href) =>
+  withSession(actor, (own, renew) =>
+    openLink(href, (address) => backendFor(own).resolve(own, address, renew), canonicalOf),
+  );
+
+/** Reads the loaded link again for one account whose server couldn't open it. */
+export async function retryLane(actor) {
+  const href = app.resolvedFor;
+  if (!accountOf(actor) || !href || app.lanes[actor]?.status !== "failed") return;
+  const generation = opened;
+  const set = (lane) => {
+    if (generation !== opened || app.resolvedFor !== href) return false;
+    app.lanes = { ...app.lanes, [actor]: lane };
+    return true;
+  };
+  set({ status: "loading" });
+  try {
+    const object = await readAs(actor, href);
+    if (set({ status: "ready", object })) adoptHeldReply();
+  } catch (failure) {
+    if (failure?.sessionEnded) refresh();
+    set({ status: "failed", problem: problemOf(failure, "Couldn’t open this link") });
+  }
+}
+
+/**
+ * Opens a link as every account that can be used, all at once: each account's server reads it itself,
+ * because the ids of a post belong to the server that has it. The task ends with the first answer, which
+ * the card shows; the other accounts' rows fill in as their servers answer, and one that can't open the
+ * link says why in its own row. Only when every account fails is the first failure the link's.
+ */
+async function openAsAccounts(href, signal) {
+  const accounts = app.usable;
+  const generation = ++opened;
+  const current = () => !signal.aborted && generation === opened && app.targetValue === href;
+  const lanes = {};
+  let shown = false;
+  let first = null;
+  let left = accounts.length;
+  const show = () => {
+    app.lanes = { ...lanes };
+  };
+  return new Promise((resolve, reject) => {
+    // Cancelled while nothing has answered: the task ends (as cancelled) instead of waiting for answers that
+    // are now ignored.
+    signal.addEventListener("abort", () => reject(new DOMException("Cancelled.", "AbortError")), {
+      once: true,
+    });
+    for (const account of accounts) lanes[account.actor] = { status: "loading" };
+    for (const account of accounts) {
+      readAs(account.actor, href).then(
+        (object) => {
+          if (!current()) return;
+          lanes[account.actor] = { status: "ready", object };
+          left -= 1;
+          if (!shown) {
+            shown = true;
+            app.resolved = object;
+            app.cardActor = account.actor;
+            app.outbox = null;
+            app.resolvedFor = href;
+            resolve();
+          }
+          show();
+          adoptHeldReply();
+        },
+        (failure) => {
+          if (!current()) return;
+          if (failure?.sessionEnded) refresh();
+          lanes[account.actor] = {
+            status: "failed",
+            problem: problemOf(failure, "Couldn’t open this link"),
+          };
+          first ??= failure;
+          left -= 1;
+          if (shown) show();
+          else if (left === 0) reject(first);
+        },
+      );
+    }
+  });
+}
+
+/** `keepNotice` leaves the actions' status line. */
 export async function findTarget({ keepNotice = false } = {}) {
-  if (app.busy || !app.current) return;
-  if (app.current.needsReauth) {
-    focusFirst(byId("reauth-sign-in"));
+  if (app.busy || !app.accounts.length) return;
+  if (!app.usable.length) {
+    focusFirst(document.querySelector("[data-reauth] [data-action=reconnect]"));
     return;
   }
   // What is on screen stays until the new link arrives; only the answers about it are dropped.
   if (!keepNotice) clearMessages("actions");
   clearMessages("reply");
-  app.replyOpen = false;
+  app.replyFor = null;
+  dropReplyDrafts();
   setDrafts({ ...app.drafts, reply: blankDraft() });
   clearImageNote("reply");
   setRestored("reply", "");
@@ -778,34 +829,17 @@ export async function findTarget({ keepNotice = false } = {}) {
     return;
   }
   if (target) setTarget(target);
-  const actorId = app.current.actor;
   const found = await runTask(
     "lookup",
     "",
     async ({ signal }) => {
       if (handle) {
         const profile = new URL(await actorForHandle(handle));
-        if (signal.aborted || app.current?.actor !== actorId || app.targetValue.trim() !== typed) {
-          return;
-        }
+        if (signal.aborted || app.targetValue.trim() !== typed) return;
         target = profile;
         setTarget(target);
       }
-      const object = await withSession(actorId, (account, renew) =>
-        openLink(
-          target.href,
-          (href) => backendFor(account).resolve(account, href, renew),
-          (href) => previewLink(href).then((read) => read.id),
-        ),
-      );
-      if (signal.aborted || app.current?.actor !== actorId || app.targetValue !== target.href) {
-        return;
-      }
-      app.resolved = object;
-      app.outbox = null;
-      app.resolvedFor = target.href;
-      loadedFor.set(actorId, { href: target.href, object });
-      adoptHeldReply();
+      await openAsAccounts(target.href, signal);
     },
     {
       key: "open",
@@ -823,20 +857,20 @@ export async function findTarget({ keepNotice = false } = {}) {
   if (found) return;
   // A link that didn't open leaves nothing on screen that belongs to the link in the field.
   app.resolved = null;
-  if (app.current && !app.current.needsReauth) {
-    // Only a shown problem makes the field invalid; a cancelled lookup says "Cancelled." and leaves
-    // nothing for aria-describedby to point at.
-    if (app.messages.lookup.problem) markTargetInvalid();
-    byId("post-url")?.focus();
-  }
+  app.cardActor = null;
+  app.lanes = {};
+  // Only a shown problem makes the field invalid; a cancelled lookup says "Cancelled." and leaves
+  // nothing for aria-describedby to point at.
+  if (app.messages.lookup.problem) markTargetInvalid();
+  byId("post-url")?.focus();
 }
 
 // Paste sits inside the link field: it reads the clipboard, fills the field and opens the link at once.
 export async function pasteLink() {
-  if (app.busy || !app.current) return;
+  if (app.busy || !app.usable.length) return;
   const previous = app.targetValue;
   const copied = await readClipboard();
-  if (app.busy || !app.current || app.targetValue !== previous) return;
+  if (app.busy || !app.usable.length || app.targetValue !== previous) return;
   const target = httpsUrl(copied ?? "")?.href ?? (parseHandle(copied ?? "") ? copied.trim() : null);
   if (!target) {
     if (copied) fail("lookup", "No link copied.", "Copy a post or profile link first.");
@@ -852,7 +886,7 @@ export async function pasteLink() {
 // A whole link pasted into the field replaces what is there and opens at once, as the Paste button
 // does. Anything else pastes as usual, so part of an address can still be edited.
 export function onTargetPaste(event) {
-  if (app.busy || !app.current) return;
+  if (app.busy || !app.usable.length) return;
   const text = event.clipboardData?.getData("text").trim() ?? "";
   const target = /\s/u.test(text)
     ? null
@@ -867,8 +901,8 @@ export function onTargetPaste(event) {
 
 async function loadOutbox(cursor) {
   const target = app.resolved;
-  if (!target?.outbox || !app.current) return false;
-  const actorId = app.current.actor;
+  const actorId = app.cardActor;
+  if (!target?.outbox || !actorId) return false;
   const owner = target.outbox;
   return runTask(
     "actions",
@@ -877,7 +911,7 @@ async function loadOutbox(cursor) {
       const page = await withSession(actorId, (account, renew) =>
         backendFor(account).outbox(account, target, renew, cursor),
       );
-      if (app.current?.actor !== actorId || app.resolved !== target) return;
+      if (app.cardActor !== actorId || app.resolved !== target) return;
       const kept = cursor && app.outbox?.owner === owner ? app.outbox.items : [];
       app.outbox = { owner, items: [...kept, ...page.items], next: page.next };
       return kept.length + page.items.length ? "" : "No posts to show.";
@@ -913,10 +947,10 @@ export async function openListedPost(item) {
 
 // Like, repost, bookmark and follow end here. The target and account are captured up front, so a
 // slow response is recorded against the link and account it was sent for, even if the page moved on.
-export async function perform(action) {
-  if (!app.resolved || !app.current || app.busy) return;
-  const actorId = app.current.actor;
-  const object = app.resolved;
+export async function perform(actorId, action) {
+  const object = targetOf(actorId);
+  const handle = accountOf(actorId)?.handle;
+  if (!object || app.busy) return;
   const labels = ACTIONS[action];
   await runTask(
     "actions",
@@ -926,14 +960,13 @@ export async function perform(action) {
         backendFor(account).act(account, action, object, renew),
       );
       app.done = { ...app.done, [activityKey(actorId, object, action)]: result };
-      const same = app.current?.actor === actorId && app.resolved === object;
-      if (!same) return `${labels.noun} sent for the earlier link.`;
-      const message = `${labels.sent} as @${app.current.handle}.`;
+      if (targetOf(actorId) !== object) return `${labels.noun} sent for the earlier link.`;
+      const message = `${labels.sent} as @${handle}.`;
       // The button now reads as done and presses back to undo; say so only when it can't.
       return result.undo ? message : `${message} This server doesn’t allow undo from here.`;
     },
     {
-      key: `act:${action}`,
+      key: `act:${actorId}:${action}`,
       busyLabel: labels.doing,
       title: `Couldn’t ${labels.verb}.`,
     },
@@ -941,11 +974,10 @@ export async function perform(action) {
   void settleFocus();
 }
 
-export async function undoLast(action) {
-  const sent = sentFor(action);
-  if (!sent?.undo || app.busy || !app.current) return;
-  const actorId = app.current.actor;
-  const object = app.resolved;
+export async function undoLast(actorId, action) {
+  const sent = sentFor(actorId, action);
+  if (!sent?.undo || app.busy) return;
+  const object = targetOf(actorId);
   const undone = await runTask(
     "actions",
     "",
@@ -955,11 +987,9 @@ export async function undoLast(action) {
       );
       const { [activityKey(actorId, object, action)]: _removed, ...rest } = app.done;
       app.done = rest;
-      return app.current?.actor === actorId && app.resolved === object
-        ? `${ACTIONS[action].undone}.`
-        : "";
+      return targetOf(actorId) === object ? `${ACTIONS[action].undone}.` : "";
     },
-    { key: `undo:${action}`, busyLabel: "Undoing…", title: "Couldn’t undo." },
+    { key: `undo:${actorId}:${action}`, busyLabel: "Undoing…", title: "Couldn’t undo." },
   );
   if (!undone) void focusProblem("actions");
   void settleFocus();
@@ -1023,6 +1053,7 @@ export function flushDrafts() {
   if (hasContent(reply) || reply.language || reply.visibility) {
     saved.reply = {
       target: app.resolvedFor,
+      actor: app.replyFor ?? heldReply?.actor ?? null,
       text: reply.text,
       images: reply.images.length,
       key: reply.key,
@@ -1039,6 +1070,9 @@ export function flushDrafts() {
       key: post.key,
       language: post.language,
       visibility: post.visibility ?? (hasContent(post) ? (app.lastVisibility ?? "public") : null),
+      off: Object.keys(post.off),
+      texts: post.texts,
+      swaps: post.swaps,
     };
   }
   try {
@@ -1049,7 +1083,33 @@ export function flushDrafts() {
   }
 }
 
-const hasContent = (draft) => Boolean(draft.text.trim()) || draft.images.length > 0;
+const hasContent = (draft) =>
+  Boolean(draft.text.trim()) ||
+  draft.images.length > 0 ||
+  Object.values(draft.texts ?? {}).some((text) => text.trim());
+
+/** The words an account has of its own, as saved: an object of strings, or nothing. */
+function ownTexts(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const kept = Object.entries(value).filter(
+    ([actor, text]) => typeof text === "string" && actor.length <= 500,
+  );
+  return kept.length ? Object.fromEntries(kept.slice(0, 50)) : null;
+}
+
+/** The handles an account names differently, as saved: { actor: { handle: replacement } }, or nothing. */
+function savedSwaps(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const kept = {};
+  for (const [actor, pairs] of Object.entries(value).slice(0, 50)) {
+    if (!pairs || typeof pairs !== "object" || Array.isArray(pairs)) continue;
+    const own = Object.entries(pairs)
+      .filter(([from, to]) => typeof to === "string" && from.length <= 300 && to.length <= 300)
+      .slice(0, 50);
+    if (own.length) kept[actor] = Object.fromEntries(own);
+  }
+  return kept;
+}
 
 /** The drafts saved by an earlier visit, checked for shape; nothing for a missing or damaged record. */
 function readSavedDrafts() {
@@ -1057,9 +1117,17 @@ function readSavedDrafts() {
     const saved = JSON.parse(localStorage.getItem(DRAFTS_KEY)) ?? {};
     const keep = (draft) =>
       typeof draft?.text === "string" &&
-      (draft.text.trim() || draft.images > 0 || draft.language || draft.visibility)
+      (draft.text.trim() ||
+        draft.images > 0 ||
+        draft.language ||
+        draft.visibility ||
+        ownTexts(draft.texts))
         ? {
             target: String(draft.target ?? ""),
+            actor: typeof draft.actor === "string" ? draft.actor : null,
+            off: Array.isArray(draft.off) ? draft.off.filter((id) => typeof id === "string") : [],
+            texts: ownTexts(draft.texts) ?? {},
+            swaps: savedSwaps(draft.swaps),
             text: draft.text,
             images: Number(draft.images) || 0,
             key: typeof draft.key === "string" && draft.key.length <= 200 ? draft.key : null,
@@ -1073,52 +1141,94 @@ function readSavedDrafts() {
   }
 }
 
-/** What the account's API can send for who sees a new post. */
-const allowedVisibilities = () =>
-  backendFor(app.current)?.visibilities?.(app.current) ?? ["public"];
+/** What an account's API can send for who sees a new post. */
+const allowedVisibilities = (account) => backendFor(account)?.visibilities?.(account) ?? ["public"];
 
 const visibilityLabel = (value) => VISIBILITIES.find((choice) => choice.value === value)?.label;
 
-export const profileComposer = (mode) => mode === "reply" && app.resolved?.isActor === true;
+// The composers. "reply" answers the post or profile in the row of the account whose Reply was pressed
+// (`app.replyFor`); "post" is a new post for every account that isn't switched off.
+const replyAccount = () => accountOf(app.replyFor);
+const replyTarget = () => targetOf(app.replyFor);
+
+export const profileComposer = (mode) => mode === "reply" && replyTarget()?.isActor === true;
 const isReply = (mode) => mode === "reply" && !profileComposer(mode);
 
 /** What was asked for: the choice made for the draft, else for a new post that of the last one sent. */
 const wantedVisibility = (mode) =>
   app.drafts[mode].visibility ?? (isReply(mode) ? null : app.lastVisibility);
 
-/** Who can see the new post; null when the account can send nothing as narrow as what was asked for. */
-const postVisibility = (mode) =>
-  usableVisibility(wantedVisibility(mode), allowedVisibilities(), "public");
+/** Who can see a new post from this account; null when it can send nothing as narrow as what was asked for. */
+const postVisibility = (account, mode = "post") =>
+  usableVisibility(wantedVisibility(mode), allowedVisibilities(account), "public");
 
 /**
  * Where a reply starts: never wider than the post it answers, and never wider than the account's own
  * setting (as Mastodon's composer does), so someone who keeps their posts to followers doesn't publish a
  * reply to a public post without choosing to.
  */
-function replyStart() {
-  const own = allowedVisibilities().includes(app.current?.visibility)
-    ? app.current.visibility
-    : undefined;
-  return stricterVisibility(app.resolved?.visibility, own);
+function replyStart(account) {
+  const allowed = allowedVisibilities(account);
+  const own = allowed.includes(account?.visibility) ? account.visibility : undefined;
+  return stricterVisibility(replyTarget()?.visibility, own);
 }
 
-const replyValues = () =>
-  replyChoices(app.resolved?.visibility, replyStart(), allowedVisibilities());
+const replyValues = (account) =>
+  replyChoices(replyTarget()?.visibility, replyStart(account), allowedVisibilities(account));
 
 /** Who can see the reply: the choice made for it, else where it starts; null as for a new post. */
-function replyVisibility() {
-  return usableVisibility(wantedVisibility("reply"), replyValues(), replyStart());
+function replyVisibility(account) {
+  return usableVisibility(wantedVisibility("reply"), replyValues(account), replyStart(account));
 }
 
-export const visibilityOf = (mode) => (isReply(mode) ? replyVisibility() : postVisibility(mode));
+/** What a send from this account would use for who sees it (null: nothing allowed is narrow enough). */
+const visibilityFor = (mode, account) =>
+  isReply(mode) ? replyVisibility(account) : postVisibility(account, mode);
+
+/**
+ * What the Post tab says about one account: whether this post goes there and, when it can't, why. An
+ * account is left out when it was switched off, needs connecting again, or can't send who sees the post
+ * as chosen (Bluesky has only public posts): the rest still get it.
+ */
+export function postRow(account) {
+  const draft = app.drafts.post;
+  const off = draft.off[account.actor] === true;
+  const visibility = postVisibility(account);
+  const wanted = wantedVisibility("post");
+  let reason = "";
+  if (account.needsReauth) reason = "Connect it again to post.";
+  else if (!visibility) {
+    reason = `Can’t send “${visibilityLabel(wanted)}”: ${allowedLabel(account)}.`;
+  }
+  return {
+    on: !off && !reason,
+    off,
+    reason,
+    visibility,
+    text: postText(account),
+    own: draft.texts[account.actor] !== undefined,
+  };
+}
+
+const allowedLabel = (account) => {
+  const allowed = allowedVisibilities(account);
+  return `this account’s posts are ${allowed.map((value) => visibilityLabel(value).toLowerCase()).join(" or ")} only`;
+};
+
+/** The accounts the Post tab's post goes to. */
+const postAccounts = () => app.accounts.filter((account) => postRow(account).on);
+
+/** The accounts a composer writes for: the one being replied from, or those a new post goes to. */
+const composerAccounts = (mode) =>
+  mode === "reply" ? [replyAccount()].filter(Boolean) : postAccounts();
 
 /** A verified target is available only in the contextual React composer. */
 export const mentionHandle = (mode) =>
-  mode === "reply" && app.resolved?.author ? app.resolved.mention : "";
+  mode === "reply" && replyTarget()?.author ? replyTarget().mention : "";
 
 export function mentionNote(mode) {
   const handle = mentionHandle(mode);
-  if (!handle || !isReply(mode) || app.current?.type !== "mastodon") return "";
+  if (!handle || !isReply(mode) || replyAccount()?.type !== "mastodon") return "";
   const visibility = visibilityOf(mode);
   if (visibility === "private" || visibility === "direct") {
     return "If missing, the author’s mention is added on send so they can receive this reply.";
@@ -1128,12 +1238,26 @@ export function mentionNote(mode) {
 
 /** The choices of who can see a draft: what the API sends, and for a reply nothing wider than its post. */
 export function visibilityChoices(mode) {
-  const values = isReply(mode) ? replyValues() : allowedVisibilities();
+  if (isReply(mode)) {
+    const values = replyValues(replyAccount());
+    return VISIBILITIES.filter((choice) => values.includes(choice.value));
+  }
+  // A new post offers what any account it goes to can send: the others say they can't (`postRow`).
+  const accounts = mode === "reply" ? [replyAccount()] : app.usable;
+  const values = accounts.flatMap((account) => allowedVisibilities(account));
   return VISIBILITIES.filter((choice) => values.includes(choice.value));
 }
 
-/** Why the composer shows something other than what was asked for, or "" when it shows just that. */
+/** The visibility the select shows: a reply's own; a new post's as chosen, else the widest offered. */
+export function visibilityOf(mode) {
+  if (mode === "reply") return visibilityFor(mode, replyAccount());
+  const choices = visibilityChoices(mode).map((choice) => choice.value);
+  return usableVisibility(wantedVisibility(mode), choices, "public");
+}
+
+/** Why a reply shows something other than what was asked for, or "" when it shows just that. */
 export function visibilityNote(mode) {
+  if (mode !== "reply") return "";
   const wanted = wantedVisibility(mode);
   const shown = visibilityOf(mode);
   if (!wanted || wanted === shown) return "";
@@ -1147,52 +1271,112 @@ export function setVisibility(mode, value) {
   patchDraft(mode, { visibility: value });
 }
 
-/** True when the API of the account in use takes images. */
-export const canAttachImages = () => can(app.current, "images");
+// Images belong to the draft, not to an account, so what may be attached is what every account that takes
+// images takes: the fewest, the smallest and the kinds they all know.
+const imageAccounts = (mode) => composerAccounts(mode).filter((account) => can(account, "images"));
 
-/** What the account's server limits in a post, when it has said (Mastodon-compatible servers do). */
-const limits = () => app.current?.limits;
+/** True when an account this draft goes to takes images (the others get the words only). */
+export const canAttachImages = (mode) => imageAccounts(mode).length > 0;
 
-/** The most images a post holds on the account's server. */
-export const maxImages = () => limits()?.images ?? MAX_IMAGES;
+/** What those accounts' servers limit in an image, as one set of limits. */
+function imageLimits(mode) {
+  const limits = imageAccounts(mode).map((account) => account.limits ?? {});
+  const sizes = limits.map((each) => each.imageBytes).filter(Boolean);
+  const kinds = limits.map((each) => each.mimeTypes).filter(Boolean);
+  return {
+    imageBytes: sizes.length ? Math.min(...sizes) : undefined,
+    mimeTypes: kinds.length
+      ? kinds.reduce((all, each) => all.filter((kind) => each.includes(kind)))
+      : undefined,
+  };
+}
+
+/** The most images a post holds on the accounts it goes to. */
+export const maxImages = (mode) =>
+  Math.min(
+    MAX_IMAGES,
+    ...imageAccounts(mode).map((account) => account.limits?.images ?? MAX_IMAGES),
+  );
+
+function countText(account, text, reply = null, visibility = undefined) {
+  const backend = backendFor(account);
+  const outgoing = backend?.composeText?.(text, reply, visibility) ?? text;
+  // A backend that counts its own way says so; the rest count as Mastodon does.
+  return backend?.count
+    ? backend.count(outgoing)
+    : countCharacters(outgoing, account.limits?.urlLength);
+}
+
+/** How long one account's outgoing text is: `used` characters of its server's `max`. */
+function lengthFor(mode, account) {
+  const words = mode === "post" ? postText(account) : app.drafts[mode].text;
+  const max = account.limits?.characters ?? null;
+  if (!max) return { used: countGraphemes(words.trim()), max };
+  const reply = isReply(mode) ? replyTarget() : null;
+  return { used: countText(account, words, reply, visibilityFor(mode, account)), max };
+}
 
 /**
- * How long the outgoing text is: `used` characters of the server's `max`, counted as the server counts
- * them, or the number of graphemes when the server states no limit.
+ * How long the outgoing text is. For one account, its own count; without one, the account with the least
+ * room left (the one the bar shows, since a new post goes to several).
  */
-export function characters(mode) {
-  const max = limits()?.characters ?? null;
-  const { text } = app.drafts[mode];
-  if (!max) return { used: countGraphemes(text.trim()), max };
-  const reply = isReply(mode) ? app.resolved : null;
-  const outgoing = backendFor(app.current)?.composeText?.(text, reply, visibilityOf(mode)) ?? text;
-  // A backend that counts its own way says so; the rest count as Mastodon does.
-  const count = backendFor(app.current)?.count;
-  return { used: count ? count(outgoing) : countCharacters(outgoing, limits()?.urlLength), max };
+export function characters(mode, account) {
+  if (account) return lengthFor(mode, account);
+  const counts = composerAccounts(mode).map((each) => lengthFor(mode, each));
+  if (!counts.length) return { used: countGraphemes(app.drafts[mode].text.trim()), max: null };
+  const room = (count) => (count.max ? count.max - count.used : Number.POSITIVE_INFINITY);
+  return counts.reduce((least, each) => (room(each) < room(least) ? each : least));
 }
 
-/** Whether a draft is past the server's limit, so sending it would only be refused. */
+/** Whether a draft is past what an account's server takes, so sending it would only be refused. */
 export function overLimit(mode) {
-  const { used, max } = characters(mode);
-  return max ? used > max : false;
+  return composerAccounts(mode).some((account) => {
+    const { used, max } = characters(mode, account);
+    return max ? used > max : false;
+  });
 }
 
-export async function openReply() {
-  if (app.busy || !app.resolved) return;
+// A reply is written for one account and never copied to another, so each account's row keeps its own
+// draft. `drafts.reply` is the one of `replyOwner`; the drafts of the other accounts wait here.
+let replyOwner = null;
+const stashedReplies = new Map();
+
+/** Makes `drafts.reply` the draft of this account's reply: the one it had, else an empty one. */
+function takeReplyDraft(actor) {
+  if (replyOwner === actor) return;
+  if (replyOwner && hasContent(app.drafts.reply)) stashedReplies.set(replyOwner, app.drafts.reply);
+  setDrafts({ ...app.drafts, reply: stashedReplies.get(actor) ?? blankDraft() });
+  stashedReplies.delete(actor);
+  replyOwner = actor;
+  clearImageNote("reply");
+  setRestored("reply", "");
+}
+
+/** Forgets every reply draft: the link they answered is gone. */
+function dropReplyDrafts() {
+  stashedReplies.clear();
+  replyOwner = null;
+}
+
+export async function openReply(actor) {
+  const account = accountOf(actor);
+  if (app.busy || !account || !targetOf(actor)) return;
   clearMessages("reply");
-  app.replyOpen = true;
+  takeReplyDraft(actor);
+  app.replyFor = actor;
   await tick();
   const field = byId("reply-text");
   field?.focus();
   field?.setSelectionRange(field.value.length, field.value.length);
 }
 
-/** Closes the reply form, keeping its draft, and gives focus back to Reply. */
+/** Closes the reply form, keeping its draft, and gives focus back to the Reply it was opened from. */
 export async function closeReply() {
   if (app.busy) return;
-  app.replyOpen = false;
+  const actor = app.replyFor;
+  app.replyFor = null;
   await tick();
-  focusFirst(byId("write-reply"));
+  focusFirst(laneControl(actor, "reply") ?? laneControl(actor, "mention"));
 }
 
 /** Opens the Post tab with `link` added to the text, from a link that isn't a Fediverse post. */
@@ -1203,6 +1387,65 @@ async function writeWithLink(link) {
   const field = byId("post-text");
   field?.focus();
   field?.setSelectionRange(field.value.length, field.value.length);
+}
+
+/** Switches an account on or off for the new post. */
+export function setPostAccount(actor, on) {
+  const off = { ...app.drafts.post.off };
+  if (on) delete off[actor];
+  else off[actor] = true;
+  patchDraft("post", { off });
+}
+
+/** The words the new post has for one account: its own if it writes separately, else the shared ones with its handles. */
+export function postText(account) {
+  const { text, texts, swaps } = app.drafts.post;
+  return texts[account.actor] ?? applySwaps(text, swaps[account.actor]);
+}
+
+/**
+ * Types into one account's box. The shared words follow along in every account that isn't written separately
+ * (the handles this account names differently are put back first); a separate account changes only itself.
+ */
+export function setAccountText(actor, value) {
+  const { texts, swaps } = app.drafts.post;
+  if (texts[actor] !== undefined) patchDraft("post", { texts: { ...texts, [actor]: value } });
+  else patchDraft("post", { text: undoSwaps(value, swaps[actor]) });
+  forgetRestoredIfEmpty("post");
+}
+
+/** Has an account write separately from now on (starting from its words as they are), or share the words again. */
+export function separateText(actor, on) {
+  const { texts } = app.drafts.post;
+  const account = accountOf(actor);
+  if (on && account) patchDraft("post", { texts: { ...texts, [actor]: postText(account) } });
+  else
+    patchDraft("post", {
+      texts: Object.fromEntries(Object.entries(texts).filter(([id]) => id !== actor)),
+    });
+}
+
+/** The handles in the shared words that aren't this account's network's, with what it writes for each instead. */
+export function mentionRows(account) {
+  const { text, texts, swaps } = app.drafts.post;
+  const mentions = backendFor(account)?.mentions;
+  if (!mentions || texts[account.actor] !== undefined) return [];
+  return handlesIn(text)
+    .filter((handle) => !mentions.fits(handle))
+    .map((handle) => ({
+      handle,
+      replacement: swaps[account.actor]?.[handle] ?? "",
+      example: mentions.example,
+    }));
+}
+
+/** Writes `replacement` for a handle in one account's words; empty keeps the handle as it was. */
+export function setSwap(actor, handle, replacement) {
+  const { swaps } = app.drafts.post;
+  const own = { ...swaps[actor] };
+  if (replacement.trim()) own[handle] = replacement.trim();
+  else delete own[handle];
+  patchDraft("post", { swaps: { ...swaps, [actor]: own } });
 }
 
 /** Throws a draft away, with whatever was said about it, and puts the cursor back in the empty box. */
@@ -1266,17 +1509,17 @@ export function addImages(mode, files) {
   const images = picked.filter(isImage);
   const notes = [];
   const usable = images.filter((file) => {
-    const problem = kindProblem(file, limits());
+    const problem = kindProblem(file, imageLimits(mode));
     if (problem) notes.push(problem);
     return !problem;
   });
-  const room = maxImages() - app.drafts[mode].images.length;
+  const room = maxImages(mode) - app.drafts[mode].images.length;
   const added = usable.slice(0, room).map((file) => {
     imageCount += 1;
     return { key: imageCount, file, alt: "" };
   });
   if (added.length) patchDraft(mode, { images: [...app.drafts[mode].images, ...added] });
-  if (usable.length > room) notes.push(`A post holds ${imageCountOf(maxImages())} at most.`);
+  if (usable.length > room) notes.push(`A post holds ${imageCountOf(maxImages(mode))} at most.`);
   if (images.length < picked.length) notes.push("Only images can be added.");
   if (notes.length) void noteImages(mode, notes.join(" "));
   else if (added.length) void noteImages(mode, `${imageCountOf(added.length)} added.`, true);
@@ -1293,11 +1536,12 @@ export async function removeImage(mode, key) {
 export const describeImage = (mode, key, alt) => patchImage(mode, key, { alt });
 
 /** What stands between an image and the server's size limit: null, or what to say and offer. */
-export function oversize(image) {
-  if (!tooLarge(image.file, limits())) return null;
+export function oversize(mode, image) {
+  const limits = imageLimits(mode);
+  if (!tooLarge(image.file, limits)) return null;
   return {
     size: megabytes(image.file.size),
-    max: megabytes(limits().imageBytes),
+    max: megabytes(limits.imageBytes),
     resizable: canResize(image.file) && !image.failed,
     failed: Boolean(image.failed),
   };
@@ -1314,7 +1558,7 @@ const patchImage = (mode, key, patch) => {
 /** Replaces an image that is over the server's limit with a smaller copy of it. */
 export async function shrinkImage(mode, key) {
   const image = app.drafts[mode].images.find((each) => each.key === key);
-  const max = limits()?.imageBytes;
+  const max = imageLimits(mode).imageBytes;
   if (app.busy || !image || image.resizing || !max) return;
   patchImage(mode, key, { resizing: true });
   let patch;
@@ -1331,54 +1575,79 @@ export async function shrinkImage(mode, key) {
   byId(`${mode}-image-${key}-notice`)?.focus();
 }
 
-/** Whether a draft can be sent: it has words or an image, someone to be seen by and no image too large. */
-export const draftReady = (mode) =>
-  !overLimit(mode) &&
-  Boolean(visibilityOf(mode)) &&
-  !(canAttachImages() && app.drafts[mode].images.some((image) => oversize(image))) &&
-  (Boolean(app.drafts[mode].text.trim()) ||
-    (canAttachImages() && app.drafts[mode].images.length > 0));
+/** Whether a draft can be sent: someone to send it from, words or an image for each, nothing over a limit. */
+export function draftReady(mode) {
+  const accounts = composerAccounts(mode);
+  if (!accounts.length || overLimit(mode)) return false;
+  if (accounts.some((account) => !visibilityFor(mode, account))) return false;
+  const draft = app.drafts[mode];
+  const pictured = canAttachImages(mode) && draft.images.length > 0;
+  if (pictured && draft.images.some((image) => oversize(mode, image))) return false;
+  return accounts.every((account) => {
+    const words = mode === "post" ? postText(account) : draft.text;
+    return Boolean(words.trim()) || (pictured && can(account, "images"));
+  });
+}
 
 /** Sends a draft as a reply or a new post. The draft goes, and a reply's form closes, only once sent. */
 export async function sendCompose(mode) {
-  if (app.busy || !app.current || !draftReady(mode)) return;
+  if (app.busy || !draftReady(mode)) return;
   const draft = app.drafts[mode];
-  const { text } = draft;
-  const images = canAttachImages() ? draft.images : [];
-  if (mode === "reply" && !app.resolved) return;
-  const reply = isReply(mode) ? app.resolved : null;
-  const profile = profileComposer(mode) ? app.resolved : null;
+  const reply = isReply(mode) ? replyTarget() : null;
+  const profile = profileComposer(mode) ? replyTarget() : null;
+  const accounts = composerAccounts(mode);
   // The same draft sent again after an unclear answer carries the same key, so it can't post twice.
   const idempotencyKey = draft.key ?? randomString();
   patchDraft(mode, { key: idempotencyKey });
-  const visibility = visibilityOf(mode);
-  const actorId = app.current.actor;
   const labels = ACTIONS[reply ? "reply" : "post"];
+  const sentBy = [];
+  let failure = null;
   let message = "";
   const sent = await runTask(
     mode,
     "",
     async () => {
-      await withSession(actorId, (account, renew) =>
-        backendFor(account).compose(
-          account,
-          {
-            text,
-            language: draft.language,
-            images,
-            reply,
-            profile,
-            idempotencyKey,
-            visibility,
-          },
-          renew,
-        ),
-      );
-      const reach = visibilityLabel(visibility)?.toLowerCase();
-      message =
-        app.current?.actor === actorId
-          ? `${labels.sent} as @${app.current.handle} (${reach}).`
-          : `${labels.noun} sent for the earlier account.`;
+      // Account by account: one that fails doesn't stop the others, and a retry sends only to those left.
+      for (const account of accounts) {
+        const words = mode === "post" ? postText(account) : draft.text;
+        const visibility = visibilityFor(mode, account);
+        try {
+          await withSession(account.actor, (own, renew) =>
+            backendFor(own).compose(
+              own,
+              {
+                text: words,
+                language: draft.language,
+                images: can(account, "images") ? draft.images : [],
+                reply,
+                profile,
+                idempotencyKey,
+                visibility,
+              },
+              renew,
+            ),
+          );
+          sentBy.push({ account, visibility });
+        } catch (error) {
+          if (accounts.length === 1) throw error;
+          failure ??= { account, error };
+        }
+      }
+      const list = sentBy
+        .map(
+          ({ account, visibility }) =>
+            `@${account.handle} (${visibilityLabel(visibility)?.toLowerCase()})`,
+        )
+        .join(", ");
+      message = list ? `${labels.sent} as ${list}.` : "";
+      if (failure) {
+        const { account, error } = failure;
+        // What went through is said with what didn't, so a retry isn't a second post for anyone.
+        if (error instanceof Problem) {
+          error.message = `${message ? `${message} ` : ""}As @${account.handle}: ${error.message}`;
+        }
+        throw error;
+      }
       // A reply's form closes and the message goes to the actions; a post's stays in its own tab.
       return mode === "post" ? message : "";
     },
@@ -1389,18 +1658,31 @@ export async function sendCompose(mode) {
     },
   );
   if (sent) {
-    if (!reply) rememberVisibility(visibility);
+    if (!reply) rememberVisibility(visibilityOf(mode));
+    const actor = app.replyFor;
     setDrafts({ ...app.drafts, [mode]: blankDraft() });
     clearImageNote(mode);
     setRestored(mode, "");
     if (mode === "reply") {
-      app.replyOpen = false;
+      app.replyFor = null;
       setMessage("actions", { status: message });
       // Back to Reply, as Cancel does: the first action is Like, where a second Enter would like the post.
       await tick();
-      if (document.activeElement === document.body) focusFirst(byId("write-reply"));
+      if (document.activeElement === document.body)
+        focusFirst(laneControl(actor, "reply") ?? laneControl(actor, "mention"));
     }
-  } else if (mode === "post" || app.replyOpen) void focusProblem(mode);
+  } else {
+    // The accounts it did reach are switched off, so sending again goes only where it hasn't been.
+    if (mode === "post" && sentBy.length) {
+      patchDraft("post", {
+        off: {
+          ...app.drafts.post.off,
+          ...Object.fromEntries(sentBy.map(({ account }) => [account.actor, true])),
+        },
+      });
+    }
+    if (mode === "post" || app.replyOpen) void focusProblem(mode);
+  }
   void settleFocus();
 }
 
@@ -1425,9 +1707,17 @@ const missingImages = (count) =>
  */
 function restoreSavedDrafts(saved) {
   if (saved.post) {
-    const { text, language, visibility, key } = saved.post;
-    patchDraft("post", { text, language, visibility, key });
-    if (text.trim() || saved.post.images) {
+    const { text, language, visibility, key, off, texts, swaps } = saved.post;
+    patchDraft("post", {
+      text,
+      language,
+      visibility,
+      key,
+      off: Object.fromEntries(off.map((actor) => [actor, true])),
+      texts,
+      swaps,
+    });
+    if (text.trim() || saved.post.images || Object.keys(texts).length) {
       setRestored("post", `Post draft restored.${missingImages(saved.post.images)}`);
     }
   }
@@ -1441,15 +1731,24 @@ function restoreSavedDrafts(saved) {
  */
 function adoptHeldReply() {
   if (!heldReply || !app.resolved) return;
-  if (heldReply.target === app.resolvedFor) {
-    const { text, language, visibility, key } = heldReply;
-    patchDraft("reply", { text, language, visibility, key });
-    if (text.trim() || heldReply.images) {
-      // The form opens, so the draft and what is said about it are in view.
-      app.replyOpen = true;
-      const kind = app.resolved.isActor ? "Post" : "Reply";
-      setRestored("reply", `${kind} draft restored.${missingImages(heldReply.images)}`);
-    }
+  if (heldReply.target !== app.resolvedFor) {
+    heldReply = null;
+    return;
+  }
+  // It opens under the account it was written for, once that account has read the link; the others may
+  // still be loading, so it waits for it.
+  const actor = heldReply.actor ?? app.cardActor;
+  const lane = app.lanes[actor];
+  // A link it couldn't open for that account leaves it held, in storage, for the next visit.
+  if (lane?.status !== "ready") return;
+  const { text, language, visibility, key } = heldReply;
+  replyOwner = actor;
+  patchDraft("reply", { text, language, visibility, key });
+  if (text.trim() || heldReply.images) {
+    // The form opens, so the draft and what is said about it are in view.
+    app.replyFor = actor;
+    const kind = lane.object.isActor ? "Post" : "Reply";
+    setRestored("reply", `${kind} draft restored.${missingImages(heldReply.images)}`);
   }
   heldReply = null;
 }
@@ -1481,17 +1780,18 @@ export function resetData() {
 
 function onStorage(event) {
   if (event.key !== STORE_KEY && event.key !== null) return;
-  const previous = app.current?.actor;
   try {
-    const selected = refresh();
-    if (previous !== selected?.actor || selected?.needsReauth) resetPreview();
-    // No account left (removed in another tab): an open list of accounts has nothing to show.
-    if (!selected && app.accountsOpen) app.accountsOpen = false;
+    refresh();
+    // No account left (removed in another tab): what was open has nothing to show.
+    if (!app.accounts.length) {
+      resetPreview();
+      app.accountsOpen = false;
+    } else if (!firstReady()) resetPreview(true);
   } catch (error) {
     resetPreview();
     app.unsupported = checkSupport();
     if (!app.unsupported) {
-      showProblem(app.current ? "actions" : "auth", error, "Couldn’t read your accounts");
+      showProblem(app.accounts.length ? "actions" : "auth", error, "Couldn’t read your accounts");
     }
   }
 }
@@ -1505,7 +1805,7 @@ async function loadPreview(value) {
   if (!target) return;
   try {
     const object = await previewLink(target.href);
-    if (!app.current && app.targetValue === value) app.preview = object;
+    if (!app.accounts.length && app.targetValue === value) app.preview = object;
   } catch {
     app.preview = null;
   }
@@ -1548,7 +1848,7 @@ async function run() {
   if (params) {
     // With an account already connected the sign-in form lives in the accounts sheet, so a failed
     // return opens it there with the error beside the form.
-    if (app.current) void openAccountsSheet(true);
+    if (app.accounts.length) void openAccountsSheet(true);
     const signedIn = await runTask(
       "auth",
       "",
@@ -1570,15 +1870,15 @@ async function run() {
     }
     app.accountsOpen = false;
   }
-  if (app.targetValue && app.current && !app.current.needsReauth) await findTarget();
-  else if (app.targetValue && !app.current) void loadPreview(app.targetValue);
+  if (app.targetValue && app.usable.length) await findTarget();
+  else if (app.targetValue && !app.accounts.length) void loadPreview(app.targetValue);
   adoptHeldReply();
   draftsReady = true;
   flushDrafts();
   // A `web+reply:` link asks for the composer too; a profile has no post to reply to.
-  if (wantsReply && app.resolved && !app.resolved.isActor) await openReply();
+  if (wantsReply && app.resolved && !app.resolved.isActor) await openReply(app.cardActor);
   // The Android home-screen shortcut: reading the clipboard needs a tap, so only bring Paste forward.
-  if (pasteShortcut && !shared && app.current && !app.current.needsReauth) {
+  if (pasteShortcut && !shared && app.usable.length) {
     await tick();
     byId("paste-link")?.focus();
   }

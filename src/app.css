@@ -1,7 +1,7 @@
 /* FediTap components (see components.md, section Scale). System fonts and colours only; light and dark
    come from color-scheme. Elements are styled first. Classes exist only where an element alone
    cannot do the job: .row .field .actions .byline .list .post .quiet .primary .destructive .button .sheet
-   plus the header and its accounts (see Header) and the composer (see Composer)
+   plus the header (see Header), a lane of one account's actions and the composer (see Composer)
    Two font sizes (1rem, --small), two weights (400, 600), four spaces, one radius, one border, one focus ring. */
 
 /* Tokens */
@@ -448,8 +448,8 @@ button[aria-pressed="true"]:active:not([aria-disabled="true"]) {
   min-block-size: var(--target);
 }
 
-/* Header: the same on every screen. Signed out, the product name as a plain link to the page start.
-   With an account, the accounts (see Accounts), in place of the name.
+/* Header: the same on every screen: the product name as a plain link to the page start, and once an account
+   is connected, Settings at the end (see Settings).
    <header class="row"><a href="./">FediTap</a></header> */
 header.row {
   flex-wrap: nowrap;
@@ -640,68 +640,94 @@ header.row abbr {
   --who-wrap: anywhere;
 }
 
-/* Accounts. The current one leads: circle, username over host, and a caret. The others sit at the end
-   and drop to further lines when text is large.
-   <div class="accounts"><button class="active">…</button><span class="others"><button>…</button></span></div> */
-.accounts {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  min-inline-size: 0;
-  container-type: inline-size;
-}
-.accounts button {
+/* Settings: an icon button at the end of the header. It has no fill, like the sheet's "×"; "!" marks an
+   account that has to connect again. <button class="settings"><svg>…</svg><span class="badge">!</span></button> */
+.settings {
   --fill: transparent;
   --fill-off: transparent;
   --fill-pressed: transparent;
+  position: relative;
   flex: none;
+  margin-inline-start: auto;
+  padding: 0;
+  border-color: transparent;
+}
+button.settings > svg:first-child {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.settings .badge {
+  position: absolute;
+  inset-block-start: 0.25rem;
+  inset-inline-end: 0.25rem;
+  display: grid;
+  place-items: center;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border: 2px solid Canvas;
+  border-radius: 50%;
+  background: var(--danger);
+  color: Canvas;
+  font-size: var(--small);
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Lane: what one account can do with the loaded post, under it, as one fieldset. With several accounts it is
+   marked by a rule on its right only, flush left, and its legend is the account's avatar and name; with
+   one it is unboxed and its legend is read out only. An account to reconnect shows its own error card, so
+   its lane has no box of its own. <fieldset class="lane" data-named><legend class="lane-name">…</legend>…</fieldset> */
+.lane {
+  display: grid;
+  gap: var(--space-1);
+  margin-block-start: var(--space-2);
+}
+.lane[data-named] {
+  padding: 0 var(--space-1) var(--space-1) 0;
+  border: 0;
+  border-inline-end: var(--rule);
+}
+.lane[data-named][data-status="reauth"] {
   padding: 0;
   border: 0;
 }
-.accounts > .active {
-  flex: 1 1 min(9.5rem, 100%);
-  justify-content: flex-start;
-  gap: var(--space-1);
-  min-inline-size: min(9.5rem, 100%);
-  max-inline-size: max-content; /* as wide as its name, so the rest of the line isn't a button */
-  padding-inline-end: var(--space-1);
-}
-.others {
+.lane > legend.lane-name {
+  position: static;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  margin-inline-start: auto;
+  align-items: center;
+  gap: var(--space-1);
+  inline-size: auto;
+  block-size: auto;
+  padding-inline: 0 var(--space-1);
+  overflow: visible;
+  clip-path: none;
 }
-.caret {
+.lane-name .avatar {
+  margin: 0;
+}
+
+/* A new post to several accounts: each account is a lane of its own with its own writing box, and its
+   switch ("Post to this account") on top. <fieldset class="lane" data-named><legend class="lane-name">…</legend>
+   <label class="pick"><input type="checkbox">Post to this account</label><div class="box">…</div></fieldset> */
+.lane label.pick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.lane input[type="checkbox"] {
   flex: none;
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  transform: translateY(-2px) rotate(45deg);
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  margin: 0;
 }
-.accounts [aria-busy="true"] .avatar {
-  animation: pulse 1.2s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .accounts [aria-busy="true"] .avatar {
-    animation: none;
-    box-shadow: 0 0 0 2px var(--accent);
-  }
-}
-/* No fill behind the text: hover and pressed are a ring on the circle, and the current name underlines. */
-.others button:hover:not([aria-disabled="true"]) .avatar {
-  box-shadow: 0 0 0 2px var(--line);
-}
-.others button:active:not([aria-disabled="true"]) .avatar {
-  box-shadow: 0 0 0 2px CanvasText;
-}
-.active:is(:hover, :active):not([aria-disabled="true"]) .who > :first-child {
-  text-decoration: underline;
-}
-.others button[aria-disabled="true"]:not([aria-busy="true"]) {
-  opacity: 0.5;
+.lane [data-over] {
+  color: var(--danger);
+  font-weight: 600;
 }
 
 /* Field: an input with a small button inside its trailing end. The wrapper draws the border (an inset
@@ -1298,4 +1324,17 @@ section:empty {
 }
 .posts + .actions {
   margin-block-start: var(--space-1);
+}
+
+/* In a lane the heading and the buttons under it sit together: the page's spacing between siblings is not wanted. */
+.lane > .group-label {
+  margin-block-start: 0;
+}
+.lane > .group-label + * {
+  margin-block-start: 0;
+}
+
+/* A lane's box is one of several, so it starts shorter than the single post's. */
+.lane .box > textarea {
+  min-block-size: calc(3lh + 2 * var(--space-1));
 }

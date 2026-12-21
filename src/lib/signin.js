@@ -1,4 +1,4 @@
-import { freeColour, selectAccount } from "./accounts.js";
+import { freeColour } from "./accounts.js";
 import { atprotoFlow } from "./atproto/flow.js";
 import { SIGN_IN_KEY } from "./constants.js";
 import { fediverse } from "./fediverse/flow.js";
@@ -81,7 +81,6 @@ export async function completeSignIn(params, onStarted) {
     // Connecting an account again keeps its colour; its photo is whatever the server says now.
     const colour = store.accounts[account.actor]?.colour ?? freeColour(store.accounts);
     store.accounts[account.actor] = { ...account, colour };
-    selectAccount(store, account.actor);
     saveStore(store);
   });
 }

@@ -24,7 +24,7 @@ export function readStore() {
   } catch {
     throw new StoreError("blocked");
   }
-  if (raw === null) return { accounts: {}, clients: {}, selectedActorId: null };
+  if (raw === null) return { accounts: {}, clients: {} };
   try {
     const store = JSON.parse(raw);
     if (store?.accounts && typeof store.accounts === "object" && !Array.isArray(store.accounts)) {
@@ -104,19 +104,33 @@ async function refreshAccount(store, account) {
 
 /**
  * Runs a task as one account with a fresh token. `backendFor` says which backend an account uses
- * and whether its saved addresses are still sound. The task gets the account and a `renew`
- * function that refreshes the token again (after a 401).
+ * and whether its saved addresses are still sound. The task gets its own copy of the account and a
+ * `renew` function that refreshes the token again (after a 401) and updates that copy.
+ *
+ * The lock is held only to read the saved token, to renew it when it is due and to renew it on demand:
+ * the task itself runs outside it, so tasks of several accounts (a link opened as each of them) run at
+ * the same time instead of one after another. A renewal finds a token that another task or tab renewed
+ * meanwhile and adopts it, so a refresh token is never spent twice.
  */
-export function withAccount(actorId, backendFor, task) {
-  return useStore(async (store) => {
-    const account = store.accounts[actorId];
-    if (!account) throw new Error("That account was removed. Choose another.");
-    if (account.needsReauth) throw sessionEnded(account);
+export async function withAccount(actorId, backendFor, task) {
+  const account = await useStore(async (store) => {
+    const saved = store.accounts[actorId];
+    if (!saved) throw new Error("That account was removed.");
+    if (saved.needsReauth) throw sessionEnded(saved);
     const origin = httpsUrl(actorId)?.origin;
-    if (!backendFor(account)?.valid(account, origin)) requireReconnect(store, account);
-    if (account.expires <= Date.now() / 1000 + 60) {
-      await refreshAccount(store, account);
+    if (!backendFor(saved)?.valid(saved, origin)) requireReconnect(store, saved);
+    if (saved.expires <= Date.now() / 1000 + 60) {
+      await refreshAccount(store, saved);
     }
-    return task(account, () => refreshAccount(store, account));
+    return { ...saved };
   });
+  const renew = () =>
+    useStore(async (store) => {
+      const saved = store.accounts[actorId];
+      if (!saved) throw new Error("That account was removed.");
+      if (saved.needsReauth) throw sessionEnded(saved);
+      if (saved.token === account.token) await refreshAccount(store, saved);
+      Object.assign(account, saved);
+    });
+  return task(account, renew);
 }

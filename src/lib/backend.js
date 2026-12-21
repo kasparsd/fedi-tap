@@ -18,6 +18,8 @@ import { linkNotFound } from "./problem.js";
 //                                                      wider than the post it answers
 //   composeText(text, reply, visibility)          -> outgoing plain text for the character counter
 //   count(text)                                   -> how long a post is for the counter, when not counted as Mastodon does
+//   mentions                                        -> { fits(handle), example }: which handles are written for this network
+//                                                      (a new post to several accounts swaps the others); none: all fit
 //   can                                             -> { bookmark, images }: what the API offers beyond the basics
 //   visibilities(account)                           -> who can see a new post, of public, unlisted, private, direct
 //   undo(account, sent, renew)                      -> void

@@ -117,7 +117,7 @@ test("a tap on the backdrop closes an idle sheet, and the page behind doesn't sc
   await expect(sheet).toHaveCSS("overscroll-behavior-y", "contain");
   await page.mouse.click(195, 20);
   await expect(sheet).toHaveJSProperty("open", false);
-  await expect(page.locator("#account-active")).toBeFocused();
+  await expect(page.locator("#account-settings")).toBeFocused();
 });
 
 test("a page framed by another page draws nothing to tap", async ({ page, baseURL }) => {

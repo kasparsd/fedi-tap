@@ -42,7 +42,9 @@ test("the built page works under its Content Security Policy", async ({ page }) 
 
   await signIn(page, "alice");
   // The account's own photo is the one remote image the policy has to let through.
-  await expect(page.locator("#account-active img")).toBeVisible();
+  await openAccounts(page);
+  await expect(page.locator("#account-list .avatar img")).toBeVisible();
+  await page.click("#sheet-done");
   // Hostile server markup is parsed into an inert document without a Trusted Types violation. The browser
   // may report the markup's own inline handlers (onload, onerror) as blocked while parsing it (some
   // versions do, some don't), though nothing runs there; those reports are allowed here and nothing else is.

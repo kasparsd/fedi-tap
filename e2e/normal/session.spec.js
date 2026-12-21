@@ -25,10 +25,13 @@ test("an expired session keeps the reply draft, and it returns after signing in"
   await page.click("#reply-send");
 
   // The session-ended card takes the post's place; the draft waits for the return.
-  await expect(page.locator("#reauth")).toBeVisible();
+  await expect(page.locator("[data-reauth]")).toBeVisible();
   await expect(problem(page, "reply")).toHaveCount(0);
 
-  await Promise.all([page.waitForURL(/oauth\/authorize/), page.click("#reauth-sign-in")]);
+  await Promise.all([
+    page.waitForURL(/oauth\/authorize/),
+    page.click("[data-reauth] [data-action=reconnect]"),
+  ]);
   await page.selectOption("select[name=user]", "erin");
   await Promise.all([
     page.waitForURL((url) => url.pathname === "/" && !url.search.includes("code=")),
@@ -47,11 +50,14 @@ test("an expired session keeps a post draft too, and it returns after signing in
   await page.fill("#post-text", "A post draft");
   await page.waitForTimeout(1500);
   await page.click("#post-send");
-  await expect(page.locator("#reauth")).toBeVisible();
+  await expect(page.locator("[data-reauth]")).toBeVisible();
   // The draft stays in its tab, and the card above both tabs reconnects.
   await expect(page.locator("#post-text")).toHaveValue("A post draft");
   await expect(problem(page, "post")).toHaveCount(0);
-  await Promise.all([page.waitForURL(/oauth\/authorize/), page.click("#reauth-sign-in")]);
+  await Promise.all([
+    page.waitForURL(/oauth\/authorize/),
+    page.click("[data-reauth] [data-action=reconnect]"),
+  ]);
   await page.selectOption("select[name=user]", "erin");
   await Promise.all([
     page.waitForURL((url) => url.pathname === "/" && !url.search.includes("code=")),
@@ -67,8 +73,8 @@ test("opening a link with an expired session asks to sign in again", async ({ pa
   await page.waitForTimeout(1500);
   await page.fill("#post-url", mockUrl(page, "/notes/3"));
   await page.click("#open-link");
-  await expect(page.locator("#reauth")).toBeVisible();
-  await expect(page.locator("#reauth-text")).toContainText("@erin@localhost");
+  await expect(page.locator("[data-reauth]")).toBeVisible();
+  await expect(page.locator("[data-reauth] [role=alert]")).toContainText("@erin@localhost");
   await expect(page.locator("#lookup")).toBeVisible();
   await expect(page.locator("#open-link")).not.toHaveClass(/primary/);
   await expect(page.locator("#target-card")).toHaveCount(0);

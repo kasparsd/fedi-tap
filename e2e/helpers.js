@@ -68,23 +68,20 @@ export const action = (page, name) => page.locator(`button[data-action="${name.t
 export const problem = (page, slot) =>
   page.locator(`#${slot === "auth" ? "error" : `${slot}-error`} [role="alert"]`);
 
-/** The header's button for the account in use, named "user@host, accounts". */
-export const expectCurrent = (page, user) =>
-  expect(page.locator("#account-active")).toHaveAccessibleName(
-    new RegExp(`^${user}@[^,]+(, needs reconnecting)?, accounts$`),
-  );
+/** An account's row of actions under the loaded post, found by its user name (`alice` of alice@host). */
+export const lane = (page, user) => page.locator(`[data-lane$="/users/${user}"]`);
 
-/** A header circle for another account. */
-export const circle = (page, user) =>
-  page.locator("header").getByRole("button", { name: new RegExp(`^Switch to ${user}@`) });
+/** One action of one account: `action(page, "Like")` is any account's; `laneAction` is that account's. */
+export const laneAction = (page, user, name) =>
+  lane(page, user).locator(`button[data-action="${name.toLowerCase()}"]`);
 
-/** Opens the Accounts sheet from the header's current account. */
+/** Opens the Settings dialog, where the accounts are listed, added and removed. */
 export async function openAccounts(page) {
-  await page.click("#account-active");
+  await page.click("#account-settings");
   await expect(page.locator("#accounts-sheet")).toHaveJSProperty("open", true);
 }
 
-/** Adds another mock account from inside the Accounts sheet, which makes it the current one. */
+/** Adds another mock account from inside the Settings dialog. */
 export async function addAccount(page, user) {
   await openAccounts(page);
   await page.fill("#account-input", profileLink(page, user));
@@ -95,5 +92,20 @@ export async function addAccount(page, user) {
     page.waitForURL((url) => url.origin === origin && url.pathname === "/"),
     page.click("button[value=approve]"),
   ]);
-  await expectCurrent(page, user);
+  await expectConnected(page, user);
+  await expect(page.locator("#post-url")).toBeVisible();
 }
+
+/** The account (by user name) is saved in this browser: the page saves it as it returns from the server. */
+export const expectConnected = (page, user) =>
+  page.waitForFunction(
+    (name) =>
+      Object.keys(localStorage).some(
+        (key) =>
+          key.startsWith("feditap.accounts") &&
+          Object.keys(JSON.parse(localStorage.getItem(key)).accounts).some((id) =>
+            id.endsWith(`/users/${name}`),
+          ),
+      ),
+    user,
+  );
