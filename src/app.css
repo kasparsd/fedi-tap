@@ -716,9 +716,11 @@ button.settings > svg:first-child {
   margin: 0;
 }
 
-/* A new post to several accounts: each account is a lane of its own with its own writing box, and its
-   switch ("Post to this account") on top. <fieldset class="lane" data-named><legend class="lane-name">…</legend>
-   <label class="pick"><input type="checkbox">Post to this account</label><div class="box">…</div></fieldset> */
+/* A new post to several accounts: an account's lane there is boxed all round (not only the right rule of an
+   action lane), with a preview of what it will post, its count and, when something needs fixing, a "!" flag
+   by its name and a line saying what.
+   <fieldset class="lane post-lane" data-named><legend class="lane-name">…<span class="flag">!</span></legend>
+   <p class="post-preview">…<mark>@handle</mark></p><p class="issue"><span class="flag">!</span>Why</p></fieldset> */
 .lane label.pick {
   display: flex;
   align-items: center;
@@ -733,6 +735,45 @@ button.settings > svg:first-child {
 .lane [data-over] {
   color: var(--danger);
   font-weight: 600;
+}
+.lane.post-lane[data-named] {
+  padding: 0 var(--space-1) var(--space-1);
+  border: var(--rule);
+  border-radius: var(--radius);
+}
+.post-lane > legend.lane-name {
+  padding-inline: var(--space-1);
+}
+.flag {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border: 2px solid var(--warning);
+  border-radius: 50%;
+  color: var(--warning);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.post-preview {
+  padding: var(--space-1);
+  border-radius: var(--radius);
+  background: var(--fill);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.post-preview mark {
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--warning) 30%, Canvas);
+  color: inherit;
+}
+.issue {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  font-size: var(--small);
 }
 
 /* Field: an input with a small button inside its trailing end. The wrapper draws the border (an inset

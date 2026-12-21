@@ -9,6 +9,7 @@
   import { tick } from "svelte";
   import { initials } from "../lib/accounts.js";
   import { can } from "../lib/backend.js";
+  import { splitHandles } from "../lib/handles.js";
   import { languageOptions, leadsWithMention, megabytes, pastedImages, toggleMention } from "../lib/compose.js";
   import {
     addImages,
@@ -26,6 +27,7 @@
     mentionNote,
     mentionRows,
     onComposeInput,
+    accountIssues,
     accountOver,
     overAccounts,
     overLimit,
@@ -310,7 +312,8 @@
       {#each app.accounts as account, index (account.actor)}
         {@const row = postRow(account)}
         {@const swaps = mentionRows(account)}
-        <fieldset class="lane" data-named data-account={account.actor} data-on={row.on ? "" : undefined}>
+        {@const issues = accountIssues(account)}
+        <fieldset class="lane post-lane" data-named data-account={account.actor} data-on={row.on ? "" : undefined}>
           <legend class="lane-name">
             <label class="pick">
               <input
@@ -323,13 +326,11 @@
               <Avatar {account} letters={letters[index]} />
               <AccountName handle={account.handle} />
             </label>
+            {#if issues.length}<span class="flag" role="img" aria-label="Needs attention">!</span>{/if}
           </legend>
           {#if row.reason}
             <p class="notice" data-tone="warning">{row.reason}</p>
           {:else if row.on}
-            <p id="post-count-{index}" class="quiet" data-over={accountOver(account) ? "" : undefined}>
-              {lengthOf(account)}{row.own ? " · customized" : ""}
-            </p>
             {#if row.own}
               <div class="box">
                 <textarea
@@ -340,10 +341,18 @@
                   oninput={(event) => setAccountText(account.actor, event.currentTarget.value)}
                 ></textarea>
               </div>
+            {:else}
+              <!-- What this account will post: the shared words with its handles, the ones still to choose marked. -->
+              <p class="post-preview" aria-label="Preview for @{account.handle}">
+                {#each splitHandles(row.text) as piece}{#if piece.handle && swaps.some((swap) => swap.handle === piece.text && !swap.replacement)}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}
+              </p>
             {/if}
+            <p id="post-count-{index}" class="quiet" data-over={accountOver(account) ? "" : undefined}>
+              {lengthOf(account)}{row.own ? " · customized" : ""}
+            </p>
             {#each swaps as swap (swap.handle)}
-              <div class="setting">
-                <label for="swap-{index}-{swap.handle}">Use instead of {swap.handle}</label>
+              <div class="setting" data-unresolved={swap.replacement ? undefined : ""}>
+                <label for="swap-{index}-{swap.handle}">Who is {swap.handle} here?</label>
                 <input
                   id="swap-{index}-{swap.handle}"
                   type="text"
@@ -355,6 +364,9 @@
                   oninput={(event) => setSwap(account.actor, swap.handle, event.currentTarget.value)}
                 >
               </div>
+            {/each}
+            {#each issues as issue}
+              <p class="issue"><span class="flag" aria-hidden="true">!</span>{issue}</p>
             {/each}
             {#if images.length && !takesImagesFor(account)}<p class="quiet">Words only: no image upload.</p>{/if}
             <div class="row">

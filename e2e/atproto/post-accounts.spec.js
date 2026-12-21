@@ -31,10 +31,14 @@ test.describe("post to several accounts", () => {
     const bluesky = lane(page, "alice.test");
     const fediverse = lane(page, "app.feditap-e2e.dev");
     await page.locator("#post-text").fill("Thanks @dana@social.example!");
-    await expect(fediverse.getByLabel(/Use instead of/)).toHaveCount(0);
-    await bluesky.getByLabel("Use instead of @dana@social.example").fill("@dana.bsky.social");
-    await bluesky.getByRole("button", { name: "Customize for this account" }).click();
-    await expect(bluesky.locator("textarea")).toHaveValue("Thanks @dana.bsky.social!");
+    await expect(fediverse.getByLabel(/Who is/)).toHaveCount(0);
+    await bluesky.getByLabel("Who is @dana@social.example here?").fill("@dana.bsky.social");
+    await expect(bluesky.getByLabel("Preview for @alice.test")).toHaveText(
+      "Thanks @dana.bsky.social!",
+    );
+    await expect(fediverse.getByLabel("Preview for @alice")).toHaveText(
+      "Thanks @dana@social.example!",
+    );
     await expect(page.locator("#post-text")).toHaveValue("Thanks @dana@social.example!");
   });
 
@@ -59,5 +63,19 @@ test.describe("post to several accounts", () => {
     await bluesky.locator("textarea").fill("short");
     await expect(page.getByText(/Over the limit for/)).toHaveCount(0);
     await expect(page.locator("#post-send")).toBeEnabled();
+  });
+
+  test("an account is flagged while a handle of another network has no counterpart", async ({
+    page,
+  }) => {
+    const bluesky = lane(page, "alice.test");
+    await page.locator("#post-text").fill("Thanks @dana@social.example!");
+    await expect(bluesky.getByRole("img", { name: "Needs attention" })).toBeVisible();
+    await expect(bluesky.locator(".issue")).toContainText("@dana@social.example");
+    await expect(
+      lane(page, "app.feditap-e2e.dev").getByRole("img", { name: "Needs attention" }),
+    ).toHaveCount(0);
+    await bluesky.getByLabel("Who is @dana@social.example here?").fill("@dana.bsky.social");
+    await expect(bluesky.getByRole("img", { name: "Needs attention" })).toHaveCount(0);
   });
 });

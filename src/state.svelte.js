@@ -1340,6 +1340,21 @@ export function accountOver(account) {
   return max ? used > max : false;
 }
 
+/**
+ * What is wrong with the post for one account it goes to, as sentences: words past its limit, and handles of
+ * another network nobody has said who they are here. Nothing for an account the post doesn't go to.
+ */
+export function accountIssues(account) {
+  if (!postRow(account).on) return [];
+  const issues = [];
+  const { used, max } = lengthFor("post", account);
+  if (max && used > max) issues.push(`${used - max} over the limit of ${max}.`);
+  for (const row of mentionRows(account)) {
+    if (!row.replacement) issues.push(`${row.handle} isn’t a handle on this network yet.`);
+  }
+  return issues;
+}
+
 /** The accounts the new post goes to whose server takes fewer characters than it has. */
 export const overAccounts = (mode) =>
   composerAccounts(mode).filter((account) => accountOver(account));
