@@ -102,7 +102,7 @@ With the Share sheet, photos and several accounts, FediTap edges toward a Buffer
 - **Results per account.** After Post, a list of the accounts with Posted (and View post) or Failed with Retry. A partial failure keeps the draft for the accounts that failed, and only for them.
 - **Replies come from one account**, the one that sees the post; a reply is a conversation, not a broadcast.
 - **Scheduling is later, and only where the server does it.** There is no FediTap backend and iOS can't promise to wake an app at a set time, so the app will never hold a queue of its own. Mastodon-API servers keep scheduled posts themselves (`scheduled_at`); a later version may offer Schedule for those accounts and list what is scheduled on the server. It is not in 1.0, and the mocks mark it as later.
-- **The app's structure doesn't change for it.** No accounts-per-column layout, no queue tab. The app keeps Open a link and Post (tabs on iPhone, a sidebar on iPad and Mac), with Accounts and Settings, plus a short **Recent** list of what you posted and did from this device, so the results above have somewhere to live after the sheet closes.
+- **The app's structure doesn't change for it.** No accounts-per-column layout, no queue tab. The app has Open a link and Recent (tabs on iPhone, a sidebar on iPad and Mac) and Settings, with writing a post as a compose button in the toolbar, plus a short **Recent** list of what you posted and did from this device, so the results above have somewhere to live after the sheet closes.
 
 ### Decided while building the mocks
 
@@ -113,6 +113,23 @@ With the Share sheet, photos and several accounts, FediTap edges toward a Buffer
 - **No notifications in 1.0.** A post left in the outbox is finished on the next launch and listed in Recent. Asking for notification permission just for that isn't worth it.
 - **Shortcuts actions ship in 1.0** (they are cheap with App Intents) but are not part of onboarding. Handoff of a draft ships if it stays a small `NSUserActivity`; it is cut first if time is short.
 - **To verify on device:** whether the iOS Share extension can open the app; how Safari on iPhone and iPad shows an extension's per-tab icon; whether a content script can take over `web+` link clicks in Safari (it has no `registerProtocolHandler`).
+
+### Platform conventions (from the HIG review, 2026-12-21)
+
+[The HIG review](../research/native-hig-review.md) found the structure native and about a dozen non-standard choices. Decided:
+
+- **Compose is an action, not a tab.** iPhone tabs: Open, Recent, Settings. Writing a post is a compose button in the toolbar, ⌘N, the Control Center control and Shortcuts.
+- **No toasts and no Undo button.** Like, Repost, Bookmark and Follow are toggles: pressing again undoes. Confirmation is the filled symbol and tint, a haptic, a "Liked as @mira" caption under the actions and a VoiceOver announcement. Failures show inline with Retry. A sent post has no Undo Send; the results list is the confirmation and Delete lives in Recent.
+- **Sheets follow the standard placement:** Close (xmark) or Cancel leading, Done or Post trailing, Post as the prominent button.
+- **The account is chosen from an avatar menu in the toolbar** (a `Menu` with a `Picker`); acting as another account is a context menu with one toggle per account.
+- **Action buttons are labelled in the Share card** and icon-only where posts are listed in the app.
+- **Title Case** for buttons, titles, menu items and tabs; sentence case for descriptions and footers, as Apple's own apps do.
+- **The Share extension keeps its own SwiftUI card**, laid out like the system composition view when writing.
+- **Signed out, the card still shows the public post**, fetched from its own server without a token, with the actions disabled and one Connect an Account row.
+- **Settings:** a standard Settings scene with panes on the Mac (General, Accounts, Safari, About); the last sidebar item on iPad; a tab on iPhone.
+- **Onboarding is two steps:** connect an account, then turn on FediTap in the Share sheet with a Try It button. No feature tour.
+- **The Share card uses the medium detent** if the extension can ask for it, large for writing; otherwise full height without a grabber.
+- **To verify on device:** whether `ASWebAuthenticationSession` works inside the Share extension on iOS 26 and macOS 26. If it does, the extension connects in place and the detour through the app goes away.
 
 ### Owner decisions (2026-12-21)
 
