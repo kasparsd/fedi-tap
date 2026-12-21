@@ -128,6 +128,7 @@ With the Share sheet, photos and several accounts, FediTap edges toward a Buffer
 - **Settings:** a standard Settings scene with panes on the Mac (General, Accounts, Safari, About); the last sidebar item on iPad; a tab on iPhone.
 - **Onboarding is two steps:** connect an account, then turn on FediTap in the Share sheet with a Try It button. No feature tour.
 - **The Share card uses the medium detent** if the extension can ask for it, large for writing; otherwise full height without a grabber.
+- **System colours only.** Every colour is a semantic system colour (label, secondary label, grouped backgrounds, separators, fills, the accent and red for destructive actions and errors), so light, dark, Increase Contrast and the person's accent setting on the Mac work for free. Actions are plain buttons in the accent colour; their on state is the filled symbol and the changed label, not a coloured background. One prominent button per screen at most. Avatars without a photo are grey monograms. No per-action, per-person or status colours (no pink likes, green success or orange warnings).
 - **To verify on device:** whether `ASWebAuthenticationSession` works inside the Share extension on iOS 26 and macOS 26. If it does, the extension connects in place and the detour through the app goes away.
 
 ### Owner decisions (2026-12-21)
