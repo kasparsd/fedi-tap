@@ -13,14 +13,14 @@ export default {
   steps: [
     {
       id: "empty",
-      title: "Post tab",
+      title: "New Post sheet",
       set: (w) => inApp(w, "post"),
       next: "Write something",
       advanceWhen: (w) => w.appDraft.text.length > 0,
       notes: [
-        "UX: Longer writing happens here; it is the same composer as the Share card, with the same From row, counter and options.",
-        "UX: The tab bar floats over the content; Post is in the navigation bar, not the keyboard toolbar, so it can’t be missed.",
-        "SwiftUI: the composer is one `ComposerView(draft:)` in the shared UI target.",
+        "UX: New Post is an action, not a tab (HIG Tab bars: not “to provide actions”): the glass square.and.pencil button in the Open and Recent toolbars, ⌘N, the Control Center control and the Shortcuts action. It presents the composer as a full-height sheet, with no grabber.",
+        "UX: Longer writing happens here; it is the same composer as the Share card, with the same From row, keyboard bar and options.",
+        "SwiftUI: `ToolbarItem(placement: .primaryAction) { Button(\"New Post\", systemImage: \"square.and.pencil\") … }` with `.keyboardShortcut(\"n\")`; the composer is one `ComposerView(draft:)` in the shared UI target.",
       ],
     },
     {
@@ -32,8 +32,8 @@ export default {
       },
       next: "Tap Post",
       advanceTo: "posted",
-      advanceWhen: (w) => !!w.ui.toast?.text.startsWith("Posted"),
-      notes: ["UX: The counter is quiet until near the limit. The drafts button (tray) is always one tap away."],
+      advanceWhen: (w) => w.ui.app.sheet === null && w.outbox.length > 0,
+      notes: ["UX: The characters left sit in the keyboard bar, quiet until near the limit. Cancel with text asks Delete Draft / Save Draft / Cancel; saved drafts show a tray button in the toolbar."],
     },
     {
       id: "new-post",
@@ -44,9 +44,9 @@ export default {
         w.ui.mac.menu = "file";
       },
       next: "Choose New Post (⌘N)",
-      advanceWhen: (w) => w.ui.app.tab === "post",
+      advanceWhen: (w) => w.ui.app.sheet === "compose",
       notes: [
-        "UX: File › New Post ⌘N and File › Post ⌘↩ are the keyboard route; the sidebar’s Post and the toolbar button do the same. The menu bar is part of the Mac app, so every command is discoverable and gets a shortcut.",
+        "UX: File › New Post ⌘N and File › Post ⌘↩ are the keyboard route; the toolbar button does the same. The Post menu has Like, Repost, Bookmark, Follow and Reply with shortcuts, because every toolbar or card action must also be a command. The menu bar is part of the Mac app, so every command is discoverable.",
         "SwiftUI: `.commands { CommandGroup(replacing: .newItem) { Button(\"New Post\") { … }.keyboardShortcut(\"n\") } }`.",
       ],
     },
@@ -59,13 +59,13 @@ export default {
         w.ui.host = "safari";
         w.ui.hostTarget = "article";
         w.ui.shareTarget = "article";
-        w.ui.app.tab = "post";
+        w.ui.app.tab = "open";
         w.ui.dragging = true;
       },
       next: "Drop the link on the composer (drag the address, or press Enter on it)",
       advanceWhen: (w) => w.appDraft.mode === "link",
       notes: [
-        "UX: In Split View, drag the page’s address from Safari onto the Post tab and the composer opens with the link as a card, the way Write a post with this link does in the Share card.",
+        "UX: In Split View, drag the page’s address from Safari onto the FediTap window and the New Post sheet opens with the link as a card, the way Write a Post with This Link does in the Share card.",
         "SwiftUI: `.dropDestination(for: URL.self)` on the composer; the same handler serves a drop on the Mac window and on the app’s Dock icon.",
         "UX: Keyboard: ⌘N new post, ⌘↩ post. Holding ⌘ lists them (the shortcut overlay).",
       ],
@@ -79,7 +79,7 @@ export default {
         w.ui.host = "safari";
         w.ui.hostTarget = "article";
         w.ui.shareTarget = "article";
-        w.ui.app.tab = "post";
+        w.ui.app.tab = "open";
         w.dropLink("article");
       },
       next: "Write a line, then Post (⌘↩)",
@@ -90,7 +90,7 @@ export default {
       title: "Keyboard shortcuts",
       devices: ["ipad"],
       set: (w) => {
-        inApp(w, "post");
+        inApp(w, "open");
         w.ui.shortcuts = true;
       },
       next: "(hold ⌘ to see them)",
@@ -107,9 +107,9 @@ export default {
           { id: "i2", hue: 25, scene: "food", alt: "" },
         ];
       },
-      next: "Describe the second image, then Post",
+      next: "Tap ALT on the second picture, then Post",
       notes: [
-        "UX: Up to four images; the Add photo row says “4 of 4 images” and disables itself at the limit.",
+        "UX: Up to four pictures in the strip; the photo button in the bar disables itself at the limit. Each has an ALT badge and an x; the description opens on its own screen.",
         "SwiftUI: `PhotosPicker(selection:maxSelectionCount: 4, matching: .images)`.",
       ],
     },
@@ -117,7 +117,7 @@ export default {
       id: "drafts",
       title: "Drafts",
       set: (w) => {
-        inApp(w, "post");
+        inApp(w, "open");
         w.drafts = [
           { ...w.appDraft, id: "d1", text: "Notes for the Saturday market stall…", updated: "Yesterday" },
           { ...w.appDraft, id: "d2", text: "@priya@social.example this is worth a read:", updated: "2 days ago" },
@@ -136,11 +136,12 @@ export default {
       set: (w) => {
         inApp(w, "open");
         w.outbox = [{ id: "o1", text: "Slow software is a feature. Here is a short list of apps that wait for me…", accountId: "mira", time: "now" }];
-        w.ui.toast = { id: "t", text: `Posted as ${w.full(w.account("mira") ?? null)}` };
+        w.ui.app.tab = "recent";
+        w.ui.app.main = "recent";
       },
       next: "(Recent keeps what you did)",
       notes: [
-        "UX: Posting clears the composer, shows a status, and the post shows in Recent on the Open tab so there is somewhere to find it later.",
+        "UX: Posting closes the sheet, clears the draft and the post shows in Recent (its own tab and sidebar item), so there is somewhere to find it later. No toast and no Undo Send: the list is the confirmation, a success haptic is the moment, and deleting happens in Recent or on the server.",
       ],
     },
     {

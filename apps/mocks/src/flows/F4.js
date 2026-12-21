@@ -34,9 +34,9 @@ export default {
       next: "Type your reply",
       advanceWhen: (w) => w.extDraft.text.trim().length > "@noor@pixel.example".length + 3,
       notes: [
-        "UX: “Replying as @mira@social.example”, no From row: a reply comes from the one account that can see the post.",
-        "UX: The author’s handle is prefilled; the original post is quoted above for context.",
-        "SwiftUI: `TextEditor` with `.focused($focus)`; sheet `presentationDetents([.large])` so the keyboard doesn’t cover Post.",
+        "UX: Like Mail and Messages: the editor first, the keyboard up (it is drawn, so the space is judged honestly) and the secondary controls in the bar above it: photos, who can see it, language and the characters left. Cancel leading, Post trailing and prominent; no From row for a reply (it comes from the one account that can see the post; the rule lives in the plan, not on screen).",
+        "UX: “Reply to Noor Haddad” heads the sheet with the original post collapsed to three lines. The author’s handle is prefilled.",
+        "SwiftUI: `TextEditor` with `.focused($focus)`; `ToolbarItemGroup(placement: .keyboard)` for the bar; sheet `presentationDetents([.large])` with `.presentationDragIndicator(.hidden)`. On iPad and Mac the same bar sits at the bottom of the sheet (there is no on-screen keyboard).",
       ],
     },
     {
@@ -49,11 +49,11 @@ export default {
       },
       next: "Tap Post",
       advanceTo: "replied",
-      advanceWhen: (w) => !!w.ui.toast?.text.startsWith("Replied"),
+      advanceWhen: (w) => !!w.ui.status?.text.startsWith("Replied"),
       notes: [
-        "UX: The counter (“n of 500”) turns orange near the limit and red past it; Post is disabled when over.",
-        "UX: Visibility and language default from Settings (F14); changing them affects this post only.",
-        "SwiftUI: `Picker(…).pickerStyle(.menu)`; a `Menu` on the Mac. The counter is a `Text` bound to `text.count`.",
+        "UX: The counter in the bar counts down the characters left, orange near the limit and red past it (with the strictest server named when several accounts post); Post is disabled when over. Crossing a threshold is announced to VoiceOver.",
+        "UX: Visibility (globe, lock.open, lock, at) and language are menus in the bar, with a checkmark on the choice; language lists recents first and “More Languages…” for the rest. They default from Settings (F14); changing them affects this post only.",
+        "SwiftUI: `Menu { Picker(\"Who Can See It\", selection:) { … } } label: { Label(…) }`; for a long language list `.pickerStyle(.navigationLink)` with search. The counter is a `Text` bound to `text.count`.",
         "UX: Decided: the counter follows each server’s rules. On Mastodon-API servers a link counts as 23 characters and a mention counts only its user name, as Mastodon does; elsewhere every character counts. FediTapKit ports the rule.",
       ],
     },
@@ -80,7 +80,7 @@ export default {
       },
       next: "Tap Post again when you’re ready",
       notes: [
-        "UX: The text stays; the error says what happened and what is safe (“Your post is kept.”). No alert dialog, no lost words.",
+        "UX: The text stays; the error says what happened and what is safe (“Your post is kept.”). No alert dialog, no lost words. Cancel with text asks Delete Draft / Save Draft / Cancel (a confirmation dialog), never discards silently.",
         "UX: If the person closes the sheet, the text goes to the shared outbox and the app lists it in Recent.",
         "SwiftUI: inline error `Label`, announced with `AccessibilityNotification.Announcement`.",
       ],
@@ -90,12 +90,12 @@ export default {
       title: "Replied",
       set: (w) => {
         inExtension(w, "post");
-        w.ui.toast = { id: "r", text: `Replied as ${w.full(w.active)}` };
+        w.ui.status = { id: "r", text: `Replied as ${w.full(w.active)}` };
       },
-      next: "Tap Done",
+      next: "Tap Close (x)",
       advanceWhen: (w) => w.ui.share === null,
       notes: [
-        "UX: Back at the post with a status. Replies can’t be undone from here; the server owns them (delete in the server’s own app).",
+        "UX: Back at the post with a caption under the actions (“Replied as @mira@social.example”), a success haptic and a VoiceOver announcement; there is no toast. Replies can’t be undone from here; the server owns them (delete in the server’s own app).",
         "Q: Offer “View reply” opening the server’s page in Safari?",
       ],
     },

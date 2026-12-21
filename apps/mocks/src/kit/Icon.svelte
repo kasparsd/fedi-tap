@@ -1,16 +1,18 @@
 <script>
   // SF Symbols stand-ins (the real symbols aren't redistributable): `name` is the SF Symbol it
-  // draws, so the SwiftUI counterpart is `Image(systemName: name)`.
+  // draws, so the SwiftUI counterpart is `Image(systemName: name)`. Every key below must exist in SF Symbols 7
+  // (check in the SF Symbols app before adding one); an unknown name logs an error that `npm run screenshots -- --check`
+  // reports. Hand-drawn strokes resemble the symbols; weights match the 1.8 stroke, not the text weight.
   /** @type {{ name: string, size?: string, label?: string, filled?: boolean }} */
   let { name, size = "1.1em", label = "", filled = false } = $props();
 
   const P = {
     heart: "M12 20.5s-7.8-4.7-9.2-9.6C1.9 7.600 4 4.800 7.100 4.800c1.900 0 3.500 1.100 4.900 3 1.400-1.900 3-3 4.900-3 3.100 0 5.200 2.800 4.300 6.100-1.400 4.900-9.200 9.600-9.200 9.600z",
-    repeat: "M4 11V9.500A3.500 3.500 0 0 1 7.500 6H19m0 0-3-3m3 3-3 3M20 13v1.500a3.500 3.500 0 0 1-3.500 3.500H5m0 0 3 3m-3-3 3-3",
+    "arrow.2.squarepath": "M4 11V9.500A3.500 3.500 0 0 1 7.500 6H19m0 0-3-3m3 3-3 3M20 13v1.500a3.500 3.500 0 0 1-3.500 3.500H5m0 0 3 3m-3-3 3-3",
     bookmark: "M6.500 3.500h11v17.500L12 16.700 6.500 21z",
-    reply: "M9.500 5 3.500 10.500l6 5.500M3.500 10.500H14a6.500 6.500 0 0 1 6.500 6.500v1.500",
+    "arrowshape.turn.up.left": "M10 5 3.500 11.500 10 18v-3.800c4.800-.2 8 1.200 10.500 4.800-.6-6.500-4.200-10.800-10.500-11.200z",
     "person.badge.plus": "M9.500 11.500a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2.500 20.500c0-3.600 3.100-6 7-6s7 2.400 7 6M19 7.500v6M16 10.500h6",
-    "person.checkmark": "M9.500 11.500a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2.500 20.500c0-3.600 3.100-6 7-6s7 2.400 7 6M16 10.500l2.200 2.200L22 8.800",
+    "person.fill.checkmark": "M9.500 11.500a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2.500 20.500c0-3.600 3.100-6 7-6s7 2.400 7 6M16 10.500l2.200 2.200L22 8.800",
     "person.crop.circle": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 12.500a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400zM6 18.500c1-2.400 3.200-3.600 6-3.600s5 1.200 6 3.600",
     xmark: "M6 6l12 12M18 6 6 18",
     "chevron.right": "M9 5l7 7-7 7",
@@ -46,15 +48,27 @@
     safari: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.500 8.500 13.500 13.500 8.500 15.500 10.500 10.500z",
     "doc.on.clipboard": "M9 4h6v3H9zM7 5.500H6a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6.500a1 1 0 0 0-1-1h-1",
     "list.bullet": "M8.500 7H20M8.500 12H20M8.500 17H20M4 7h.01M4 12h.01M4 17h.01",
-    sidebar: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM9 5v14",
+    "sidebar.left": "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM9 5v14",
     "slider.horizontal.3": "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5",
     mic: "M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zM6 11.500a6 6 0 0 0 12 0M12 17.500V21",
     "hand.tap": "M9 12V6.500a1.500 1.500 0 0 1 3 0V11l5 1.200a2 2 0 0 1 1.500 2L18 18.500c-.2 1.500-1.300 2.500-2.800 2.500H11a3 3 0 0 1-2.400-1.200L5 15.500a1.500 1.500 0 0 1 2.300-1.900z",
     star: "M12 3.500l2.600 5.500 6 .8-4.400 4.100 1.100 5.900L12 16.900 6.700 19.800l1.100-5.900L3.400 9.800l6-.8z",
     tray: "M3.500 13l2-7a1.500 1.500 0 0 1 1.400-1h10.200a1.500 1.500 0 0 1 1.400 1l2 7v5a1.500 1.500 0 0 1-1.500 1.500h-14A1.500 1.500 0 0 1 3.500 18zM3.500 13H9a3 3 0 0 0 6 0h5.500",
+    "doc.on.doc": "M8.500 8h9.500a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H8.500a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM5 16V5a1 1 0 0 1 1-1h9",
+    book: "M12 6.500C10 5 7 4.500 4 5v13c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V5c-3-.5-6 0-8 1.500zM12 6.500v13",
+    "plus.square": "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM12 8v8M8 12h8",
+    "xmark.circle.fill": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
+    "globe.americas": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM6 6.500c1.500 1 2.500 2.500 4 2.500s1 2 0 3-3 1-3 3l-1.500 2M13.500 3.300c0 2 1 3 3 3.500s2.500 2 4.300 2.200M15 20.500c0-2 1-3 2.500-3.500",
+    "lock.open": "M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM8 11V8a4 4 0 0 1 7.700-1.500",
+    "checkmark.seal": "M12 2.800l2.200 1.600 2.700-.1.900 2.600 2.200 1.500-.8 2.600.8 2.600-2.200 1.500-.9 2.600-2.700-.1L12 21.200l-2.200-1.600-2.700.1-.9-2.600-2.200-1.500.8-2.600-.8-2.600 2.200-1.500.9-2.600 2.700.1zM8.500 12.200l2.500 2.500 4.500-5",
+    "character.bubble": "M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6l-4.500 3.500V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8.500 13l2.500-6 2.500 6M9.300 11h3.400",
+    "photo.on.rectangle": "M7 7.500V6a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-1.500M4 9h11a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM3.500 17l4-4 3 3 2-2 3 3",
     command: "M9 9h6v6H9zM9 9V6.500A2.500 2.500 0 1 0 6.500 9zM15 9V6.500A2.500 2.500 0 1 1 17.500 9zM9 15v2.500A2.500 2.500 0 1 1 6.500 15zM15 15v2.500a2.500 2.500 0 1 0 2.500-2.500z",
   };
   const filledOk = ["heart", "bookmark", "star"];
+  $effect(() => {
+    if (!P[name]) console.error(`Icon: "${name}" is not a known SF Symbol stand-in`);
+  });
   const d = $derived(P[name] ?? "");
   const isFilled = $derived(filled && filledOk.includes(name));
 </script>
@@ -73,7 +87,8 @@
   aria-label={label || undefined}
   aria-hidden={label ? undefined : "true"}
 >
-  <path d={d} />
+  <path d={d} fill={name === "xmark.circle.fill" ? "currentColor" : undefined} stroke={name === "xmark.circle.fill" ? "none" : undefined} />
+  {#if name === "xmark.circle.fill"}<path d="M9 9l6 6M15 9l-6 6" stroke="var(--cell, #fff)" stroke-width="2" />{/if}
 </svg>
 
 <style>

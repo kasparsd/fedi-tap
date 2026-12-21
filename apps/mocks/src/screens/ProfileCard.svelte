@@ -23,10 +23,10 @@
   <div class="acts">
     <Button
       variant={r.follow === "no" ? "borderedProminent" : "bordered"}
-      icon={r.follow === "yes" ? "person.checkmark" : "person.badge.plus"}
+      icon={r.follow === "yes" ? "person.fill.checkmark" : "person.badge.plus"}
       busy={w.ui.busy === "follow"}
-      pressed={r.follow !== "no" ? true : undefined}
-      onclick={() => (r.follow === "no" ? w.act("follow", target.id) : w.toggleOff("follow", target.id))}
+      pressed={r.follow !== "no"}
+      onclick={() => w.act("follow", target.id)}
     >{label}</Button>
     <Button variant="bordered" icon="at" onclick={onmention}>Mention</Button>
   </div>
@@ -36,7 +36,7 @@
     <div class="post"><p>{p.text}</p><time>{p.time}</time></div>
   {/each}
   {#if w.ui.share === "ext"}
-    <Row title="More posts" subtitle="The card shows the latest few. Browse in the app." icon="arrow.up.forward.app" tint onclick={() => (w.ui.openInApp = { targetId: target.id, what: "more posts" })} />
+    <Row title="Open in FediTap" subtitle="The card shows the latest few posts. Browse them in the app." icon="arrow.up.forward.app" tint onclick={() => w.openInApp(target.id)} />
   {/if}
 </Section>
 

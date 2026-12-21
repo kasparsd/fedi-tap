@@ -1,6 +1,11 @@
 <script>
   // SwiftUI: Button with .buttonStyle(.bordered | .borderedProminent | .glass | .glassProminent | .plain)
   // and Button(role: .destructive). `icon` is an SF Symbol name; `iconOnly` buttons need `label`.
+  // `pressed` makes it a toggle (Toggle(isOn:) { Label } .toggleStyle(.button)): the symbol fills, the label changes
+  // and the button takes `color` (default the accent) as a soft tint. Never .borderedProminent for state.
+  // Styles: borderedProminent is the one most likely action in a view (in-content, no glow); the glass styles are for the
+  // navigation and toolbar layer only (HIG Materials: no Liquid Glass in the content layer).
+  // Hit regions: a small button keeps its small look but its tappable area is at least 44 × 44 pt.
   import Icon from "./Icon.svelte";
 
   /**
@@ -9,7 +14,7 @@
    *   destructive?: boolean, icon?: string, iconOnly?: boolean, label?: string, size?: 'small'|'regular'|'large',
    *   full?: boolean, disabled?: boolean, pressed?: boolean, filledIcon?: boolean, busy?: boolean,
    *   onclick?: (e: MouseEvent) => void, children?: import('svelte').Snippet, id?: string, tone?: 'tint'|'label',
-   *   oncontextmenu?: (e: MouseEvent) => void, title?: string
+   *   oncontextmenu?: (e: MouseEvent) => void, title?: string, color?: string
    * }}
    */
   let {
@@ -30,6 +35,7 @@
     id,
     tone = "tint",
     title,
+    color,
   } = $props();
 </script>
 
@@ -42,6 +48,7 @@
   class:full
   class:label-tone={tone === "label"}
   {disabled}
+  style:--toggle-tint={color}
   aria-pressed={pressed}
   aria-label={iconOnly ? label : undefined}
   aria-busy={busy || undefined}
@@ -122,9 +129,9 @@
     color: var(--label);
   }
   .glassProminent {
-    background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 88%, #fff), var(--tint));
+    background: var(--tint);
     color: var(--on-tint);
-    box-shadow: 0 6px 18px color-mix(in srgb, var(--tint) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.35);
   }
   .plain {
     padding: 0 0.4em;
@@ -141,8 +148,19 @@
     color: #fff;
   }
   [aria-pressed="true"].bordered {
-    background: var(--tint);
-    color: var(--on-tint);
+    background: color-mix(in srgb, var(--toggle-tint, var(--tint)) 16%, transparent);
+    color: var(--toggle-tint, var(--tint));
+  }
+  /* Small controls: the look stays small, the hit region is 44 × 44 pt. */
+  .small::after,
+  .icon-only::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
   }
   /* Pointer hover (iPad pointer, Mac): a soft overlay; touch screens never show it. */
   .btn:hover:not(:disabled):not(.glass):not(.glassProminent) {
@@ -160,11 +178,11 @@
     border-radius: 0.5em;
     color: var(--label);
   }
-  :global([data-idiom="mac"]) .btn.bordered {
+  :global([data-idiom="mac"]) .btn.bordered:not([aria-pressed="true"]) {
     background: var(--push);
     box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.18), inset 0 0 0 0.5px var(--push-edge);
   }
-  :global([data-idiom="mac"]) .btn.bordered:hover:not(:disabled) {
+  :global([data-idiom="mac"]) .btn.bordered:not([aria-pressed="true"]):hover:not(:disabled) {
     box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.18), inset 0 0 0 0.5px var(--push-edge), inset 0 0 0 99em var(--hover);
   }
   :global([data-idiom="mac"]) .btn.borderedProminent,
@@ -215,6 +233,10 @@
   }
   :global([data-idiom="mac"]) .btn.destructive.borderedProminent {
     color: #fff;
+  }
+  :global([data-idiom="mac"]) .btn.bordered[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--toggle-tint, var(--tint)) 16%, transparent);
+    color: var(--toggle-tint, var(--tint));
   }
   .spin {
     animation: spin 0.9s linear infinite;

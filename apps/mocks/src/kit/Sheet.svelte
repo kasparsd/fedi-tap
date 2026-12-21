@@ -1,11 +1,13 @@
 <script>
   // SwiftUI: .sheet(isPresented:) { … } with .presentationDetents([.medium, .large]) and
   // .presentationDragIndicator(.visible). iOS 26 sheets have large corner radii and a translucent edge.
+  // The grabber is only drawn for a resizable sheet (several detents), as the HIG says; a compose sheet and the
+  // full-height Share card have none (.presentationDragIndicator(.hidden)).
   // Compact: bottom sheet. Regular + touch: centred form sheet. Mac: window-attached sheet from the title bar.
   import { useDevice } from "../devices/context.js";
 
   /** @type {{ detent?: 'medium'|'large'|'fit', onclose?: () => void, grabber?: boolean, label?: string, children?: import('svelte').Snippet, dim?: boolean, popover?: boolean }} */
-  let { detent = "large", onclose, grabber = true, label = "Sheet", children, dim = true, popover = false } = $props();
+  let { detent = "large", onclose, grabber = false, label = "Sheet", children, dim = true, popover = false } = $props();
   const d = useDevice();
 
   /** @param {KeyboardEvent} e */

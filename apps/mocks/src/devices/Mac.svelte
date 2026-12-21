@@ -61,7 +61,7 @@
       {/each}
       {#if w.ui.handoff}
         <i class="sep"></i>
-        <button class="slot ho" title="Handoff from iPhone: FediTap" onclick={() => { w.ui.handoff = false; w.macNewPost(); }}>
+        <button class="slot ho" title="Handoff from iPhone: FediTap" onclick={() => { w.ui.handoff = false; w.ui.host = "feditap"; w.ui.app.sheet = "compose"; }}>
           <AppIcon size="3.9em" radius="22%" />
           <span class="badge" aria-hidden="true"><Icon name="mic" size="0.8em" /></span>
         </button>

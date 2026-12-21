@@ -40,9 +40,9 @@ export default {
       next: "Tap the From row",
       advanceWhen: (w) => w.ui.fromOpen,
       notes: [
-        "UX: Posting to several accounts is a choice inside the composer, not a mode. The From row starts with the current account only and is not remembered between posts.",
+        "UX: Posting to several accounts is a choice inside the composer, not a mode. The From row is one line like Mail’s (label left, value right: “@mira@social.example”, later “3 Accounts”); it appears only in a new post with two or more accounts and starts with the current account only; it is not remembered between posts.",
         "UX: Reactions stay one account, one tap; only posting can go to several.",
-        "SwiftUI: a `Button` row that expands an inline `List(selection:)`; a popover on iPad and Mac.",
+        "SwiftUI: `LabeledContent(\"From\") { Text(summary) }` in a `NavigationLink` pushing “Post From”, a `List(accounts, selection:)` with checkmarks; for one-tap use a `Menu` with `Toggle` items and `.menuActionDismissBehavior(.disabled)` (verify).",
       ],
     },
     {
@@ -52,10 +52,10 @@ export default {
         composer(w);
         w.ui.fromOpen = true;
       },
-      next: "Tap @lumen and @mira@tiny.example",
+      next: "Tap @lumen and @mira@tiny.example, then go Back",
       advanceWhen: (w) => w.fromIds(w.extDraft).length === 3,
       notes: [
-        "UX: Multi-select with checkmarks; “No images” is said right in the row for accounts that can’t take them.",
+        "UX: “Post From” is a pushed screen: multi-select with checkmarks; “No images” is said right in the row for accounts that can’t take them, and the footer says what won’t go where (“Images won’t go to blog.example.”).",
         "UX: The last selected account can’t be removed: a post always has a sender.",
       ],
     },
@@ -65,14 +65,14 @@ export default {
       set: (w) => {
         chosen(w);
       },
-      next: "Tap Remove blog.example, or Post",
+      next: "Tap the From row to drop blog.example, or tap Post",
       advanceTo: "results",
-      advanceWhen: (w) => !!w.extDraft.results || w.fromIds(w.extDraft).length < 3,
+      advanceWhen: (w) => !!w.extDraft.results || w.ui.fromOpen,
       notes: [
-        "UX: One text for all. The counter uses the smallest limit and names the server (“n of 500, social.example”).",
-        "UX: A feature a chosen account lacks is said under the From row (“Images won’t go to blog.example”) with a choice to drop that account. Posting anyway sends that account the text only.",
+        "UX: One text for all. The characters left in the keyboard bar use the smallest limit and name the server on hover and to VoiceOver (“on social.example”).",
+        "UX: A feature a chosen account lacks is said in a footnote under the From row (“Images won’t go to blog.example.”) and in the footer of Post From, where the account can be unchecked. Posting anyway sends that account the text only.",
         "UX: Visibility lists only what every chosen account supports (here: Public and Quiet public are not both available everywhere).",
-        "UX: Decided: posting anyway sends text only to the account that can’t take images, and its result says “Posted without images”. The warning under the From row offers to remove that account first.",
+        "UX: Decided: posting anyway sends text only to the account that can’t take images, and its result says “Posted without images”. The footnote under the From row says so first.",
       ],
     },
     {
@@ -120,7 +120,7 @@ export default {
       },
       next: "Tap Done",
       advanceWhen: (w) => w.ui.extView === "target",
-      notes: ["UX: Done clears the draft; the three posts show in Recent in the app."],
+      notes: ["UX: With results to acknowledge, Done takes Post’s place in the toolbar (trailing, prominent); there is no large Done button at the bottom. Done clears the draft; the three posts show in Recent in the app."],
     },
     {
       id: "partial",
@@ -131,7 +131,7 @@ export default {
         w.ui.share = "ext";
         w.ui.extView = "target";
         w.ui.shareTarget = "photos";
-        w.ui.toast = { id: "k", text: "Draft kept for tiny.example" };
+        w.ui.status = { id: "k", text: "Draft kept for tiny.example" };
       },
       next: "(open the app to finish it)",
       notes: [

@@ -19,9 +19,7 @@
     margin: 0 0 0.45em;
     padding: 0 calc(var(--inset) + 0.9em);
     font-size: 0.82em;
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: 0.01em;
+    font-weight: 400; /* iOS 26 grouped headers are sentence/Title Case, not all caps (verify on device) */
     color: var(--label2);
   }
   .group {

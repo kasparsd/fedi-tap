@@ -15,47 +15,32 @@ export default {
   steps: [
     {
       id: "welcome",
-      title: "Welcome",
+      title: "Welcome and connect",
       set: (w) => {
         w.ui.app.onboarding = "welcome";
-      },
-      next: "Tap Continue",
-      advanceWhen: (w) => w.ui.app.onboarding === "connect",
-      notes: [
-        "UX: One screen, three promises, one button. No account with us, no tour, no permissions asked yet.",
-        "UX: The wordmark is the icon; the App Store name stays “FediTap” so it can be found by search.",
-        "SwiftUI: `NavigationStack` with an `@AppStorage(\"didOnboard\")` flag; `Label` rows; `.buttonStyle(.glassProminent)` + `.controlSize(.large)`.",
-        "Risk: On the Mac the same page opens in a window; keep it narrow (max 38em) so it doesn’t look stretched.",
-      ],
-    },
-    {
-      id: "connect",
-      title: "Connect an account",
-      set: (w) => {
-        w.ui.app.onboarding = "connect";
       },
       next: "Type your server (or pick one), then tap Continue",
       advanceWhen: (w) => !!w.ui.auth,
       notes: [
-        "UX: Connecting is app-only: extensions can’t reliably present the sign-in session. Everything starts here.",
-        "UX: Accepts a server (`social.example`) or a full handle (`@mira@social.example`). Suggestions are a short fixed list, not a directory.",
+        "UX: Two steps, not three: connect, then turn on the Share sheet. The app can’t do anything without an account, so connecting is the first real task; there is no feature tour and no licence line (the App Store page carries MIT and Data Not Collected).",
+        "UX: Connecting is app-only: extensions can’t reliably present the sign-in session. Accepts a server (`social.example`) or a full handle (`@mira@social.example`). Suggestions are a short fixed list, not a directory; they start sign-in, so they have no disclosure chevrons.",
         "UX: The reassurance sits under the field: FediTap never sees the password.",
-        "SwiftUI: `TextField` with `.keyboardType(.URL)`, `.textInputAutocapitalization(.never)`, `.onSubmit`; `List` of suggestions filtered as you type.",
-        "Q: Should Continue also be offered as the keyboard’s Go key only (no button)? Keeping both for discoverability.",
+        "SwiftUI: `Form { TextField(\"Server or handle\", text:) … }` with `.keyboardType(.URL)`, `.textContentType(.URL)`, `.textInputAutocapitalization(.never)`, `.autocorrectionDisabled()`, `.submitLabel(.go)`, `.onSubmit`; the field is a plain row (no inner border). Continue is `.buttonStyle(.borderedProminent)` with `.controlSize(.large)`, capped at about 24 em wide. `@AppStorage(\"didOnboard\")` flag.",
+        "Risk: On the Mac the same page opens in a window; it is narrow (max 44em) so it doesn’t look stretched.",
       ],
     },
     {
       id: "unsupported",
       title: "A server that can’t be used",
       set: (w) => {
-        w.ui.app.onboarding = "connect";
+        w.ui.app.onboarding = "welcome";
         w.ui.connectField = "legacy.example";
         w.ui.connectError = { kind: "unsupported", host: "legacy.example" };
       },
       next: "Pick another server, or edit the field",
       advanceWhen: (w) => !!w.ui.auth,
       notes: [
-        "UX: Say what is wrong and what FediTap needs, in plain words. The field edge turns red and the error is announced (`role=alert`).",
+        "UX: Say what is wrong and what FediTap needs, in plain words. The error sits under the field in red and is announced (`role=alert`).",
         "UX: Never block with a dead end: suggestions stay below the field.",
         "SwiftUI: `AccessibilityNotification.Announcement` on error; keep focus in the field.",
       ],
@@ -64,7 +49,7 @@ export default {
       id: "system-alert",
       title: "System asks to sign in",
       set: (w) => {
-        w.ui.app.onboarding = "connect";
+        w.ui.app.onboarding = "welcome";
         w.ui.connectField = "social.example";
         w.ui.auth = { stage: "alert", host: "social.example", accountId: "" };
       },
@@ -74,13 +59,14 @@ export default {
         "UX: This alert is the system’s, not ours. It is the price of sharing Safari’s sign-in; the copy cannot change.",
         "SwiftUI: `@Environment(\\.webAuthenticationSession)` → `authenticate(using:callback:additionalHeaderFields:)` with `prefersEphemeralWebBrowserSession = false`.",
         "Risk: The alert appears even if the person is already signed in on the server; the consent page is then one tap.",
+        "Q: Test on device whether `ASWebAuthenticationSession` works inside the Share extension on iOS 26 and macOS 26; if it does, the extension can connect in place (F3) and the detour through the app goes away.",
       ],
     },
     {
       id: "consent",
       title: "Approve on the server",
       set: (w) => {
-        w.ui.app.onboarding = "connect";
+        w.ui.app.onboarding = "welcome";
         w.ui.auth = { stage: "browser", host: "social.example", accountId: "" };
       },
       next: "Tap Authorize",
@@ -99,14 +85,28 @@ export default {
         signedIn(w);
         w.ui.app.onboarding = "enable";
       },
-      next: "Follow the steps, then tap Done",
-      advanceWhen: (w) => w.ui.app.onboarding === null,
+      next: "Tap Try It and turn FediTap on in the Share sheet, then tap Continue (or Skip)",
+      advanceWhen: (w) => w.ui.app.onboarding === null || w.ui.share === "system",
       notes: [
-        "UX: Extensions are off in the Share sheet until turned on once. Say exactly where to tap: More in the app row, then Edit Actions › Favorites keeps FediTap on top.",
-        "UX: The page also mentions the Safari extension (coming in 1.1) so people aren’t surprised later; it is opt-in and explained in Settings then (F16).",
-        "UX: “I’ll do it later” is always there; Settings › Turn on in the Share sheet repeats this page.",
-        "Q: iOS can’t open the Share sheet’s More menu for us. Is a short looping video worth it, or is the text enough?",
-        "SwiftUI: plain `Text` steps; on the Mac the path is System Settings › Extensions › Sharing.",
+        "UX: Extensions are off in the Share sheet until turned on once, and iOS has no API to do it for us. So the page teaches by doing: Try It opens the genuine share sheet on a sample link, where More turns FediTap on.",
+        "UX: Primary button “Continue”, secondary “Skip” (always there). Settings › Help › Set Up the Share Sheet repeats this page. The Safari extension (1.1) is not mentioned here; it is opt-in and explained in Settings (F16).",
+        "SwiftUI: `ShareLink(item: sampleURL) { Label(\"Try It\", systemImage: \"square.and.arrow.up\") }`; after the first manual share a TipKit tip (`.popoverTip`) says “Move FediTap to Favorites”. On the Mac the path is the Share menu › Edit Extensions….",
+      ],
+    },
+    {
+      id: "try-it",
+      title: "Try It opens the Share sheet",
+      set: (w) => {
+        w.accounts = [structuredClone(w.account("mira") ?? w.accounts[0])].filter(Boolean);
+        signedIn(w);
+        w.ui.app.onboarding = "enable";
+        w.ui.shareTarget = "post";
+        w.ui.share = "system";
+      },
+      next: "Tap FediTap in the app row",
+      advanceWhen: (w) => w.ui.share === "ext",
+      notes: [
+        "UX: This is the real share sheet (system UI, illustrative here). If FediTap isn’t in the app row yet, More turns it on; a second tap on FediTap runs the card on the sample link.",
       ],
     },
     {
@@ -118,8 +118,8 @@ export default {
       },
       next: "Open Safari and share a link (F2)",
       notes: [
-        "UX: After setup the app is quiet: paste a link, or Share from anywhere. Recent fills as you use it.",
-        "SwiftUI: `TabView` with `Tab(\"Open\", systemImage: \"link\")` etc.; floating Liquid Glass tab bar on iPhone, sidebar on iPad and Mac (`.tabViewStyle(.sidebarAdaptable)`).",
+        "UX: After setup the app is quiet: paste a link, or Share from anywhere. Recent fills as you use it. New Post is the toolbar button (⌘N).",
+        "SwiftUI: `TabView` with `Tab(\"Open\", systemImage: \"link\")`, Recent and Settings; floating Liquid Glass tab bar on iPhone, sidebar on iPad (`.tabViewStyle(.sidebarAdaptable)`), a sidebar window on the Mac.",
       ],
     },
   ],

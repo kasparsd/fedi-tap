@@ -2,10 +2,10 @@
   // SwiftUI: NavigationSplitView { List(selection:) { Section("…") { Label … } }.listStyle(.sidebar) } detail: { … }.
   // iPadOS 26: a floating Liquid Glass panel with rounded corners next to the content, items with a rounded
   // selection, pointer hover. macOS 26: the window's translucent source list under the traffic lights, 13 pt rows.
-  // Both read the idiom; the screens pass the same sections.
+  // Both read the idiom; the screens pass the same sections. No header with the app name (HIG: don't title with the app name);
+  // the iPadOS sidebar starts with its first item under the toggle.
   import { useDevice } from "../devices/context.js";
   import Icon from "./Icon.svelte";
-  import Mark from "./Mark.svelte";
 
   /** @type {{ id: string, label: string, icon: string, badge?: string, shortcut?: string }} */
   let _item;
@@ -20,9 +20,7 @@
 </script>
 
 <aside class="side" class:mac={d.idiom === "mac"} aria-label={title}>
-  {#if d.idiom === "mac"}<div class="lights-room" aria-hidden="true"></div>{:else}
-    <h2 class="title"><Mark size="1.3em" /> tap</h2>
-  {/if}
+  {#if d.idiom === "mac"}<div class="lights-room" aria-hidden="true"></div>{/if}
   <nav>
     {#each sections as sec}
       <div class="sec">
@@ -49,7 +47,7 @@
     display: flex;
     flex-direction: column;
     margin: calc(var(--safe-top, 0px) + 0.3em) 0 0.5em 0.5em;
-    padding: 0.9em 0.6em 0.7em;
+    padding: 1.1em 0.6em 0.7em;
     box-sizing: border-box;
     border-radius: 1.7em;
     background: var(--glass-strong);
@@ -68,15 +66,6 @@
   .lights-room {
     height: 3.5em;
     flex: none;
-  }
-  .title {
-    margin: 0 0 0.8em;
-    padding: 0 0.7em;
-    font-size: 1.15em;
-    letter-spacing: -0.01em;
-    display: flex;
-    align-items: center;
-    gap: 0.15em;
   }
   nav {
     display: flex;

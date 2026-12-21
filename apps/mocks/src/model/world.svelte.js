@@ -61,21 +61,24 @@ const freshUi = () => ({
   extView: /** @type {'target'|'reply'|'write'|'photos'} */ ("target"),
   /** Pop-over account picker in the extension header. */
   switcher: false,
-  busy: /** @type {null|ActionKind|'undo'|'send'} */ (null),
+  busy: /** @type {null|ActionKind|'send'} */ (null),
   /** An error card in place of the post or in the composer. */
   problem: /** @type {null|{ kind: 'offline'|'refused'|'notfound'|'plain'|'ended'|'unsupported', retry?: boolean }} */ (null),
-  toast: /** @type {null|{ id: string, text: string, undo?: { kind: ActionKind, targetId: string, accountId: string }, tone?: 'ok'|'bad' }} */ (null),
+  /** Inline status under the actions ("Liked as @mira@social.example"), or the failure with its Retry. No toast. */
+  status: /** @type {null|{ id: string, text: string, tone?: 'ok'|'bad', retry?: { kind: ActionKind, targetId: string, accountId: string } }} */ (null),
   /** Sign-in: system alert, then the server's browser page. */
   auth: /** @type {null|{ stage: 'alert'|'browser'|'finishing', host: string, accountId: string }} */ (null),
   app: {
-    tab: /** @type {'open'|'post'|'recent'|'accounts'|'settings'} */ ("open"),
+    tab: /** @type {'open'|'recent'|'settings'} */ ("open"),
     /** Mac: the destination the main window shows while the Settings window is in front. */
-    main: /** @type {'open'|'post'|'recent'} */ ("open"),
-    /** First launch pages. */
-    onboarding: /** @type {null|'welcome'|'connect'|'enable'} */ (null),
-    sheet: /** @type {null|'accounts'|'connect'|'confirmRemove'|'drafts'} */ (null),
-    /** Pushed screen inside Settings. */
-    route: /** @type {null|'defaults'|'about'|'shortcuts'|'safari'} */ (null),
+    main: /** @type {'open'|'recent'} */ ("open"),
+    /** First launch pages: connect an account, then turn on the Share sheet. */
+    onboarding: /** @type {null|'welcome'|'enable'} */ (null),
+    sheet: /** @type {null|'compose'|'connect'|'confirmRemove'|'drafts'} */ (null),
+    /** Pushed screen inside Settings (Accounts and an account are inside Settings; on the Mac they are its Accounts pane). */
+    route: /** @type {null|'accounts'|'account'|'defaults'|'about'|'shortcuts'|'safari'} */ (null),
+    /** The account whose page is pushed (route 'account'). */
+    accountId: /** @type {null|string} */ (null),
     /** Link currently open in the React tab. */
     openTarget: /** @type {null|string} */ (null),
     /** Text in the paste field. */
@@ -92,14 +95,16 @@ const freshUi = () => ({
   shortcuts: false,
   /** Mac: which menu-bar menu is open, which submenu, and the page context menu's Services submenu. */
   mac: { menu: "", sub: "", ctxSub: "" },
-  /** Which action's long-press menu is open (post card). */
+  /** Which action's long-press menu is open (post card), and the account menu in the toolbar. */
   actionMenu: /** @type {null|'like'|'repost'|'bookmark'|'reply'|'follow'} */ (null),
-  /** The composer's From list. */
+  accountMenu: false,
+  /** The composer's pushed "Post From" list, and the pushed description editor (index of the image). */
   fromOpen: false,
+  alt: /** @type {null|number} */ (null),
+  /** Cancel on a composer with text: the Delete Draft / Save Draft dialog. */
+  discard: false,
   /** The Share card asked to close while a post was still sending. */
   closeEarly: false,
-  /** "Open in FediTap" offered for something the card won't browse (author, thread, more posts). */
-  openInApp: /** @type {null|{ targetId: string, what: string }} */ (null),
   /** Safari extension (1.1): popup open, iPhone page menu, page context menu (Mac), the all-websites permission alert,
    *  a check in progress, and a web+ link that opened the popup over the page. */
   sx: { popup: false, menu: false, context: false, perm: false, checking: false, weblink: false },
@@ -234,12 +239,12 @@ export class World {
     this.ui.extView = "target";
     this.ui.problem = null;
     this.ui.loading = false;
-    this.ui.toast = null;
+    this.ui.status = null;
   }
 
   closeShare() {
     this.ui.share = null;
-    this.ui.toast = null;
+    this.ui.status = null;
     this.ui.switcher = false;
     this.ui.busy = null;
     this.ui.problem = null;
@@ -291,18 +296,27 @@ export class World {
 
   // ---- actions on a post or profile ------------------------------------------------------------
 
+  /** Is this action currently on for the post, as that account? @param {ActionKind} kind @param {string} targetId */
+  isOn(kind, targetId, accountId = this.active?.id ?? "") {
+    const r = this.reaction(targetId, accountId);
+    return kind === "like" ? r.liked : kind === "repost" ? r.reposted : kind === "bookmark" ? r.bookmarked : r.follow !== "no";
+  }
+
   /**
-   * Like, Repost, Bookmark or Follow as the active account. Runs the simulated network, then updates the
-   * reaction and shows a status with Undo. On a revoked token, keeps the action to finish after reconnect.
+   * Like, Repost, Bookmark or Follow as an account. These are toggles: pressing one that is on turns it off. Runs
+   * the simulated network, then flips the state and says so in a caption under the actions (the button itself
+   * changes too). On a revoked token, keeps the action to finish after reconnect; on a failure the status carries
+   * a Retry. There is no toast and no Undo: pressing again undoes.
    * @param {ActionKind} kind @param {string} targetId
    */
   act(kind, targetId, accountId = this.active?.id ?? "") {
     const acct = this.account(accountId) ?? this.active;
     if (!acct || this.ui.busy) return;
-    this.ui.toast = null;
+    this.ui.status = null;
     this.ui.actionMenu = null;
     this.readyAction = null;
     this.ui.busy = kind;
+    const turnOff = this.isOn(kind, targetId, acct.id);
     later(
       () => {
         this.ui.busy = null;
@@ -312,60 +326,33 @@ export class World {
           return;
         }
         if (this.network === "offline" || this.network === "refused" || this.down.includes(acct.server)) {
-          this.ui.toast = {
+          this.ui.status = {
             id: uid(),
             tone: "bad",
             text: this.network === "offline" ? "You’re offline. Nothing was sent." : `${acct.server} didn’t answer. Nothing was sent.`,
+            retry: { kind, targetId, accountId: acct.id },
           };
           return;
         }
-        this.applyAction(kind, targetId, acct.id);
-        const done = doneText(kind, this.reaction(targetId, acct.id).follow);
-        this.ui.toast = {
-          id: uid(),
-          text: `${done} as ${this.full(acct)}`,
-          undo: { kind, targetId, accountId: acct.id },
-        };
-        this.outbox.unshift({ id: uid(), text: `${done} ${labelFor(targetId)}`, accountId: acct.id, time: "now" });
+        this.applyAction(kind, targetId, acct.id, turnOff);
+        const done = doneText(kind, this.reaction(targetId, acct.id).follow, turnOff);
+        this.ui.status = { id: uid(), text: `${done} as ${this.full(acct)}` };
+        if (turnOff) this.outbox.shift();
+        else this.outbox.unshift({ id: uid(), text: `${done} ${labelFor(targetId)}`, accountId: acct.id, time: "now" });
       },
       this.network === "slow" ? timing.slow : timing.normal,
     );
   }
 
   /** @param {ActionKind} kind @param {string} targetId @param {string} accountId */
-  applyAction(kind, targetId, accountId) {
+  applyAction(kind, targetId, accountId, off = false) {
     const key = `${targetId}|${accountId}`;
     const r = this.reactions[key] ?? blankReaction();
-    if (kind === "like") r.liked = true;
-    if (kind === "repost") r.reposted = true;
-    if (kind === "bookmark") r.bookmarked = true;
-    if (kind === "follow") r.follow = TARGETS[targetId]?.author?.locked ? "requested" : "yes";
+    if (kind === "like") r.liked = !off;
+    if (kind === "repost") r.reposted = !off;
+    if (kind === "bookmark") r.bookmarked = !off;
+    if (kind === "follow") r.follow = off ? "no" : TARGETS[targetId]?.author?.locked ? "requested" : "yes";
     this.reactions[key] = r;
-  }
-
-  /** Undo what the status offers. */
-  undo() {
-    const u = this.ui.toast?.undo;
-    if (!u) return;
-    this.ui.busy = "undo";
-    later(() => {
-      this.ui.busy = null;
-      const key = `${u.targetId}|${u.accountId}`;
-      const r = this.reactions[key] ?? blankReaction();
-      if (u.kind === "like") r.liked = false;
-      if (u.kind === "repost") r.reposted = false;
-      if (u.kind === "bookmark") r.bookmarked = false;
-      if (u.kind === "follow") r.follow = "no";
-      this.reactions[key] = r;
-      this.outbox.shift();
-      this.ui.toast = { id: uid(), text: `Undone as ${this.full(this.account(u.accountId) ?? null)}` };
-    }, timing.normal);
-  }
-
-  /** Toggle an action off directly from its button (Liked, Reposted, Bookmarked, Following). */
-  toggleOff(kind, targetId) {
-    this.ui.toast = { id: uid(), text: "", undo: { kind, targetId, accountId: this.active?.id ?? "" } };
-    this.undo();
   }
 
   // ---- composing -----------------------------------------------------------------------------
@@ -378,7 +365,7 @@ export class World {
   /** Reply composer for the shown post. @param {'ext'|'app'} [where] */
   openReply(where = "ext") {
     const t = TARGETS[where === "ext" ? this.ui.shareTarget : (this.ui.app.openTarget ?? "")];
-    this.ui.toast = null;
+    this.ui.status = null;
     this.ui.fromOpen = false;
     const d = { ...emptyDraft(), mode: /** @type {const} */ ("reply"), from: [this.active?.id ?? ""], visibility: this.defaults.visibility, language: this.defaults.language };
     if (t?.author) d.text = `@${t.author.handle}@${t.author.server} `;
@@ -418,7 +405,7 @@ export class World {
   dropLink(id) {
     const t = TARGETS[id];
     this.ui.dragging = false;
-    this.ui.app.tab = "post";
+    this.ui.app.sheet = "compose";
     this.appDraft = { ...emptyDraft(), from: [this.active?.id ?? ""], mode: "link", visibility: this.defaults.visibility, language: this.defaults.language, link: t?.url ?? "", mention: t?.creator ?? "" };
   }
 
@@ -429,16 +416,19 @@ export class World {
     this.ui.host = "feditap";
     this.ui.app.onboarding = null;
     this.ui.mac.menu = "";
-    this.ui.app.tab = pane === "accounts" ? "accounts" : "settings";
-    this.ui.app.route = pane === "about" ? "about" : pane === "safari" ? "safari" : null;
+    this.ui.app.tab = "settings";
+    this.ui.app.route = pane === "general" ? null : pane;
+    this.ui.app.accountId = null;
   }
 
-  /** File › New Post (⌘N). */
-  macNewPost() {
+  /** New Post (⌘N, the toolbar button): the composer as a sheet over the window that has focus. */
+  newPost() {
     this.ui.host = "feditap";
     this.ui.mac.menu = "";
-    this.ui.app.tab = "post";
-    this.ui.app.main = "post";
+    if (this.device === "mac") this.ui.app.tab = this.ui.app.main;
+    this.ui.app.sheet = "compose";
+    this.ui.discard = false;
+    this.appDraft = { ...emptyDraft(), from: [this.active?.id ?? ""], visibility: this.defaults.visibility, language: this.defaults.language };
   }
 
   /** File › Open Link… (⌘O). */
@@ -472,8 +462,9 @@ export class World {
   /** The signed-out extension sends the person to the app, which opens on the same link. */
   openAppToConnect() {
     this.ui.app.openTarget = this.ui.shareTarget;
-    this.ui.app.onboarding = this.accounts.length ? null : "connect";
-    this.ui.app.tab = this.accounts.length ? "accounts" : "open";
+    this.ui.app.onboarding = this.accounts.length ? null : "welcome";
+    this.ui.app.tab = this.accounts.length ? "settings" : "open";
+    this.ui.app.route = this.accounts.length ? "accounts" : null;
     this.closeShare();
     this.ui.host = "feditap";
   }
@@ -555,7 +546,7 @@ export class World {
   }
 
   /**
-   * Post from the chosen accounts. One account: a toast (or an error that keeps the draft). Several: a
+   * Post from the chosen accounts. One account: the card's status line (or an error that keeps the draft). Several: a
    * per-account result list; a partial failure keeps the draft for the failed accounts only.
    * @param {ReturnType<typeof emptyDraft>} draft @param {'ext'|'app'} where
    */
@@ -578,7 +569,7 @@ export class World {
             return;
           }
           this.recordPosted(a, draft);
-          this.ui.toast = { id: uid(), text: `${draft.mode === "reply" ? "Replied" : "Posted"} as ${this.full(a)}` };
+          this.ui.status = { id: uid(), text: `${draft.mode === "reply" ? "Replied" : "Posted"} as ${this.full(a)}` };
           this.afterSend(draft, where);
           return;
         }
@@ -611,7 +602,7 @@ export class World {
       draft.from = failed;
       draft.results = null;
       this.saveDraft(draft);
-      this.ui.toast = { id: uid(), text: `Draft kept for ${failed.map((id) => this.account(id)?.server).join(", ")}` };
+      this.ui.status = { id: uid(), text: `Draft kept for ${failed.map((id) => this.account(id)?.server).join(", ")}` };
     }
     this.afterSend(draft, where, failed.length > 0);
   }
@@ -621,8 +612,9 @@ export class World {
     if (where === "ext") {
       this.ui.extView = "target";
       this.ui.share = "ext";
-    } else if (!keep) {
-      Object.assign(draft, emptyDraft(), { visibility: this.defaults.visibility, language: this.defaults.language });
+    } else {
+      this.ui.app.sheet = null;
+      if (!keep) Object.assign(draft, emptyDraft(), { visibility: this.defaults.visibility, language: this.defaults.language });
     }
   }
 
@@ -642,6 +634,7 @@ export class World {
     const acct = this.active;
     this.outbox.unshift({ id: uid(), text: this.extDraft.text.slice(0, 80) || "Post", accountId: acct?.id ?? "", time: "waiting", pending: true });
     this.ui.closeEarly = false;
+    this.ui.discard = false;
     this.extDraft = emptyDraft();
     this.closeShare();
   }
@@ -652,12 +645,11 @@ export class World {
     if (!o) return;
     o.time = "now";
     o.pending = false;
-    this.ui.toast = { id: uid(), text: `Posted as ${this.full(this.account(o.accountId) ?? null)}` };
+    this.ui.status = { id: uid(), text: `Posted as ${this.full(this.account(o.accountId) ?? null)}` };
   }
 
   /** "Open in FediTap": the app opens on the item. @param {string} targetId */
   openInApp(targetId) {
-    this.ui.openInApp = null;
     this.closeShare();
     this.ui.host = "feditap";
     this.ui.app.tab = "open";
@@ -692,8 +684,13 @@ export class World {
     if (!d) return;
     this.appDraft = { ...structuredClone($state.snapshot(d)) };
     this.drafts = this.drafts.filter((x) => x.id !== id);
-    this.ui.app.sheet = null;
-    this.ui.app.tab = "post";
+    this.ui.app.sheet = "compose";
+  }
+
+  /** Cancel on a composer: asks first when there is text or an image to lose. @param {ReturnType<typeof emptyDraft>} draft @param {() => void} close */
+  cancelCompose(draft, close) {
+    if (draft.text.trim() || draft.images.length) this.ui.discard = true;
+    else close();
   }
 
   // ---- accounts ---------------------------------------------------------------------------------
@@ -767,7 +764,7 @@ export class World {
         this.ui.host = "feditap";
         this.ui.app.tab = "open";
       }
-      if (this.ui.app.onboarding === "connect") this.ui.app.onboarding = "enable";
+      if (this.ui.app.onboarding === "welcome") this.ui.app.onboarding = "enable";
     }, timing.normal);
   }
 
@@ -778,6 +775,18 @@ export class World {
     if (this.activeId === id) this.activeId = this.here[0]?.id ?? "";
     this.ui.app.sheet = null;
     this.ui.app.removeId = null;
+    if (this.ui.app.route === "account") {
+      this.ui.app.route = "accounts";
+      this.ui.app.accountId = null;
+    }
+  }
+
+  /** Retry on a failed action's status line. */
+  retryStatus() {
+    const r = this.ui.status?.retry;
+    if (!r) return;
+    this.ui.status = null;
+    this.act(r.kind, r.targetId, r.accountId);
   }
 
   /** Simulate the server revoking this device's token. */
@@ -794,12 +803,12 @@ export class World {
   }
 }
 
-/** @param {ActionKind} kind @param {'no'|'requested'|'yes'} follow */
-export function doneText(kind, follow) {
-  if (kind === "like") return "Liked";
-  if (kind === "repost") return "Reposted";
-  if (kind === "bookmark") return "Bookmarked";
-  return follow === "requested" ? "Follow requested" : "Following";
+/** The words for the caption under the actions. @param {ActionKind} kind @param {'no'|'requested'|'yes'} follow */
+export function doneText(kind, follow, off = false) {
+  if (kind === "like") return off ? "Like removed" : "Liked";
+  if (kind === "repost") return off ? "Repost removed" : "Reposted";
+  if (kind === "bookmark") return off ? "Bookmark removed" : "Bookmarked";
+  return off ? "Unfollowed" : follow === "requested" ? "Follow requested" : "Following";
 }
 
 /** @param {string} targetId */

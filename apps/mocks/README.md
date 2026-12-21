@@ -30,10 +30,19 @@ src/
 tools/       screenshots.js, optimize-images.py
 ```
 
-- **One model.** `World` holds accounts (the iCloud list), per-device connected tokens, reactions, drafts, Recent, network condition, ended sessions and all UI state. Mutations are plain methods (`act`, `undo`, `send`, `beginConnect`, …). It is an instance, not a singleton, so the Screens index can hold one per step. Timers are simulated and skipped with `instant=1`.
+- **One model.** `World` holds accounts (the iCloud list), per-device connected tokens, reactions, drafts, Recent, network condition, ended sessions and all UI state. Mutations are plain methods (`act`, `send`, `beginConnect`, …). It is an instance, not a singleton, so the Screens index can hold one per step. Timers are simulated and skipped with `instant=1`.
 - **Scene.** `screens/Scene.svelte` turns `world.ui` into pixels: the host app behind (Safari, Photos, the FediTap app, system screens), then what is presented over it (system share sheet, the Share extension, sign-in). Flows never draw anything; they set state.
 - **Screens adapt, they don't branch.** A screen reads `useDevice()` (`sizeClass: compact|regular`, `idiom: touch|mac`) and never the device name for content. Tokens are scoped by `[data-idiom]` in `kit/tokens.css`, so Mac controls can differ without touching screens. Sizes are in `em`; the frame's font size is the body size times the Dynamic Type scale.
-- **Kit components** name their SwiftUI API in the header comment (`NavigationBar`, `List/Section/Row`, `Button`, `Menu`, `ContextMenu`, `Sheet`, `Alert`, `Toast`, `TextEditor`, `Picker`, `Toggle`, `TabBar`, `Sidebar`, `ContentUnavailable`, `SystemShareSheet`, `AuthSession`, …). The Safari extension popup is the one exception: it is HTML, styled like the web app.
+- **Kit components** name their SwiftUI API in the header comment (`NavigationBar`, `List/Section/Row`, `Button`, `Menu`, `ContextMenu`, `Sheet`, `Alert`, `TextEditor`, `Picker`, `Toggle`, `TabBar`, `Sidebar`, `ContentUnavailable`, `SystemShareSheet`, `AuthSession`, …). The Safari extension popup is the one exception: it is HTML, styled like the web app.
+
+## Copy rules
+
+- **Title Case** for buttons, navigation titles, menu items, alert titles and tab labels ("Open a Link", "Add an Account", "Sign Out on This iPhone").
+- **Sentence case** for descriptions, captions, footers and notes.
+- No emoji anywhere: icons are SF Symbol names (`kit/Icon.svelte` draws look-alikes; every name must exist in SF Symbols 7).
+- No toast and no Undo: actions are toggles (press Liked again to unlike) with a caption under them; failures show inline with Retry.
+- System UI (share sheet, sign-in sheet, Control Center, Settings) is illustrative, not a pixel copy.
+- Light screenshots only are committed; dark mode is in the live gallery.
 
 ## Add a flow, a step or a screen
 

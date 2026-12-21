@@ -7,7 +7,6 @@
   import Button from "../kit/Button.svelte";
   import Icon from "../kit/Icon.svelte";
   import MenuPanel from "../kit/MenuPanel.svelte";
-  import Toast from "../kit/Toast.svelte";
   import Window from "../kit/Window.svelte";
   import SafariPopup from "./SafariPopup.svelte";
   import SxIcon from "./SxIcon.svelte";
@@ -25,7 +24,7 @@
       { label: "Copy Link" },
       { divider: true },
       { label: "Like on the Fediverse", icon: "heart", onselect: () => { sx.context = false; w.act("like", w.ui.hostTarget); } },
-      { label: "Repost on the Fediverse", icon: "repeat", onselect: () => { sx.context = false; w.act("repost", w.ui.hostTarget); } },
+      { label: "Repost on the Fediverse", icon: "arrow.2.squarepath", onselect: () => { sx.context = false; w.act("repost", w.ui.hostTarget); } },
       { label: "Copy Fediverse link", icon: "link", onselect: () => (sx.context = false) },
       { divider: true },
       { label: "Inspect Element" },
@@ -35,7 +34,7 @@
 
 <Window title="{host} — Safari" active>
   {#snippet toolbar()}
-    <Button variant="glass" iconOnly icon="sidebar" label="Show Sidebar" tone="label" />
+    <Button variant="glass" iconOnly icon="sidebar.left" label="Show Sidebar" tone="label" />
     <span class="grp">
       <Button variant="glass" iconOnly icon="chevron.left" label="Back" tone="label" disabled />
       <Button variant="glass" iconOnly icon="chevron.right" label="Forward" tone="label" disabled />
@@ -46,7 +45,7 @@
       <Button variant="glass" iconOnly icon="square.and.arrow.up" label="Share" tone="label" onclick={() => (w.ui.share = w.ui.share ? null : "system")} />
     </span>
     <Button variant="glass" iconOnly icon="plus" label="New Tab" tone="label" />
-    <Button variant="glass" iconOnly icon="sidebar" label="Show Tab Overview" tone="label" />
+    <Button variant="glass" iconOnly icon="sidebar.left" label="Show Tab Overview" tone="label" />
   {/snippet}
 
   <div class="page"><WebPage targetId={w.ui.hostTarget} /></div>
@@ -61,9 +60,6 @@
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="away" onclick={() => (sx.context = false)}></div>
     <div class="ctx"><MenuPanel items={ctxItems} inline align="start" label="Page" onclose={() => (sx.context = false)} /></div>
-  {/if}
-  {#if w.ui.toast && !sx.popup && !w.ui.share}
-    <Toast text={w.ui.toast.text} tone={w.ui.toast.tone} actionLabel={w.ui.toast.undo ? "Undo" : ""} onaction={() => w.undo()} bottom="1.5em" />
   {/if}
   {@render overlays?.()}
 </Window>

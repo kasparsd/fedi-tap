@@ -1,53 +1,49 @@
 <script>
-  // "Acting as": the connected accounts as avatars, one tap to switch. Shown only with more than one account.
-  // SwiftUI: a HStack of Buttons (or Picker(.segmented) with avatar labels); selection drives the actions below.
+  // The account menu: the current account's avatar in the toolbar; it opens a menu with one checkmark item per
+  // connected account. Shown only with more than one account. It replaces the "Acting as" avatar strip.
+  // SwiftUI: ToolbarItem(placement: .topBarTrailing) { Menu { Picker("Account", selection: $current) { ForEach(accounts) {
+  // Label($0.handle, systemImage: …).tag($0.id) } } } label: { AvatarView(current) } } (or .toolbarTitleMenu).
+  // VoiceOver reads name and handle; a revoked account carries a "Session ended" badge.
   import { useWorld } from "../devices/context.js";
   import Avatar from "../kit/Avatar.svelte";
+  import Menu from "../kit/Menu.svelte";
 
   const w = useWorld();
 </script>
 
-{#if w.here.length > 1}
-  <div class="sw" role="group" aria-label="Acting as">
-    <div class="avs">
-      {#each w.here as a}
-        <button class="av" aria-pressed={a.id === w.active?.id} aria-label="{a.name}, {w.full(a)}" onclick={() => w.switchAccount(a.id)}>
-          <Avatar name={a.name} hue={a.hue} size="2.4em" ring={a.id === w.active?.id} badge={w.ended.includes(a.id) ? "!" : ""} />
-        </button>
-      {/each}
-    </div>
-    <div class="as"><span>Acting as</span><strong>{w.full(w.active)}</strong></div>
-  </div>
+{#if w.here.length > 1 && w.active}
+  <Menu
+    label="Account"
+    bind:open={w.ui.accountMenu}
+    items={w.here.map((a) => ({ label: w.full(a), subtitle: w.ended.includes(a.id) ? "Session ended" : a.name, checked: a.id === w.active?.id, onselect: () => w.switchAccount(a.id) }))}
+  >
+    {#snippet trigger({ toggle, open })}
+      <button class="av" aria-haspopup="menu" aria-expanded={open} aria-label="Account: {w.active?.name}, {w.full(w.active)}" onclick={toggle}>
+        <Avatar name={w.active?.name ?? ""} hue={w.active?.hue ?? 0} size="2.4em" badge={w.ended.includes(w.active?.id ?? "") ? "!" : ""} />
+      </button>
+    {/snippet}
+  </Menu>
 {/if}
 
 <style>
-  .sw {
-    display: flex;
-    align-items: center;
-    gap: 0.9em;
-    padding: 0 var(--inset) 0.9em;
-  }
-  .avs {
-    display: flex;
-    gap: 0.5em;
-  }
   .av {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 2.75em;
+    height: 2.75em;
+    padding: 0;
     border: 0;
-    padding: 0.2em;
-    background: transparent;
     border-radius: 50%;
+    background: var(--glass);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow), inset 0 0 0 0.5px var(--glass-edge);
   }
-  .as {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    font-size: 0.85em;
-  }
-  .as span {
-    color: var(--label2);
-  }
-  .as strong {
-    font-weight: 600;
-    overflow-wrap: anywhere;
+  :global([data-idiom="mac"]) .av {
+    width: 2.2em;
+    height: 2.2em;
+    box-shadow: none;
+    background: transparent;
   }
 </style>

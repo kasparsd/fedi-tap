@@ -19,10 +19,10 @@ export default {
         inExtension(w, "post");
         w.ui.problem = { kind: "offline", retry: true };
       },
-      next: "Tap Try again when you’re back online",
+      next: "Tap Try Again when you’re back online",
       notes: [
         "UX: Keeps the link; says nothing was sent; one button. No error code.",
-        "SwiftUI: `ContentUnavailableView` with a `Button`; `NWPathMonitor` can enable Try again by itself.",
+        "SwiftUI: `ContentUnavailableView` with a `Button`; `NWPathMonitor` can enable Try Again by itself.",
       ],
     },
     {
@@ -35,8 +35,8 @@ export default {
       },
       next: "(wait)",
       notes: [
-        "UX: A spinner with words, and the sheet still closes with Done at any time.",
-        "UX: A request that takes over 15 seconds becomes “didn’t answer” with Try again.",
+        "UX: A spinner with words, and the sheet still closes with the x at any time.",
+        "UX: A request that takes over 15 seconds becomes “didn’t answer” with Try Again.",
       ],
     },
     {
@@ -46,7 +46,7 @@ export default {
         inExtension(w, "failing");
         w.ui.problem = { kind: "refused", retry: true };
       },
-      next: "Try again, or write a post with the link",
+      next: "Try Again, or write a post with the link",
       notes: [
         "UX: Names the server. Offers the one useful alternative: share the link in a post of your own.",
         "UX: Servers can block unknown apps or hide posts from other servers (authorized fetch); the wording stays honest and short.",
@@ -58,10 +58,13 @@ export default {
       set: (w) => {
         w.network = "refused";
         inExtension(w, "post");
-        w.ui.toast = { id: "e", tone: "bad", text: "social.example didn’t answer. Nothing was sent." };
+        w.ui.status = { id: "e", tone: "bad", text: "social.example didn’t answer. Nothing was sent.", retry: { kind: "like", targetId: "post", accountId: "mira" } };
       },
-      next: "Tap the action again",
-      notes: ["UX: A failed action is a status, not a dialog; the buttons stay as they were, so trying again is one tap."],
+      next: "Tap Retry",
+      notes: [
+        "UX: A failed action is an inline row under the actions with the reason and a Retry button (like Mail’s connection status), never a dialog or a toast; the buttons stay as they were. Reserve an `.alert` for failures that need a decision.",
+        "SwiftUI: a `Label` row with a `Button(\"Retry\")`, `.sensoryFeedback(.error, trigger:)`, announced with `AccessibilityNotification.Announcement`.",
+      ],
     },
     {
       id: "plain",
@@ -71,7 +74,7 @@ export default {
         inExtension(w, "plain");
         w.ui.problem = { kind: "plain" };
       },
-      next: "Tap Write a post with this link",
+      next: "Tap Write a Post with This Link",
       notes: [
         "UX: A link without a post is not an error: it is still shareable. The primary button leads to the composer (F5).",
         "UX: No author hint here, since the page has no `fediverse:creator`.",
@@ -82,7 +85,7 @@ export default {
       title: "A server that isn’t supported",
       set: (w) => {
         w.ui.host = "feditap";
-        w.ui.app.onboarding = "connect";
+        w.ui.app.onboarding = "welcome";
         w.ui.connectField = "legacy.example";
         w.ui.connectError = { kind: "unsupported", host: "legacy.example" };
       },

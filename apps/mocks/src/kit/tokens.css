@@ -30,6 +30,7 @@
   --tint-soft: rgba(0, 136, 255, 0.14);
   --on-tint: #ffffff;
   --red: #ff383c;
+  --pink: #ff2d55;
   --green: #34c759;
   --orange: #ff8d28;
   --glass: rgba(255, 255, 255, 0.58);
@@ -38,6 +39,10 @@
   --glass-shadow: 0 6px 22px rgba(0, 0, 0, 0.13), 0 1px 3px rgba(0, 0, 0, 0.08);
   --scrim: rgba(0, 0, 0, 0.3);
   --web-bg: #ffffff;
+  --kb-bg: #d1d3d9;
+  --kb-key: #ffffff;
+  --kb-fn: #aeb3bd;
+  --kb-sep: rgba(0, 0, 0, 0.15);
 }
 
 [data-theme="dark"] {
@@ -56,6 +61,7 @@
   --tint-soft: rgba(0, 145, 255, 0.22);
   --on-tint: #ffffff;
   --red: #ff4245;
+  --pink: #ff375f;
   --green: #30d158;
   --orange: #ff9230;
   --glass: rgba(60, 60, 64, 0.55);
@@ -64,6 +70,10 @@
   --glass-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
   --scrim: rgba(0, 0, 0, 0.5);
   --web-bg: #1c1c1e;
+  --kb-bg: #2b2b2d;
+  --kb-key: #6a6a6e;
+  --kb-fn: #4a4a4d;
+  --kb-sep: rgba(255, 255, 255, 0.15);
 }
 
 /* Idioms. `touch`: 17 pt body, 44 pt targets, capsule controls. `mac`: 13 pt body, compact

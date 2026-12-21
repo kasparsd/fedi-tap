@@ -18,9 +18,9 @@
     <div class="cc" aria-label="Control Center">
       <span class="tile"><Icon name="icloud" size="1.4em" /></span>
       <span class="tile"><Icon name="globe" size="1.4em" /></span>
-      <button class="tile feditap" onclick={() => { w.ui.host = "feditap"; w.ui.app.tab = "post"; }} aria-label="Write a post, FediTap">
+      <button class="tile feditap" onclick={() => { w.ui.host = "feditap"; w.newPost(); }} aria-label="New Post, FediTap">
         <Icon name="square.and.pencil" size="1.6em" />
-        <span>Write a post</span>
+        <span>New Post</span>
       </button>
       <span class="tile"><Icon name="bolt" size="1.4em" /></span>
     </div>

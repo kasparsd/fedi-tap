@@ -1,7 +1,10 @@
 <script>
-  // Connect an account: a server (or full handle) with suggestions, then the system sign-in session.
-  // SwiftUI: Form { TextField("Server or handle") ; Section("Suggestions") { ForEach … Button } } and
-  // ASWebAuthenticationSession for the consent step. Errors name the problem and the next step.
+  // Connect an account: a server (or full handle) with suggestions, then the system sign-in session. Used as the first
+  // step of onboarding (`page`, Continue as a capped-width bottom button) and as the Add an Account sheet (Cancel leading,
+  // Continue trailing and prominent).
+  // SwiftUI: Form { Section { TextField("Server or handle", text:) .keyboardType(.URL) .textContentType(.URL)
+  // .textInputAutocapitalization(.never) .autocorrectionDisabled() .submitLabel(.go) } Section("Suggestions") { Button … } }
+  // and ASWebAuthenticationSession for the consent step. Errors name the problem and the next step.
   import { useWorld } from "../devices/context.js";
   import { SERVERS } from "../model/fixtures.js";
   import Button from "../kit/Button.svelte";
@@ -13,11 +16,12 @@
   import TextField from "../kit/TextField.svelte";
 
   /** @type {{ chrome?: 'page'|'sheet', onclose?: () => void, title?: string }} */
-  let { chrome = "page", onclose, title = "Connect an account" } = $props();
+  let { chrome = "page", onclose, title = "Add an Account" } = $props();
   const w = useWorld();
   const err = $derived(w.ui.connectError);
   const q = $derived(w.ui.connectField.trim().toLowerCase().replace(/^@?[^@\s]*@/, ""));
   const matches = $derived(SERVERS.filter((s) => !q || s.host.includes(q)));
+  const go = () => w.beginConnect(w.ui.connectField);
   const messages = {
     notfound: (/** @type {string} */ h) => `Couldn’t find a server at ${h}. Check the address, or enter your full handle, like @you@social.example.`,
     unsupported: (/** @type {string} */ h) => `${h} isn’t supported yet. It doesn’t offer the client API FediTap needs (ActivityPub client API or Mastodon API).`,
@@ -26,39 +30,42 @@
   };
 </script>
 
-<div class="connect">
-  <NavigationBar {title} sheet={chrome === "sheet"} large={chrome === "page"}>
-    {#snippet leading()}{#if chrome === "sheet"}<Button variant="glass" tone="label" onclick={onclose}>Cancel</Button>{/if}{/snippet}
-  </NavigationBar>
+<div class="connect" class:page={chrome === "page"}>
+  {#if chrome === "sheet"}
+    <NavigationBar {title} sheet>
+      {#snippet leading()}<Button variant="glass" tone="label" onclick={onclose}>Cancel</Button>{/snippet}
+      {#snippet trailing()}<Button variant="glassProminent" disabled={!w.ui.connectField.trim()} onclick={go}>Continue</Button>{/snippet}
+    </NavigationBar>
+  {/if}
   <List label="Connect">
     <Section footer="FediTap signs you in on your server’s own page. It never sees your password.">
       <div class="field">
         <TextField
+          plain
           id="server"
           label="Server or handle"
-          hideLabel={false}
-          placeholder="social.example or @you@social.example"
+          placeholder="Server or handle"
           inputmode="url"
           invalid={!!err}
           describedby={err ? "connect-err" : undefined}
           bind:value={w.ui.connectField}
-          onsubmit={() => w.beginConnect(w.ui.connectField)}
+          onsubmit={go}
         />
-        {#if err}
-          <p id="connect-err" class="err" role="alert"><Icon name="exclamationmark.triangle" /> {messages[err.kind](err.host)}</p>
-        {/if}
       </div>
     </Section>
-    <div class="go">
-      <Button full variant="glassProminent" size="large" disabled={!w.ui.connectField.trim()} onclick={() => w.beginConnect(w.ui.connectField)}>Continue</Button>
-    </div>
+    {#if err}
+      <p id="connect-err" class="err" role="alert"><Icon name="exclamationmark.triangle" /> {messages[err.kind](err.host)}</p>
+    {/if}
     <Section header="Suggestions">
       {#each matches as s}
-        <Row title={s.host} subtitle={s.software} chevron onclick={() => { w.ui.connectField = s.host; w.beginConnect(s.host); }} />
+        <Row title={s.host} subtitle={s.software} onclick={() => { w.ui.connectField = s.host; w.beginConnect(s.host); }} />
       {/each}
-      {#if !matches.length}<Row title="No match" subtitle="Press Continue to try “{q}”." />{/if}
+      {#if !matches.length}<Row title="No Match" subtitle="Press Continue to try “{q}”." />{/if}
     </Section>
   </List>
+  {#if chrome === "page"}
+    <div class="go"><Button variant="borderedProminent" size="large" disabled={!w.ui.connectField.trim()} onclick={go}>Continue</Button></div>
+  {/if}
 </div>
 
 <style>
@@ -68,21 +75,30 @@
     height: 100%;
     min-height: 0;
   }
-  :global([data-idiom="mac"]) .connect :global(.nav) {
-    width: 100%;
-    max-width: 46em;
-    margin: 0 auto;
-    box-sizing: border-box;
+  .connect.page {
+    height: auto;
+    flex: 1;
   }
   .field {
-    padding: 0.8em 1em;
+    padding: 0.35em 1em;
+    min-height: var(--row-h);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
   .err {
-    margin: 0.6em 0 0;
-    font-size: 0.88em;
+    margin: -0.8em var(--inset) 1.4em;
+    padding: 0 0.9em;
+    font-size: var(--t-footnote, 0.82em);
     color: var(--red);
   }
   .go {
-    padding: 0 var(--inset) 1.6em;
+    display: flex;
+    justify-content: center;
+    padding: 0.6em var(--inset) calc(var(--safe-bottom, 0px) + 0.6em);
+  }
+  .go :global(.btn) {
+    width: 100%;
+    max-width: 24em;
   }
 </style>

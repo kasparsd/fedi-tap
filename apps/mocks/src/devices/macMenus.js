@@ -62,16 +62,34 @@ export function menusFor(w) {
         id: "file",
         label: "File",
         items: [
-          { label: "New Post", shortcut: "⌘N", onselect: () => w.macNewPost() },
+          { label: "New Post", shortcut: "⌘N", onselect: () => w.newPost() },
           { label: "Open Link…", shortcut: "⌘O", onselect: () => w.macOpenLink() },
           { divider: true },
-          { label: "Post", shortcut: "⌘↩", disabled: !(w.ui.app.tab === "post" && w.appDraft.text.trim()), onselect: () => w.send(w.appDraft, "app") },
-          { label: "Save Draft", shortcut: "⌘S", disabled: !(w.ui.app.tab === "post" && w.appDraft.text.trim()) },
+          { label: "Post", shortcut: "⌘↩", disabled: !(w.ui.app.sheet === "compose" && w.appDraft.text.trim()), onselect: () => w.send(w.appDraft, "app") },
+          { label: "Save Draft", shortcut: "⌘S", disabled: !(w.ui.app.sheet === "compose" && w.appDraft.text.trim()), onselect: () => w.saveDraft(w.appDraft) },
           { divider: true },
           { label: "Close Window", shortcut: "⌘W" },
         ],
       },
       { id: "edit", label: "Edit", items: edit },
+      {
+        id: "post",
+        label: "Post",
+        items: (() => {
+          const id = w.ui.app.openTarget ?? "";
+          const t = id ? w.target(id) : null;
+          const post = t?.kind === "post";
+          const on = (/** @type {any} */ k) => !!id && w.isOn(k, id);
+          return [
+            { label: on("like") ? "Remove Like" : "Like", shortcut: "⌘L", disabled: !post, onselect: () => w.act("like", id) },
+            { label: on("repost") ? "Remove Repost" : "Repost", shortcut: "⇧⌘R", disabled: !post, onselect: () => w.act("repost", id) },
+            { label: on("bookmark") ? "Remove Bookmark" : "Bookmark", shortcut: "⌘B", disabled: !post || w.active?.api !== "mastodon", onselect: () => w.act("bookmark", id) },
+            { label: on("follow") ? "Unfollow" : "Follow", shortcut: "⇧⌘F", disabled: !t?.author, onselect: () => w.act("follow", id) },
+            { divider: true },
+            { label: "Reply…", shortcut: "⌘R", disabled: !post, onselect: () => w.openReply("app") },
+          ];
+        })(),
+      },
       {
         id: "account",
         label: "Account",
@@ -111,7 +129,7 @@ export function menusFor(w) {
         { label: "Settings…", shortcut: "⌘," },
         { label: "Safari Extensions…" },
         { divider: true },
-        { label: "Services", sub: [{ label: "Look Up", disabled: true }, { label: "Open in FediTap", disabled: !w.ui.selection }, { label: "Write a post with FediTap", disabled: !w.ui.selection }] },
+        { label: "Services", sub: [{ label: "Look Up", disabled: true }, { label: "Open in FediTap", disabled: !w.ui.selection }, { label: "New Post with FediTap", disabled: !w.ui.selection }] },
         { divider: true },
         { label: "Hide Safari", shortcut: "⌘H" },
         { label: "Quit Safari", shortcut: "⌘Q" },

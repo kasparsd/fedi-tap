@@ -27,7 +27,7 @@
         open: true,
         sub: [
           { label: "Open in FediTap", disabled: !w.ui.selectedLink, hot: !!w.ui.selectedLink, onselect: () => w.openLinkInApp("post") },
-          { label: "Write a post with FediTap", hot: !w.ui.selectedLink, onselect: () => w.openWriteSelection() },
+          { label: "New Post with FediTap", hot: !w.ui.selectedLink, onselect: () => w.openWriteSelection() },
         ],
       },
     ]),
@@ -35,10 +35,10 @@
   const actions = [
     { n: "Open in FediTap", s: "Show a link in the app", i: "arrow.up.forward.app" },
     { n: "Like", s: "Like a post as an account", i: "heart" },
-    { n: "Repost", s: "Repost a post as an account", i: "repeat" },
+    { n: "Repost", s: "Repost a post as an account", i: "arrow.2.squarepath" },
     { n: "Bookmark", s: "Bookmark a post (Mastodon API accounts)", i: "bookmark" },
     { n: "Follow", s: "Follow an account", i: "person.badge.plus" },
-    { n: "Write a post", s: "Open the composer, optionally with text", i: "square.and.pencil" },
+    { n: "New Post", s: "Open the composer, optionally with text", i: "square.and.pencil" },
   ];
 </script>
 
@@ -65,14 +65,14 @@
     <List label="FediTap actions">
       <Section header="Actions" footer="Shortcuts, Siri, Spotlight and the Action button can run these without opening the app.">
         {#each actions as a}
-          <Row title={a.n} subtitle={a.s} icon={a.i} iconTint="#007aff" chevron onclick={() => (w.ui.system = "shortcuts-action")} />
+          <Row title={a.n} subtitle={a.s} icon={a.i} chevron onclick={() => (w.ui.system = "shortcuts-action")} />
         {/each}
       </Section>
     </List>
   {:else if kind === "shortcuts-action"}
     <NavigationBar title="Like a post" sheet={false}>
-      {#snippet leading()}<Button variant="glass" tone="label" icon="chevron.left" onclick={() => (w.ui.system = "shortcuts-list")}>Back</Button>{/snippet}
-      {#snippet trailing()}<Button variant="glassProminent" icon="bolt" onclick={() => (w.ui.toast = { id: "s", text: `Liked as ${w.full(w.active)}` })}>Run</Button>{/snippet}
+      {#snippet leading()}<Button variant="glass" tone="label" iconOnly icon="chevron.left" label="Back" onclick={() => (w.ui.system = "shortcuts-list")} />{/snippet}
+      {#snippet trailing()}<Button variant="glassProminent" icon="bolt" onclick={() => (w.ui.status = { id: "s", text: `Liked as ${w.full(w.active)}` })}>Run</Button>{/snippet}
     </NavigationBar>
     <List label="Shortcut">
       <Section header="Receives">
@@ -88,7 +88,7 @@
           </div>
         </div>
       </Section>
-      {#if w.ui.toast}<p class="res" role="status"><Icon name="checkmark.circle" /> {w.ui.toast.text}</p>{/if}
+      {#if w.ui.status}<p class="res" role="status"><Icon name="checkmark.circle" /> {w.ui.status.text}</p>{/if}
     </List>
   {:else if kind === "control-gallery"}
     <NavigationBar title="Add a Control" sheet={false}>
@@ -98,8 +98,8 @@
       <Section header="FediTap">
         <div class="ctl">
           <span class="tile"><Icon name="square.and.pencil" size="1.8em" /></span>
-          <div><strong>Write a post</strong><span>Opens the FediTap composer</span></div>
-          <Button variant="borderedProminent" size="small" onclick={() => (w.ui.toast = { id: "c", text: "Added to Control Center" })}>{w.ui.toast ? "Added" : "Add"}</Button>
+          <div><strong>New Post</strong><span>Opens the FediTap composer</span></div>
+          <Button variant="borderedProminent" size="small" onclick={() => (w.ui.status = { id: "c", text: "Added to Control Center" })}>{w.ui.status ? "Added" : "Add"}</Button>
         </div>
       </Section>
     </List>
@@ -107,7 +107,7 @@
     <NavigationBar title="Action Button" large />
     <List label="Action Button">
       <Section header="Control" footer="Press and hold the Action button to write a post with FediTap.">
-        <Row title="Control" subtitle="Write a post · FediTap" icon="hand.tap" iconTint="#ff9500" selected />
+        <Row title="Control" subtitle="New Post · FediTap" icon="hand.tap" iconTint="#ff9500" selected />
         <Row title="Shortcut" subtitle="Choose a shortcut" icon="bolt" iconTint="#ff9f0a" chevron />
         <Row title="Camera" icon="photo" iconTint="#8e8e93" />
       </Section>

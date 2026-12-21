@@ -41,7 +41,7 @@
   {:else if sheetLike}
     <div class="stack" role="alertdialog" aria-label={title}>
       <div class="card">
-        <div class="head"><strong>{title}</strong>{#if message}<span>{message}</span>{/if}</div>
+        {#if title || message}<div class="head">{#if title}<strong>{title}</strong>{/if}{#if message}<span>{message}</span>{/if}</div>{/if}
         {#each normal as a}
           <button class="act" class:destructive={a.role === "destructive"} onclick={() => { a.onclick?.(); }}>{a.label}</button>
         {/each}
@@ -231,6 +231,9 @@
   .card .head strong {
     font-size: 0.85em;
     font-weight: 600;
+  }
+  .card .act:first-child {
+    border-top: 0;
   }
   .card .act {
     display: block;

@@ -26,7 +26,7 @@ export default {
       next: "Tap Follow",
       advanceWhen: (w) => w.reaction("profile").follow !== "no",
       notes: [
-        "UX: A profile has Follow and Mention; the first few recent posts are plain text so the person knows who this is.",
+        "UX: A profile has Follow (the one prominent button until it is on) and Mention; the first few recent posts are plain text so the person knows who this is.",
         "UX: Locked accounts say so up front, because Follow becomes a request.",
         "SwiftUI: `ScrollView` header + `Section(\"Recent posts\")`; recent posts load with the profile (one request).",
       ],
@@ -42,23 +42,20 @@ export default {
       advanceTo: "mention",
       advanceWhen: (w) => w.ui.extView === "write",
       notes: [
-        "UX: For a locked account the label says “Follow requested” and stays until the account answers. Undo withdraws the request.",
+        "UX: For a locked account the label says “Follow requested” and stays until the account answers. Pressing the button again withdraws the request.",
         "UX: For an open account it reads “Following”.",
       ],
     },
     {
       id: "more",
       title: "More posts: Open in FediTap",
-      set: (w) => {
-        inExtension(w, "profile");
-        w.ui.openInApp = { targetId: "profile", what: "more posts" };
-      },
-      next: "Tap Open FediTap",
+      set: (w) => inExtension(w, "profile"),
+      next: "Tap Open in FediTap",
       advanceWhen: (w) => w.ui.host === "feditap",
       notes: [
-        "UX: The Share card acts on the one thing shared and never browses. “More posts”, the author, a thread: all say “Open in FediTap”.",
-        "Risk: On iOS an extension can’t open its app; if verification fails the dialog says “Open FediTap from your Home Screen”; the item is kept as the app’s next link.",
-        "SwiftUI: `.confirmationDialog` with Open / Cancel; the app handles `feditap://open?url=…`.",
+        "UX: The Share card acts on the one thing shared and never browses. “More posts”, the author row, a thread: all are plain buttons that say where they go (“Open in FediTap”, with the trailing arrow.up.forward.app symbol). There is no confirmation alert: opening an app destroys nothing (HIG Alerts: use them sparingly).",
+        "Risk: On iOS an extension can’t open its app; if verification fails the row shows inline footnote text, “Open FediTap from your Home Screen”, and the item is kept as the app’s next link.",
+        "SwiftUI: `Button(\"Open in FediTap\", systemImage: \"arrow.up.forward.app\")` (or `Link`); the app handles `feditap://open?url=…`.",
       ],
     },
     {

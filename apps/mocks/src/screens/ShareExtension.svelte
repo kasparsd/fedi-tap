@@ -1,43 +1,58 @@
 <script>
   // The FediTap Share extension: it does the work inside the sheet. Post card first, then the actions.
-  // SwiftUI: a UIHostingController inside NSExtensionContext (iOS) / an NSSharingService-style view (macOS),
-  // content = NavigationStack { TargetView } with .presentationDetents([.large]). Done calls completeRequest.
-  import { useWorld } from "../devices/context.js";
+  // SwiftUI: a UIHostingController inside NSExtensionContext (iOS) / an NSSharingService-style popover (macOS),
+  // content = NavigationStack { TargetView } with .presentationDragIndicator(.hidden) (full height; medium if the
+  // extension can ask for it, to verify). Toolbar: Button(role: .close) leading, the account Menu trailing; the title is
+  // the object ("Post", "Profile", "Link"), never the app name. On the Mac it is a popover from Safari's Share
+  // button: no title bar, no Done; Esc or a click outside closes it, and a draft survives (saved when it closes).
+  import { useDevice, useWorld } from "../devices/context.js";
   import Alert from "../kit/Alert.svelte";
-  import Button from "../kit/Button.svelte";
-  import ContentUnavailable from "../kit/ContentUnavailable.svelte";
   import NavigationBar from "../kit/NavigationBar.svelte";
+  import Row from "../kit/Row.svelte";
   import Sheet from "../kit/Sheet.svelte";
-  import Toast from "../kit/Toast.svelte";
   import AccountSwitcher from "./AccountSwitcher.svelte";
+  import ActionRow from "./ActionRow.svelte";
   import Composer from "./Composer.svelte";
   import LinkCard from "./LinkCard.svelte";
+  import PostCard from "./PostCard.svelte";
   import TargetView from "./TargetView.svelte";
 
   const w = useWorld();
+  const d = useDevice();
   const t = $derived(w.target(w.ui.shareTarget));
   const view = $derived(w.ui.extView);
-  const toast = $derived(w.ui.toast);
-  const busyUndo = $derived(w.ui.busy === "undo");
-  const oia = $derived(w.ui.openInApp);
+  const mac = $derived(d.idiom === "mac");
+  const title = $derived(t?.kind === "profile" ? "Profile" : t?.kind === "post" ? "Post" : "Link");
 </script>
 
 <Sheet detent="large" label="FediTap" popover onclose={() => w.requestClose()}>
   {#if view !== "target"}
-    <Composer draft={w.extDraft} where="ext" chrome="sheet" oncancel={() => (w.ui.extView = "target")} />
+    <Composer draft={w.extDraft} where="ext" oncancel={() => (w.ui.extView = "target")} />
   {:else}
     <div class="ext">
-      <NavigationBar sheet title="FediTap" subtitle={t?.author ? t.author.server : t?.site ?? ""}>
-        {#snippet leading()}<Button variant="glass" tone="label" onclick={() => w.requestClose()}>Done</Button>{/snippet}
-      </NavigationBar>
-      <div class="body">
+      {#if mac}
+        {#if w.here.length > 1}<div class="macbar"><AccountSwitcher /></div>{/if}
+      {:else}
+        <NavigationBar sheet {title} subtitle={t?.author ? t.author.server : (t?.site ?? "")} onclose={() => w.requestClose()}>
+          {#snippet trailing()}{#if w.signedIn}<AccountSwitcher />{/if}{/snippet}
+        </NavigationBar>
+      {/if}
+      <div class="body" class:macbody={mac}>
         {#if !w.signedIn}
-          {#if t}<div class="keep"><LinkCard target={t.kind === "post" || t.kind === "profile" || t.kind === "failing" ? { ...t, title: t.url.replace("https://", ""), site: "Link kept" } : t} /></div>{/if}
-          <ContentUnavailable icon="person.crop.circle" title="Connect an account first" description="FediTap keeps this link. Connecting happens in the app, which then opens the same link.">
-            <Button variant="glassProminent" size="large" icon="arrow.up.forward.app" onclick={() => w.openAppToConnect()}>Connect in FediTap</Button>
-          </ContentUnavailable>
+          <!-- Delay sign-in: the public post is shown first, the actions wait for an account. -->
+          {#if t?.kind === "post"}
+            <PostCard target={t} compact disabled />
+            <div class="gap"></div>
+            <ActionRow targetId={t.id} onreply={() => {}} disabled />
+          {:else if t}
+            <div class="keep"><LinkCard target={t.kind === "profile" || t.kind === "failing" ? { ...t, title: t.url.replace("https://", ""), site: "Link kept" } : t} /></div>
+          {/if}
+          <div class="connect">
+            <div class="keep">
+              <Row title="Connect an Account" subtitle="FediTap opens, signs you in and brings you back to this link." icon="arrow.up.forward.app" tint onclick={() => w.openAppToConnect()} />
+            </div>
+          </div>
         {:else}
-          <AccountSwitcher />
           <TargetView
             targetId={w.ui.shareTarget}
             where="ext"
@@ -48,37 +63,16 @@
           />
         {/if}
       </div>
-      {#if toast}
-        <Toast
-          text={busyUndo ? "Undoing…" : toast.text}
-          tone={toast.tone}
-          busy={busyUndo}
-          actionLabel={toast.undo ? "Undo" : ""}
-          onaction={() => w.undo()}
-          bottom="calc(var(--safe-bottom, 0px) + 1em)"
-        />
-      {/if}
     </div>
-  {/if}
-  {#if oia}
-    <Alert
-      style="dialog"
-      title={oia.what === "author" ? "Open this account in FediTap?" : "Open in FediTap?"}
-      message="The Share card acts on this one link. To browse {oia.what}, FediTap opens the app on it."
-      actions={[
-        { label: "Open in FediTap", onclick: () => w.openInApp(oia.targetId) },
-        { label: "Cancel", role: "cancel", onclick: () => (w.ui.openInApp = null) },
-      ]}
-      onclose={() => (w.ui.openInApp = null)}
-    />
   {/if}
   {#if w.ui.closeEarly}
     <Alert
-      title="FediTap will finish this when you open it"
-      message="Your post is still sending. If you close now, it is saved and FediTap finishes it the next time you open the app."
+      style="dialog"
+      title="Still Sending"
+      message="Your post hasn’t finished sending."
       actions={[
-        { label: "Keep waiting", role: "cancel", onclick: () => (w.ui.closeEarly = false) },
-        { label: "Close", preferred: true, onclick: () => w.commitCloseEarly() },
+        { label: "Finish in FediTap Later", onclick: () => w.commitCloseEarly() },
+        { label: "Keep Waiting", role: "cancel", onclick: () => (w.ui.closeEarly = false) },
       ]}
       onclose={() => (w.ui.closeEarly = false)}
     />
@@ -98,6 +92,20 @@
     min-height: 0;
     overflow-y: auto;
     padding: 0.4em 0 5em;
+  }
+  .macbody {
+    padding-top: 0.9em;
+  }
+  .macbar {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0.6em 0.8em 0;
+  }
+  .gap {
+    height: 0.9em;
+  }
+  .connect {
+    margin-top: 1.2em;
   }
   .keep {
     margin: 0 var(--inset);

@@ -84,13 +84,15 @@ export default {
       set: (w) => {
         w.endSession("mira");
         inApp(w, "accounts");
+        w.ui.app.route = "account";
+        w.ui.app.accountId = "mira";
       },
-      next: "Tap Reconnect",
+      next: "Tap Reconnect…",
       advanceWhen: (w) => !!w.ui.auth,
       notes: [
-        "UX: The Accounts list shows “Session ended” on the row with a Reconnect button; a badge on the avatar shows it in the Share card’s switcher too.",
+        "UX: In Settings › Accounts the row says “Session ended” (and the avatar carries a badge, also in the Share card’s account menu); its page has Reconnect…, which keeps the action you started.",
         "UX: Other accounts keep working.",
-        "SwiftUI: `.badge(…)` on the Accounts tab item when any session has ended.",
+        "SwiftUI: `.badge(…)` on the Settings tab item and the Accounts row when any session has ended.",
       ],
     },
   ],

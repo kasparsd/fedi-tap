@@ -25,11 +25,11 @@ export default {
       set: (w) => {
         inApp(w, "accounts");
       },
-      next: "Tap Connect on this device for @mira",
+      next: "Tap Connect next to @mira (on the Mac: select it, then Connect on This Mac…)",
       advanceWhen: (w) => !!w.ui.auth,
       notes: [
         "UX: The list of accounts syncs, tokens never do (refresh tokens rotate; two devices would invalidate each other). So the new device knows who you are but must be connected once.",
-        "UX: The label says the device: “Connect on this iPad” / “Connect on this Mac”.",
+        "UX: The list has one Add control (the toolbar plus); accounts that arrived from iCloud say “Connect” on their row, and their page says the device: “Connect on This iPad…” / “Connect on This Mac…”. Accounts are inside Settings (the Mac: the Accounts pane of the Settings window).",
         "SwiftUI: `NSUbiquitousKeyValueStore` (account list only); observe `didChangeExternallyNotification`.",
       ],
     },

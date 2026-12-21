@@ -41,7 +41,7 @@ export default {
     },
     {
       id: "compose",
-      title: "Write a post with this link",
+      title: "Write a Post with This Link",
       set: (w) => {
         article(w, true);
         inExtension(w, "article");
@@ -65,10 +65,10 @@ export default {
         w.extDraft.mention = "";
       },
       next: "Finish your comment, then tap Post",
-      advanceWhen: (w) => !!w.ui.toast?.text.startsWith("Posted"),
+      advanceWhen: (w) => !!w.ui.status?.text.startsWith("Posted"),
       notes: [
         "UX: The link is added to the end of the post when it is sent, so the text can be edited freely.",
-        "UX: The counter includes the link (23 characters on Mastodon-API servers, its full length elsewhere) and the quote.",
+        "UX: The characters left in the bar include the link (23 characters on Mastodon-API servers, its full length elsewhere) and the quote.",
       ],
     },
     {
@@ -78,11 +78,11 @@ export default {
         article(w, true);
         inExtension(w, "article");
         w.ui.extView = "target";
-        w.ui.toast = { id: "p", text: `Posted as ${w.full(w.active)}` };
+        w.ui.status = { id: "p", text: `Posted as ${w.full(w.active)}` };
       },
-      next: "Tap Done",
+      next: "Tap Close (x)",
       advanceWhen: (w) => w.ui.share === null,
-      notes: ["UX: After posting, the sheet shows a quiet confirmation; with no post to react to, the body is the link card."],
+      notes: ["UX: After posting, the sheet shows a caption (“Posted as @mira@social.example”) under the link card, with a success haptic and a VoiceOver announcement; there is no toast and no Undo (the server owns the post; Recent lists it)."],
     },
     {
       id: "no-selection",

@@ -19,8 +19,9 @@ export default {
       advanceTo: "about",
       advanceWhen: (w) => w.ui.app.route === "about",
       notes: [
-        "UX: Few settings, all in plain words. Accounts live in their own tab; Settings holds defaults and system help.",
-        "SwiftUI: `Form` with `Section`; on the Mac the `Settings` scene (⌘,) with the same content in a `TabView`.",
+        "UX: Few settings, all in plain words, grouped by purpose: Accounts, Posting Defaults, Sync, Share Sheet and Safari, Help, About. Accounts is the first row (it pushes the account list); on the Mac it is a pane of the Settings window. Row icons are plain tinted symbols; colour is kept for meaning.",
+        "UX: Section headers are Title Case, not hand-uppercased: iOS 26 may draw grouped headers differently; whatever the OS does is the target (verify in an iOS 26 simulator).",
+        "SwiftUI: `Form` with `Section(\"Header\")` inside a `NavigationStack`, pushed screens through `NavigationLink` (standard chevron back button and edge swipe); on the Mac the `Settings` scene (⌘,) with General, Accounts, Safari and About in a `TabView`, minimize and zoom dimmed.",
       ],
     },
     {
@@ -66,13 +67,13 @@ export default {
     },
     {
       id: "enable",
-      title: "Share sheet help",
+      title: "Share Sheet help",
       set: (w) => {
         inApp(w, "settings");
         w.ui.app.onboarding = "enable";
       },
       next: "(same page as first launch)",
-      notes: ["UX: The one-time setup page can be reopened any time."],
+      notes: ["UX: The one-time setup page can be reopened any time from Settings › Help › Set Up the Share Sheet, with Try It."],
     },
     {
       id: "shortcuts",

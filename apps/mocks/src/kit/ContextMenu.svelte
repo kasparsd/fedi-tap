@@ -1,6 +1,7 @@
 <script>
-  // SwiftUI: .contextMenu { … } on a view. Long press on touch, right-click or the Menu key
-  // elsewhere; the quick tap still does the control's own job. `open` can be set to show it.
+  // SwiftUI: Menu { Toggle … } label: { … } primaryAction: { … } (a tap does the button's job, a long press opens the menu) or
+  // .contextMenu { … }; right-click or the Menu key elsewhere. `open` can be set to show it. With no items it does nothing.
+  // The menu is also reachable without a long press through the account menu in the toolbar and VoiceOver custom actions.
   import MenuPanel from "./MenuPanel.svelte";
 
   /**
@@ -18,6 +19,7 @@
 
   const start = () => {
     clearTimeout(timer);
+    if (!items.length) return;
     timer = setTimeout(() => {
       open = true;
       swallow = true;
@@ -27,6 +29,7 @@
 
   /** @param {MouseEvent} e */
   const ctx = (e) => {
+    if (!items.length) return;
     e.preventDefault();
     open = true;
   };

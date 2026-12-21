@@ -8,6 +8,7 @@
   import Icon from "./Icon.svelte";
   import Mark from "./Mark.svelte";
   import Sheet from "./Sheet.svelte";
+  import Thumb from "./Thumb.svelte";
 
   /** @type {{ title: string, subtitle: string, kind?: 'link'|'photos'|'text', onchoose: () => void, onclose?: () => void, count?: number }} */
   let { title, subtitle, kind = "link", onchoose, onclose, count = 1 } = $props();
@@ -27,15 +28,15 @@
   ];
   const actions = $derived(
     kind === "photos"
-      ? ["Copy Photos", "Save to Files", "Duplicate", "Hide", "Add to Album"]
-      : ["Copy", "Add to Reading List", "Add Bookmark", "Find on Page", "Add to Home Screen", "Edit Actions…"],
+      ? [["Copy Photos", "doc.on.doc"], ["Save to Files", "tray"], ["Duplicate", "plus.square"], ["Hide", "eye"], ["Add to Album", "photo.on.rectangle"]]
+      : [["Copy", "doc.on.doc"], ["Add to Reading List", "book"], ["Add Bookmark", "bookmark"], ["Find on Page", "magnifyingglass"], ["Add to Home Screen", "plus.square"], ["Edit Actions…", "ellipsis"]],
   );
 </script>
 
 {#snippet body()}
   <div class="share">
     <div class="head">
-      <div class="thumb" aria-hidden="true">{#if kind === "photos"}🏞{:else}<Mark size="1.4em" />{/if}</div>
+      <div class="thumb" aria-hidden="true">{#if kind === "photos"}<Thumb hue={205} scene="hills" radius="0.7em" />{:else}<Mark size="1.4em" />{/if}</div>
       <div class="t">
         <strong>{title}</strong>
         <span>{subtitle}</span>
@@ -57,7 +58,7 @@
     </div>
     <ul class="actions">
       {#each actions as a}
-        <li><span>{a}</span><Icon name="chevron.right" size="0.8em" /></li>
+        <li><span>{a[0]}</span><Icon name={a[1]} /></li>
       {/each}
     </ul>
     {#if kind === "photos"}<p class="meta">{count} {count === 1 ? "photo" : "photos"} selected</p>{/if}
@@ -160,7 +161,6 @@
   .tile.feditap {
     background: none;
     border-radius: 22.5%;
-    box-shadow: 0 0 0 0.16em var(--tint);
   }
   .n {
     font-size: 0.72em;

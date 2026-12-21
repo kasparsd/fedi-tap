@@ -36,7 +36,7 @@
         {#if w.reaction("profile").follow === "no"}
           <button onclick={() => w.act("follow", "profile")}>Follow</button>
         {:else}
-          <span class="fin">{w.reaction("profile").follow === "requested" ? "Follow requested" : "Following"} <button class="u" onclick={() => w.toggleOff("follow", "profile")}>Undo</button></span>
+          <span class="fin">{w.reaction("profile").follow === "requested" ? "Follow requested" : "Following"} <button class="u" onclick={() => w.act("follow", "profile")}>Unfollow</button></span>
         {/if}
       </div>
     {/if}

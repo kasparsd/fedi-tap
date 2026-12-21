@@ -1,6 +1,6 @@
 <script>
-  // SwiftUI: TextEditor(text:) with an overlay Text for the placeholder and a counter in a
-  // safeAreaInset(edge: .bottom). `limit` 0 means no counter. `counterNote` names the strictest server.
+  // SwiftUI: TextEditor(text:) with an overlay Text for the placeholder. `limit` 0 means no counter here (the composer shows
+  // the characters left in its keyboard bar). `counterNote` names the strictest server.
   /** @type {{ value?: string, placeholder?: string, limit?: number, counterNote?: string, label?: string, rows?: number, id?: string, autofocus?: boolean, used?: number }} */
   let { value = $bindable(""), placeholder = "", limit = 0, counterNote = "", label = "Post text", rows = 5, id = "te", used = undefined } = $props();
   const n = $derived(used ?? value.length);
@@ -12,7 +12,7 @@
   <textarea {id} bind:value {placeholder} {rows} aria-describedby={limit ? `${id}-count` : undefined}></textarea>
   {#if limit}
     <div id="{id}-count" class="count" class:over={left < 0} class:near={left >= 0 && left < 20}>
-      {left < 0 ? `${-left} over` : `${n} of ${limit}`}{counterNote ? `, ${counterNote}` : ""}
+      {left < 0 ? `${-left} over` : `${left} left`}{counterNote ? `, ${counterNote}` : ""}
     </div>
   {/if}
 </div>

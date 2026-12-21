@@ -21,15 +21,27 @@ export function inExtension(w, target) {
   if (target === "article") w.openWrite();
 }
 
-/** The FediTap app is in front on a tab. @param {World} w @param {'open'|'post'|'accounts'|'settings'} [tab] */
+/**
+ * The FediTap app is in front on a tab. `accounts` is Settings with the Accounts screen pushed (on the Mac, the Settings
+ * window's Accounts pane); `post` is the Open tab with the New Post sheet up.
+ * @param {World} w @param {'open'|'recent'|'settings'|'accounts'|'post'} [tab]
+ */
 export function inApp(w, tab = "open") {
   w.ui.host = "feditap";
-  w.ui.app.tab = tab;
+  if (tab === "accounts") {
+    w.ui.app.tab = "settings";
+    w.ui.app.route = "accounts";
+  } else if (tab === "post") {
+    w.ui.app.tab = "open";
+    w.ui.app.sheet = "compose";
+  } else {
+    w.ui.app.tab = tab;
+  }
 }
 
-/** A completed action, as if the person had tapped and the server answered. @param {World} w @param {'like'|'repost'|'bookmark'|'follow'} kind @param {string} target */
+/** A completed action, as if the person had pressed and the server answered (the caption under the actions says so). @param {World} w @param {'like'|'repost'|'bookmark'|'follow'} kind @param {string} target */
 export function done(w, kind, target, accountId = w.active?.id ?? "mira") {
   w.applyAction(kind, target, accountId);
   const text = { like: "Liked", repost: "Reposted", bookmark: "Bookmarked", follow: w.target(target)?.author?.locked ? "Follow requested" : "Following" }[kind];
-  w.ui.toast = { id: `t-${kind}`, text: `${text} as ${w.full(w.account(accountId) ?? null)}`, undo: { kind, targetId: target, accountId } };
+  w.ui.status = { id: `t-${kind}`, text: `${text} as ${w.full(w.account(accountId) ?? null)}` };
 }

@@ -51,13 +51,29 @@ export default {
       id: "compose",
       title: "New post with images",
       set: composer,
-      next: "Describe each image",
-      advanceWhen: (w) => w.extDraft.images.every((i) => i.alt.trim().length > 0),
+      next: "Tap ALT on a picture to describe it",
+      advanceWhen: (w) => w.ui.alt !== null,
       notes: [
-        "UX: Each image has a description field right beside it. An image without a description is allowed, but the footer asks for one.",
-        "UX: The From row starts with the current account; more accounts is F15.",
+        "UX: Pictures sit in a horizontal strip of rounded thumbnails under the editor, each with an x to remove it (44 pt hit region) and an ALT badge, orange while the description is missing and dark once it exists. Photos are added from the bar above the keyboard.",
+        "UX: An image without a description is allowed; one footnote says why descriptions help, once. The From row appears only for a new post with two or more accounts (F15).",
         "SwiftUI: thumbnails via `CGImageSourceCreateThumbnailAtIndex`: don’t decode full photos in an extension (memory).",
-        "UX: Decided: descriptions are asked for, not required. Post stays enabled; each image without one shows “Add a description” and the composer says why once.",
+        "UX: Decided: descriptions are asked for, not required. Post stays enabled; the ALT badge of an image without one is orange.",
+        "SwiftUI: `PhotosPicker(selection:maxSelectionCount: 4, matching: .images)` from the keyboard bar, drag to reorder.",
+      ],
+    },
+    {
+      id: "describe",
+      title: "Describe a picture",
+      set: (w) => {
+        composer(w);
+        w.ui.alt = 0;
+        w.extDraft.images[0].alt = "Green hills under a pale sky, the sun low on the right.";
+      },
+      next: "Tap Done",
+      advanceWhen: (w) => w.ui.alt === null,
+      notes: [
+        "UX: The description opens on its own screen: the picture, a multi-line editor and its counter (Mastodon allows 1,500 characters; a one-line field cut text off). Back discards, Done saves.",
+        "SwiftUI: a pushed screen (or a medium-detent sheet) with `Image`, `TextEditor`, toolbar back + Done (prominent).",
       ],
     },
     {
@@ -70,7 +86,7 @@ export default {
         w.extDraft.text = "A good day outside.";
       },
       next: "Tap Post",
-      advanceWhen: (w) => !!w.ui.toast?.text.startsWith("Posted"),
+      advanceWhen: (w) => !!w.ui.status?.text.startsWith("Posted"),
       notes: ["UX: Descriptions travel with each image (`description` in the Mastodon API, `name` on an ActivityPub attachment)."],
     },
     {
@@ -100,12 +116,12 @@ export default {
         w.extDraft.stage = "Uploading image 2 of 3…";
         w.ui.closeEarly = true;
       },
-      next: "Tap Close",
+      next: "Tap Finish in FediTap Later",
       advanceWhen: (w) => w.ui.share === null,
       notes: [
-        "UX: Closing early saves the post to the shared outbox and says “FediTap will finish this when you open it”. Honest about the limit; no promise of background work.",
+        "UX: Closing while it sends asks with a confirmation dialog titled “Still Sending”: Finish in FediTap Later, or Keep Waiting (cancel). It is not an informational alert: a question with a result for each button, shown for the Close button and for a swipe down. The post goes to the shared outbox. Honest about the limit; no promise of background work.",
         "UX: The app finishes it on next launch and lists it in Recent (see the next step).",
-        "SwiftUI: `.confirmationDialog` on Cancel while `sending`; the outbox is a JSON file in the app group container.",
+        "SwiftUI: `.confirmationDialog(\"Still Sending\", isPresented:)` with `.interactiveDismissDisabled(isSending)` and a custom dismiss path; the outbox is a JSON file in the app group container.",
         "UX: Decided: no notifications in 1.0. A post left in the outbox is finished on the next launch and listed in Recent; asking for notification permission just for that isn’t worth it.",
       ],
     },
@@ -114,13 +130,14 @@ export default {
       title: "Finished in the app",
       set: (w) => {
         w.ui.host = "feditap";
-        w.ui.app.tab = "open";
+        w.ui.app.tab = "recent";
+        w.ui.app.main = "recent";
         w.outbox.unshift({ id: "pending", text: "Post with 3 images", accountId: "mira", time: "waiting", pending: true });
       },
       next: "Tap Finish",
       advanceWhen: (w) => !w.outbox.some((o) => o.pending),
       notes: [
-        "UX: Recent shows the waiting post first, with one Finish button; the app never sends it behind your back.",
+        "UX: Recent (its own tab) shows the waiting post first, with one Finish button; the app never sends it behind your back.",
         "UX: If it fails again the post stays here with the reason.",
       ],
     },

@@ -1,5 +1,5 @@
 <script>
-  // What a shared link shows once loaded: the post (or profile) first, then the actions, then Acting as.
+  // What a shared link shows once loaded: the post (or profile) first, then the actions, then the status line.
   // Used by the Share extension and by the app's Open tab, so both look and behave the same.
   import { useWorld } from "../devices/context.js";
   import Progress from "../kit/Progress.svelte";
@@ -8,6 +8,7 @@
   import PostCard from "./PostCard.svelte";
   import ProfileCard from "./ProfileCard.svelte";
   import Problem from "./Problem.svelte";
+  import StatusLine from "./StatusLine.svelte";
 
   /** @type {{ targetId: string, where: 'ext'|'app', onreply: () => void, onwrite: () => void, loading?: boolean, problem?: any }} */
   let { targetId, where, onreply, onwrite, loading = false, problem = null } = $props();
@@ -23,12 +24,12 @@
   <PostCard target={t} />
   <div class="gap"></div>
   <ActionRow targetId={t.id} {onreply} />
-  {#if w.here.length > 1}<p class="acting">Acting as <strong>{w.full(w.active)}</strong>. Press and hold an action to use another account.</p>{/if}
 {:else if t?.kind === "profile"}
   <ProfileCard target={t} onmention={onreply} />
 {:else if t}
   <div class="linkbox"><LinkCard target={t} /></div>
 {/if}
+{#if !loading && !problem}<StatusLine />{/if}
 
 <style>
   .loading {
@@ -38,12 +39,6 @@
   }
   .gap {
     height: 0.9em;
-  }
-  .acting {
-    margin: 0.9em var(--inset) 0;
-    font-size: 0.82em;
-    color: var(--label2);
-    text-align: center;
   }
   .linkbox {
     margin: 0 var(--inset);

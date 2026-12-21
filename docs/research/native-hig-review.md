@@ -365,3 +365,25 @@ Do these in order; each is small enough for one commit.
 - **O9 Settings.** Recommend a standard Mac Settings scene with panes (General, Accounts, Safari, About) and, on iPad, Settings as the last sidebar item; on iPhone keep it as a tab. Accounts moves inside Settings on the Mac only.
 - **O10 Onboarding length.** Recommend two steps (connect; enable and try the Share sheet) and no feature list or licence line; the alternative is a single connect step with the enable guidance as a TipKit tip after the first connection.
 - **O11 Share card detents.** If the extension can request a medium detent, use medium for the card and large for composing; otherwise accept the full-height card and hide the grabber.
+
+## Applied
+
+Applied to `apps/mocks` on branch `claude/optimistic-goodall-bfofhw`, in fix-list order. Plan decisions (`docs/plans/native-apple-apps.md`) won where they differed. Checks: `npm run check` 0 errors and 0 warnings; `npm run build`; screenshot `--check` on all devices, light and dark, plus `--dt xxxLarge` on iPhone and iPad, no errors or overflow.
+
+1. **Sheet buttons**: done. Leading xmark Close or Cancel, trailing Post or Done, chevron-only back buttons, grabber off by default.
+2. **Remove toast and Undo**: done. `Toast` deleted; actions toggle, with a caption under them and an inline failure with Retry. Haptic and VoiceOver notes are in the flow notes.
+3. **Toggle styling and action grid**: done. Filled symbol, per-action tint, 2×2 on phone, one row when wide, one column at accessibility sizes (container query in em).
+4. **Real SF Symbol names**: done. Kit renamed and redrawn; unknown names log an error; no emoji.
+5. **Account menu and menu with primary action**: done. Avatar `Menu` in the toolbar (2+ accounts), per-account items with checkmarks on each action.
+6. **Composer keyboard and accessory bar**: done. Drawn iPhone keyboard, accessory bar with photo, visibility, language and characters left; discard dialog on Cancel.
+7. **From row and attachments**: done. One-line From row pushing "Post From"; thumbnails with ALT badge and an image-description screen.
+8. **Tabs and compose action**: done. iPhone tabs Open, Recent, Settings; compose is a toolbar button plus ⌘N; iPad sidebar Open a Link, Recent, then Settings.
+9. **Accounts list**: done. Lives inside Settings (iOS) and as a Settings pane (Mac); rows link to an account page with Sign Out and Remove Account.
+10. **Dialogs**: done. "Still Sending" and Remove Account use standard alert/confirmation styling; the "open in app" alert was removed.
+11. **Mac/iPad structure**: done on top of the earlier iPad/Mac pass (empty sidebar, menu bar, Dock, Settings window were already in place and skipped). Added the Post menu, Mac sidebar without Accounts, and Handoff that continues the draft.
+12. **Onboarding**: done. Two steps with a Try It button; no feature list or licence line.
+13. **Copy**: done. Title Case for buttons, titles, menu items and tab labels, sentence case elsewhere; rule documented in `apps/mocks/README.md`. Section headers are no longer all caps (iOS 26 behaviour, verify).
+14. **Accessibility**: partly done. 44 pt hit regions, `aria-pressed` toggles, `aria-live` status, container-query layout at accessibility text sizes, VoiceOver notes in flows. Not done: gallery switches for Reduce Motion, Increase Contrast and Reduce Transparency, and the `--t-footnote`/`--t-subhead` type tokens (components use fallbacks).
+15. **Polish**: mostly done (Safari popup without wordmark, plain list icons, status line, large-title alignment). Not done: a review of `Window.svelte`/`Pane.svelte` chrome beyond what the screenshots show; `PostCard` accepts `disabled` but its Follow button ignores it (the signed-out card is shown compact).
+
+Screenshots: only light images are committed (`-dark.png` removed); dark mode is in the live gallery. Items marked "(verify)" in the review (grouped header casing, `.toolbarTitleMenu`, `.menuActionDismissBehavior`, medium detent in extensions) are unconfirmed on a device.

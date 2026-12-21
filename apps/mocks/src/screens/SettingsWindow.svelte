@@ -1,6 +1,6 @@
 <script>
   // The Mac's Settings window (⌘,): a toolbar of panes (Accounts, General, Safari, About) over one pane's form. It
-  // replaces the iOS-style Settings list. Sheets such as Add an account attach to this window, and the sign-in session
+  // replaces the iOS-style Settings list; minimize and zoom are dimmed (a Settings window can't do either). Sheets such as Add an account attach to this window, and the sign-in session
   // opens over it.
   // SwiftUI: Settings { TabView { AccountsPane().tabItem { Label("Accounts", systemImage: "person.crop.circle") } … } },
   // `.formStyle(.grouped)` for the panes; the window sizes itself to the pane.
@@ -21,7 +21,7 @@
     { id: "about", label: "About", icon: "info.circle" },
   ];
   const pane = $derived(
-    w.ui.app.tab === "accounts" ? "accounts" : w.ui.app.route === "about" ? "about" : w.ui.app.route === "safari" ? "safari" : "general",
+    w.ui.app.route === "accounts" || w.ui.app.route === "account" ? "accounts" : w.ui.app.route === "about" ? "about" : w.ui.app.route === "safari" ? "safari" : "general",
   );
   const label = $derived(panes.find((p) => p.id === pane)?.label ?? "Settings");
 </script>

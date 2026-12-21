@@ -8,7 +8,6 @@
   import Icon from "../kit/Icon.svelte";
   import Mark from "../kit/Mark.svelte";
   import Sheet from "../kit/Sheet.svelte";
-  import Toast from "../kit/Toast.svelte";
   import NavigationBar from "../kit/NavigationBar.svelte";
   import SafariPopup from "./SafariPopup.svelte";
   import SxIcon from "./SxIcon.svelte";
@@ -64,9 +63,6 @@
         <button class="mi hot" role="menuitem" onclick={() => (sx.context = false)}>Copy Fediverse link</button>
       </div>
     {/if}
-    {#if w.ui.toast && !sx.popup && d.idiom === "mac"}
-      <Toast text={w.ui.toast.text} tone={w.ui.toast.tone} actionLabel={w.ui.toast.undo ? "Undo" : ""} onaction={() => w.undo()} bottom="1.5em" />
-    {/if}
   {:else}
     <div class="content"><WebPage targetId={w.ui.hostTarget} /></div>
     <div class="bottom">
@@ -80,7 +76,7 @@
         <Button variant="plain" iconOnly icon="chevron.right" label="Forward" tone="label" />
         <Button variant="plain" iconOnly icon="square.and.arrow.up" label="Share" onclick={share} />
         <Button variant="plain" iconOnly icon="safari" label="Bookmarks" tone="label" />
-        <Button variant="plain" iconOnly icon="sidebar" label="Tabs" tone="label" />
+        <Button variant="plain" iconOnly icon="sidebar.left" label="Tabs" tone="label" />
       </div>
     </div>
     {#if sx.menu}

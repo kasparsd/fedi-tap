@@ -1,43 +1,62 @@
 <script>
-  // The one composer, used for Reply, Write a post with a link, Share photos and the app's Post tab.
-  // SwiftUI: NavigationStack { List { … } .toolbar { Cancel / Post } }, TextEditor, PhotosPicker-backed image
-  // rows, Picker(.menu) for visibility and language. From row only when posting (a reply comes from one account).
+  // The one composer, used for Reply, Write a Post with a link, Share photos and New Post in the app.
+  // Layout follows Mail and Messages: the editor first, the secondary controls (photos, who can see it, language, the
+  // characters left) in the bar above the keyboard, which iPhone always shows while composing (so it is drawn). On iPad
+  // and the Mac the same bar sits at the bottom of the sheet. Cancel leading, Post trailing and prominent; on the
+  // result list Done takes Post's place. Cancel with text asks: Delete Draft / Save Draft.
+  // SwiftUI: NavigationStack { List/ScrollView { … } .toolbar { Cancel / Post } } with
+  // ToolbarItemGroup(placement: .keyboard) { PhotosPicker; Menu { Picker("Who Can See It") }; Menu { Picker("Language") };
+  // Spacer(); Text(remaining) }, TextEditor, and .confirmationDialog on Cancel. From and Description are pushed screens.
   import { useDevice, useWorld } from "../devices/context.js";
-  import { LANGUAGES, TARGETS } from "../model/fixtures.js";
+  import { LANGUAGES, TARGETS, VISIBILITIES } from "../model/fixtures.js";
+  import Alert from "../kit/Alert.svelte";
   import Avatar from "../kit/Avatar.svelte";
   import Button from "../kit/Button.svelte";
   import Icon from "../kit/Icon.svelte";
+  import Keyboard from "../kit/Keyboard.svelte";
   import List from "../kit/List.svelte";
+  import Menu from "../kit/Menu.svelte";
   import NavigationBar from "../kit/NavigationBar.svelte";
-  import Picker from "../kit/Picker.svelte";
   import Progress from "../kit/Progress.svelte";
   import Row from "../kit/Row.svelte";
   import Section from "../kit/Section.svelte";
   import TextEditor from "../kit/TextEditor.svelte";
-  import TextField from "../kit/TextField.svelte";
   import Thumb from "../kit/Thumb.svelte";
+  import FromPage from "./FromPage.svelte";
   import FromRow from "./FromRow.svelte";
+  import ImageDescription from "./ImageDescription.svelte";
   import LinkCard from "./LinkCard.svelte";
 
-  /** @type {{ draft: ReturnType<typeof import('../model/world.svelte.js').emptyDraft>, where: 'ext'|'app', chrome?: 'sheet'|'tab', oncancel?: () => void }} */
-  let { draft, where, chrome = "sheet", oncancel } = $props();
+  /** @type {{ draft: ReturnType<typeof import('../model/world.svelte.js').emptyDraft>, where: 'ext'|'app', oncancel?: () => void }} */
+  let { draft, where, oncancel } = $props();
   const w = useWorld();
   const d = useDevice();
   const keys = $derived(d.sizeClass === "regular");
+  /** The on-screen keyboard exists on iPhone only; iPad and Mac compose with a hardware keyboard in the mocks. */
+  const keyboard = $derived(d.device === "iphone");
   const reply = $derived(draft.mode === "reply");
   const lim = $derived(w.strictLimit(draft));
   const vis = $derived(w.visibilityOptions(draft));
   const target = $derived(
     where === "ext" ? w.target(w.ui.shareTarget) : (Object.values(TARGETS).find((t) => draft.link && t.url === draft.link) ?? null),
   );
-  const used = $derived(lim.used);
-  const over = $derived(used > lim.limit);
+  const left = $derived(lim.limit - lim.used);
+  const over = $derived(left < 0);
   const canPost = $derived((draft.text.trim().length > 0 || draft.images.length > 0) && !over && !draft.sending);
-  const title = $derived(reply ? "Reply" : draft.mode === "link" ? "Write a post" : "New post");
+  const title = $derived(reply ? "Reply" : draft.mode === "link" ? "Write a Post" : "New Post");
   const mentionHere = $derived(draft.mention && !draft.text.includes(draft.mention));
   const sample = ["hills", "sea", "city", "food", "sky"];
   const results = $derived(draft.results);
+  const settled = $derived(!!results && results.every((r) => r.state !== "sending"));
   const several = $derived(w.fromIds(draft).length > 1);
+  const visIcon = { public: "globe.americas", unlisted: "lock.open", followers: "lock", direct: "at" };
+  const missingAlt = $derived(draft.images.some((i) => !i.alt.trim()));
+  const recent = ["en", "lv", "de"];
+  const langItems = $derived([
+    ...LANGUAGES.filter((l) => recent.includes(l.id)).map((l) => ({ label: l.label, checked: l.id === draft.language, onselect: () => (draft.language = l.id) })),
+    { divider: true },
+    { label: "More Languages…", sub: LANGUAGES.filter((l) => !recent.includes(l.id)).map((l) => ({ label: l.label, checked: l.id === draft.language, onselect: () => (draft.language = l.id) })) },
+  ]);
 
   function addPhoto() {
     if (draft.images.length >= 4) return;
@@ -53,9 +72,12 @@
     draft.mention = "";
   }
   function post() {
-    if (canPost) {
-      w.send(draft, where);
-    }
+    if (canPost) w.send(draft, where);
+  }
+  function close() {
+    w.ui.discard = false;
+    if (draft.sending) w.requestClose();
+    else (oncancel ?? (() => w.closeShare()))();
   }
   /** ⌘↩ posts (iPad keyboard and Mac). @param {KeyboardEvent} e */
   function key(e) {
@@ -69,107 +91,140 @@
 <svelte:window onkeydown={key} />
 
 <div class="composer">
-  <NavigationBar {title} sheet={chrome === "sheet"} large={chrome === "tab"}>
-    {#snippet leading()}
-      {#if chrome === "sheet"}<Button variant="glass" tone="label" onclick={() => (draft.sending ? w.requestClose() : (oncancel ?? (() => w.closeShare()))())}>Cancel</Button>{/if}
-    {/snippet}
-    {#snippet trailing()}
-      {#if chrome === "tab"}
-        <Button variant="glass" tone="label" iconOnly icon="tray" label="Drafts" onclick={() => (w.ui.app.sheet = "drafts")} />
-      {/if}
-      {#if !results}<Button variant="glassProminent" disabled={!canPost} busy={draft.sending} title={keys ? "Post (⌘↩)" : undefined} onclick={post}>Post{#if keys}<kbd>⌘↩</kbd>{/if}</Button>{/if}
-    {/snippet}
-  </NavigationBar>
+  {#if w.ui.fromOpen}
+    <FromPage {draft} />
+  {:else if w.ui.alt !== null && draft.images[w.ui.alt]}
+    <ImageDescription {draft} index={w.ui.alt} {keyboard} />
+  {:else}
+    <NavigationBar {title} sheet>
+      {#snippet leading()}
+        <Button variant="glass" tone="label" onclick={() => (results ? close() : w.cancelCompose(draft, close))}>Cancel</Button>
+      {/snippet}
+      {#snippet trailing()}
+        {#if results}
+          <Button variant="glassProminent" disabled={!settled} onclick={() => w.finishResults(draft, where)}>Done</Button>
+        {:else}
+          <Button variant="glassProminent" disabled={!canPost} busy={draft.sending} title={keys ? "Post (⌘↩)" : undefined} onclick={post}>Post{#if keys}<kbd>⌘↩</kbd>{/if}</Button>
+        {/if}
+      {/snippet}
+    </NavigationBar>
 
-  <List label="Composer">
-    {#if results}
-      <Section header="Results" footer={results.some((r) => r.state === "failed") ? "Posts that failed stay as a draft for those accounts only." : ""}>
-        {#each results as r}
-          {@const a = w.account(r.accountId)}
-          {#if a}
-            <Row title={a.name} subtitle="{w.full(a)} · {r.state === "failed" ? r.message : r.note || (r.state === "posted" ? "Posted" : "Sending…")}">
-              {#snippet leading()}<Avatar name={a.name} hue={a.hue} size="2.2em" />{/snippet}
-              {#snippet trailing()}
-                {#if r.state === "sending"}<Progress size="1.2em" />
-                {:else if r.state === "posted"}<span class="ok"><Icon name="checkmark.circle" /></span><Button variant="plain" size="small">View post</Button>
-                {:else}<Button variant="bordered" size="small" icon="arrow.clockwise" onclick={() => w.retry(draft, r.accountId)}>Retry</Button>{/if}
-              {/snippet}
-            </Row>
-          {/if}
-        {/each}
-      </Section>
-      <div class="pad"><Button full variant="borderedProminent" size="large" onclick={() => w.finishResults(draft, where)}>Done</Button></div>
-    {:else}
-      {#if draft.sending && !results}
-        <Section>
-          <Row title={draft.stage || "Sending…"} subtitle="Keep this open until it’s done.">
-            {#snippet leading()}<Progress size="1.4em" />{/snippet}
-          </Row>
-        </Section>
-      {/if}
-      {#if reply}
-        <Section>
-          <Row title="Replying as {w.full(w.active)}" subtitle="Replies come from one account, the one that can see the post.">
-            {#snippet leading()}{#if w.active}<Avatar name={w.active.name} hue={w.active.hue} size="2.2em" />{/if}{/snippet}
-          </Row>
-          {#if target?.author}
-            <Row title={target.author.name} subtitle={target.text}>
-              {#snippet leading()}<Icon name="reply" />{/snippet}
-            </Row>
-          {/if}
+    <List label="Composer">
+      {#if results}
+        <Section header="Results" footer={results.some((r) => r.state === "failed") ? "Posts that failed stay as a draft for those accounts only." : ""}>
+          {#each results as r}
+            {@const a = w.account(r.accountId)}
+            {#if a}
+              <Row title={a.name} subtitle="{w.full(a)} · {r.state === 'failed' ? r.message : r.note || (r.state === 'posted' ? 'Posted' : 'Sending…')}">
+                {#snippet leading()}<Avatar name={a.name} hue={a.hue} size="2.2em" />{/snippet}
+                {#snippet trailing()}
+                  {#if r.state === "sending"}<Progress size="1.2em" />
+                  {:else if r.state === "posted"}<span class="ok"><Icon name="checkmark.circle" /></span>
+                  {:else}<Button variant="bordered" size="small" icon="arrow.clockwise" onclick={() => w.retry(draft, r.accountId)}>Retry</Button>{/if}
+                {/snippet}
+              </Row>
+            {/if}
+          {/each}
         </Section>
       {:else}
-        <FromRow {draft} />
-      {/if}
-
-      <Section>
-        <TextEditor bind:value={draft.text} used={lim.used} limit={lim.limit} counterNote={lim.several ? lim.server : ""} rows={reply ? 4 : 5} placeholder={reply ? "Write your reply" : "What’s on your mind?"} />
-        {#if mentionHere}
-          <div class="chiprow"><Button variant="bordered" size="small" icon="at" onclick={addMention}>Mention {draft.mention}</Button><span class="hint">The page names this author.</span></div>
+        {#if draft.sending}
+          <Section>
+            <Row title={draft.stage || "Sending…"} subtitle="Keep this open until it’s done.">
+              {#snippet leading()}<Progress size="1.4em" />{/snippet}
+            </Row>
+          </Section>
         {/if}
-        {#if draft.quote}
-          <blockquote class="quote">
-            <Icon name="text.quote" />
-            <span>{draft.quote}</span>
-            <Button variant="plain" size="small" iconOnly icon="xmark" label="Remove quote" onclick={() => (draft.quote = "")} />
-          </blockquote>
+        {#if reply && target?.author}
+          <Section>
+            <Row title="Reply to {target.author.name}">
+              {#snippet leading()}<Icon name="arrowshape.turn.up.left" />{/snippet}
+              <span class="orig">{target.text}</span>
+            </Row>
+          </Section>
+        {:else if !reply && w.here.length > 1}
+          <FromRow {draft} />
+          {#if w.gaps(draft).length}<p class="gapnote" role="status">{w.gaps(draft).map((g) => g.text).join(" ")}</p>{/if}
         {/if}
-        {#if draft.mode === "link" && target}<LinkCard {target} />{/if}
-      </Section>
 
-      {#if draft.images.length || draft.mode === "photos" || (!reply && chrome === "tab")}
-        <Section header="Images" footer="Add a description so everyone can follow the picture, including people using a screen reader.">
-          {#if draft.imageNotice}
-            <div class="notice" role="status"><Icon name="info.circle" /> {draft.imageNotice}</div>
+        <Section>
+          <TextEditor bind:value={draft.text} rows={keyboard ? 4 : 6} placeholder={reply ? "Write your reply" : "What’s on your mind?"} />
+          {#if mentionHere}
+            <div class="chiprow"><Button variant="bordered" size="small" icon="at" onclick={addMention}>Mention {draft.mention}</Button></div>
           {/if}
-          {#each draft.images as img, i}
-            <div class="img">
-              <div class="th"><Thumb hue={img.hue} scene={img.scene} label={img.alt || `Image ${i + 1}, no description`} radius="0.55em" /></div>
-              <div class="alt"><TextField id="alt{i}" label="Description for image {i + 1}" placeholder="Add a description" bind:value={img.alt} /></div>
-              <Button variant="plain" size="small" iconOnly icon="trash" label="Remove image {i + 1}" onclick={() => removeImage(img.id)} />
-            </div>
-          {/each}
-          <Row title={draft.images.length >= 4 ? "4 of 4 images" : "Add photo"} icon="photo" tint disabled={draft.images.length >= 4} onclick={addPhoto} />
+          {#if draft.quote}
+            <blockquote class="quote">
+              <Icon name="text.quote" />
+              <span>{draft.quote}</span>
+              <Button variant="plain" size="small" iconOnly icon="xmark" label="Remove quote" onclick={() => (draft.quote = "")} />
+            </blockquote>
+          {/if}
+          {#if draft.mode === "link" && target}<LinkCard {target} />{/if}
         </Section>
-      {/if}
 
-      <Section footer={!reply && w.active?.api === "mastodon" ? "Scheduling for servers that support it is planned for a later version." : ""}>
-        <Picker label="Who can see it" icon="eye" value={draft.visibility} options={vis.map((v) => ({ id: v.id, label: v.label, subtitle: v.hint }))} onchange={(v) => (draft.visibility = v)} />
-        <Picker label="Language" icon="globe" value={draft.language} options={LANGUAGES} onchange={(v) => (draft.language = v)} />
-        {#if !reply && w.active?.api === "mastodon"}<Row title="Schedule" icon="clock" value="Later" disabled />{/if}
-      </Section>
+        {#if draft.imageNotice}
+          <p class="notice" role="status"><Icon name="info.circle" /> {draft.imageNotice}</p>
+        {/if}
+        {#if draft.images.length}
+          <div class="strip" role="list" aria-label="Pictures">
+            {#each draft.images as img, i}
+              <div class="att" role="listitem">
+                <div class="th"><Thumb hue={img.hue} scene={img.scene} label={img.alt || `Picture ${i + 1}, no description`} radius="0.7em" /></div>
+                <button class="alt" class:has={!!img.alt.trim()} aria-label={img.alt.trim() ? `Edit description of picture ${i + 1}` : `Add description to picture ${i + 1}`} onclick={() => (w.ui.alt = i)}>ALT</button>
+                <button class="rm" aria-label="Remove picture {i + 1}" onclick={() => removeImage(img.id)}><Icon name="xmark.circle.fill" size="1.5em" /></button>
+              </div>
+            {/each}
+          </div>
+          {#if missingAlt}<p class="gapnote">Descriptions help everyone follow a picture, including people who use a screen reader.</p>{/if}
+        {/if}
 
-      {#if draft.error}
-        <div class="error" role="alert">
-          <Icon name="exclamationmark.triangle" />
-          <div><strong>{draft.error.title}</strong><span>{draft.error.message}</span></div>
-        </div>
+        {#if draft.error}
+          <div class="error" role="alert">
+            <Icon name="exclamationmark.triangle" />
+            <div><strong>{draft.error.title}</strong><span>{draft.error.message}</span></div>
+          </div>
+        {/if}
+        {#if over}
+          <p class="overnote" role="status">{-left} characters too many{several ? ` for ${lim.server}` : ""}.</p>
+        {/if}
       {/if}
-      {#if over}
-        <p class="overnote" role="status">{used - lim.limit} characters too many{several ? ` for ${lim.server}` : ""}.</p>
-      {/if}
+    </List>
+
+    {#if !results}
+      <div class="bar" role="toolbar" aria-label="Post options">
+        <Button variant="plain" iconOnly icon="photo" label="Add Photo" disabled={draft.images.length >= 4} onclick={addPhoto} />
+        <Menu label="Who Can See It" up align="start" items={vis.map((v) => ({ label: v.label, subtitle: v.hint, icon: visIcon[/** @type {keyof typeof visIcon} */ (v.id)], checked: v.id === draft.visibility, onselect: () => (draft.visibility = v.id) }))}>
+          {#snippet trigger({ toggle, open })}
+            <button class="chip" aria-haspopup="menu" aria-expanded={open} aria-label="Who can see it: {w.visibilityLabel(draft.visibility)}" onclick={toggle}>
+              <Icon name={visIcon[/** @type {keyof typeof visIcon} */ (draft.visibility)] ?? "globe.americas"} size="1.05em" />
+              <span>{w.visibilityLabel(draft.visibility)}</span>
+            </button>
+          {/snippet}
+        </Menu>
+        <Menu label="Language" up align="start" items={langItems}>
+          {#snippet trigger({ toggle, open })}
+            <button class="chip" aria-haspopup="menu" aria-expanded={open} aria-label="Language: {w.languageLabel(draft.language)}" onclick={toggle}>
+              <Icon name="character.bubble" size="1.05em" />
+              <span>{draft.language.toUpperCase()}</span>
+            </button>
+          {/snippet}
+        </Menu>
+        <span class="count" class:over class:near={left >= 0 && left < 20} role="status" aria-label="{left < 0 ? `${-left} characters over` : `${left} characters left`}{lim.several ? ` on ${lim.server}` : ''}">{left}</span>
+      </div>
     {/if}
-  </List>
+    {#if keyboard && !results && !draft.sending}<Keyboard />{/if}
+    {#if w.ui.discard}
+      <Alert
+        style="dialog"
+        title=""
+        actions={[
+          { label: "Delete Draft", role: "destructive", onclick: () => { draft.text = ""; draft.images = []; close(); } },
+          { label: "Save Draft", onclick: () => { w.saveDraft(draft); close(); } },
+          { label: "Cancel", role: "cancel", onclick: () => (w.ui.discard = false) },
+        ]}
+        onclose={() => (w.ui.discard = false)}
+      />
+    {/if}
+  {/if}
 </div>
 
 <style>
@@ -178,6 +233,10 @@
     flex-direction: column;
     min-height: 0;
     height: 100%;
+    position: relative;
+  }
+  .composer :global(.list) {
+    --list-bottom: 1em;
   }
   .chiprow {
     display: flex;
@@ -197,8 +256,13 @@
   .chiprow :global(.btn) {
     max-width: 100%;
   }
-  .hint {
-    font-size: 0.8em;
+  .orig {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: var(--t-subhead, 0.88em);
     color: var(--label2);
   }
   .quote {
@@ -219,30 +283,62 @@
     color: var(--label2);
     margin-top: 0.2em;
   }
-  .img {
+  .strip {
     display: flex;
-    align-items: center;
     gap: 0.6em;
-    padding: 0.6em 0.8em;
-    border-top: 0.5px solid var(--sep);
+    overflow-x: auto;
+    padding: 0.3em var(--inset) 0.3em;
+    margin-bottom: 0.4em;
   }
-  .img:first-of-type {
-    border-top: 0;
+  .att {
+    position: relative;
+    flex: none;
+    width: 6.4em;
+    height: 6.4em;
   }
   .th {
-    width: 4em;
-    height: 4em;
-    flex: none;
+    width: 100%;
+    height: 100%;
   }
   .alt {
-    flex: 1;
-    min-width: 0;
+    position: absolute;
+    left: 0.4em;
+    bottom: 0.4em;
+    min-height: 1.5em;
+    padding: 0 0.5em;
+    border: 0;
+    border-radius: 0.5em;
+    background: color-mix(in srgb, var(--orange) 88%, #000);
+    color: #fff;
+    font-size: 0.7em;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+  .alt.has {
+    background: rgba(0, 0, 0, 0.6);
+  }
+  .rm {
+    position: absolute;
+    top: -0.35em;
+    right: -0.35em;
+    width: 2.75em;
+    height: 2.75em;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: rgba(60, 60, 67, 0.85);
+    display: grid;
+    place-items: start end;
+    filter: drop-shadow(0 0 0.1em rgba(255, 255, 255, 0.9));
+  }
+  .gapnote,
+  .notice {
+    margin: 0 var(--inset) 1em;
+    padding: 0 0.9em;
+    font-size: var(--t-footnote, 0.82em);
+    color: var(--label2);
   }
   .notice {
-    display: flex;
-    gap: 0.5em;
-    padding: 0.7em 1em;
-    font-size: 0.88em;
     color: var(--orange);
   }
   .error {
@@ -265,14 +361,51 @@
   }
   .overnote {
     margin: 0 var(--inset);
-    font-size: 0.85em;
+    padding: 0 0.9em;
+    font-size: var(--t-footnote, 0.82em);
     color: var(--red);
   }
   .ok {
     color: var(--green);
     display: inline-flex;
   }
-  .pad {
-    padding: 0 var(--inset);
+  /* The accessory bar above the keyboard (or at the bottom of the sheet): controls for this post, a glass strip. */
+  .bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    padding: 0.3em 0.7em;
+    border-top: 0.5px solid var(--sep);
+    background: var(--sheet);
+    position: relative;
+    z-index: 5;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    min-height: 2.4em;
+    padding: 0 0.7em;
+    border: 0;
+    border-radius: 2em;
+    background: var(--fill2);
+    font-size: var(--t-subhead, 0.88em);
+    color: var(--tint);
+    font-weight: 500;
+  }
+  .count {
+    margin-left: auto;
+    padding-right: 0.5em;
+    font-size: var(--t-subhead, 0.88em);
+    color: var(--label2);
+    font-variant-numeric: tabular-nums;
+  }
+  .count.near {
+    color: var(--orange);
+  }
+  .count.over {
+    color: var(--red);
+    font-weight: 600;
   }
 </style>

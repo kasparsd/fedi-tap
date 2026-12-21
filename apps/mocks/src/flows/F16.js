@@ -68,7 +68,7 @@ export default {
       advanceWhen: (w) => w.reaction("post").liked,
       notes: [
         "UX: State 2: the page links to its ActivityPub object (discovery link), or the address is one. Icon: accent with a P (post) or @ (profile) badge. Popup: “Post by @noor@pixel.example on pixel.example. Found on this page.”",
-        "UX: Same card, actions, Undo and long press for another account as the Share card. It is HTML styled like the FediTap web app in Safari’s popover, not SwiftUI.",
+        "UX: Same actions as the Share card, as toggles (pressing again undoes) with the status under them, and a menu to choose the account. It is HTML, not SwiftUI, so it is built to look like system controls: system font and colours, `color-scheme`, grouped inset rows of at least 44 px stacked vertically (not three cramped buttons), `prefers-reduced-motion`. There is no wordmark or “Icon: …” line: Safari already shows the extension’s name and icon, and the icon state is in the headline and the badge (with an accessible name).",
         "Risk: The popup is JavaScript and talks to a native handler in the app bundle (`SafariWebExtensionHandler`, native messaging). Tokens never enter the JavaScript or the page.",
         "Q: Share the Svelte components with the web app (`src/components`) and swap `fetch` for native messaging? That keeps wording identical.",
         CREDIT,
@@ -82,7 +82,7 @@ export default {
         done(w, "like", "post");
       },
       next: "(the toolbar icon shows a ✓ badge)",
-      notes: ["UX: State 7: the badge becomes ✓ and the popup says “Liked as @mira…” next to the action, with Undo. Visible later, on a reload, after a check."],
+      notes: ["UX: State 7: the badge becomes ✓ and the popup says “Liked as @mira…” under the action; pressing Liked again unlikes. Visible later, on a reload, after a check."],
     },
     {
       id: "found-via-server",
@@ -99,9 +99,9 @@ export default {
       id: "author-only",
       title: "Only the author is on the Fediverse",
       set: (w) => popup(w, "article"),
-      next: "(Follow, Mention or Write a post with this link)",
+      next: "(Follow, Mention or Write a Post with This Link)",
       notes: [
-        "UX: State 4: `fediverse:creator` names an author but the page isn’t a post. Icon: half accent. Popup: “This article isn’t on the Fediverse. Its author is: @priya@social.example.” with Follow, Mention, Write a post with this link.",
+        "UX: State 4: `fediverse:creator` names an author but the page isn’t a post. Icon: half accent. Popup: “This article isn’t on the Fediverse. Its author is: @priya@social.example.” with Follow, Mention, Write a Post with This Link.",
         "UX: Follows F5; the composer opens in the popup or hands over to the Share card’s composer.",
       ],
     },
@@ -109,15 +109,15 @@ export default {
       id: "none",
       title: "Not on the Fediverse",
       set: (w) => popup(w, "plain"),
-      next: "(Write a post with this link)",
+      next: "(Write a Post with This Link)",
       notes: ["UX: State 5: the icon stays grey and the popup says “Not on the Fediverse.” with the one useful action."],
     },
     {
       id: "failed",
       title: "Couldn’t check",
       set: (w) => popup(w, "failing"),
-      next: "Tap Try again",
-      notes: ["UX: State 6: offline, the server refused or it timed out. Icon: grey with !. Popup: the reason and Try again. The popup stays calm; it is not an alert."],
+      next: "Tap Try Again",
+      notes: ["UX: State 6: offline, the server refused or it timed out. Icon: grey with !. Popup: the reason and Try Again. The popup stays calm; it is not an alert."],
     },
     {
       id: "optin",
@@ -126,7 +126,7 @@ export default {
         inApp(w, "settings");
         w.ui.app.route = "safari";
       },
-      next: "Turn on Detect Fediverse pages",
+      next: "Turn on Detect Fediverse Pages",
       advanceWhen: (w) => w.sxDetect || w.ui.sx.perm,
       notes: [
         "UX: Detection (a badge when a page is on the Fediverse) and the Follow-dialog takeover need access to all websites. Safari warns strongly, so the app explains first, in plain words. It is off by default.",
@@ -217,8 +217,8 @@ export default {
         w.sxDetect = true;
         done(w, "follow", "profile");
       },
-      next: "(Undo is in the banner)",
-      notes: ["UX: Same wording as elsewhere: “Follow requested” for a locked account, with Undo."],
+      next: "(Unfollow is in the banner)",
+      notes: ["UX: Same wording as elsewhere: “Follow requested” for a locked account; the banner offers Unfollow, not an Undo toast."],
     },
   ],
 };
