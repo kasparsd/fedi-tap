@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyMention,
   countCharacters,
   hasMention,
   isImage,
@@ -7,6 +8,7 @@ import {
   knownLanguage,
   languageOptions,
   leadsWithMention,
+  mentionAt,
   pastedImages,
   replyChoices,
   stricterVisibility,
@@ -198,5 +200,23 @@ describe("pastedImages", () => {
     expect(pastedImages(clipboard([], "Hello"))).toEqual([]);
     expect(pastedImages(clipboard([pdf]))).toEqual([]);
     expect(pastedImages(null)).toEqual([]);
+  });
+});
+
+describe("mentionAt", () => {
+  it("finds the name being typed at the caret, not an email address", () => {
+    expect(mentionAt("Hi @bo", 6)).toEqual({ query: "bo", start: 3, end: 6 });
+    expect(mentionAt("@dana@soc", 9)?.query).toBe("dana@soc");
+    expect(mentionAt("me@example.com", 14)).toBeNull();
+    expect(mentionAt("Hi @b", 5)).toBeNull();
+    expect(mentionAt("Hi @bob", 6)).toBeNull();
+  });
+
+  it("is replaced by the handle and one space", () => {
+    const typed = mentionAt("@bo there", 3);
+    expect(applyMention("@bo there", typed, "@bob.test")).toEqual({
+      text: "@bob.test there",
+      caret: 10,
+    });
   });
 });

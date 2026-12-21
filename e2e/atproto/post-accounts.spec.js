@@ -78,6 +78,21 @@ test.describe("post to several accounts", () => {
     await expect(box(page, "alice.test")).toHaveValue("Thanks @bob.test!");
   });
 
+  test("typing a mention in the post suggests people and writes the one picked", async ({
+    page,
+  }) => {
+    const post = page.locator("#post-text");
+    await post.pressSequentially("Hi @bo");
+    await expect(page.locator('#post-text-people [data-handle="@bob.test"]')).toBeVisible();
+    await post.press("Enter");
+    await expect(post).toHaveValue("Hi @bob.test ");
+    await expect(page.locator("#post-text-people")).toHaveCount(0);
+    await post.pressSequentially("and @bo");
+    await page.locator('#post-text-people [data-handle="@bob.test"]').click();
+    await expect(post).toHaveValue("Hi @bob.test and @bob.test ");
+    await expect(post).toBeFocused();
+  });
+
   test("an account can customize its words, pull the shared ones back, and keep in sync", async ({
     page,
   }) => {

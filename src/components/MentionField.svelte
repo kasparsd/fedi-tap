@@ -24,8 +24,8 @@
     // A suggestion that was just picked arrives whole: there is nothing more to search for.
     if (people.some((person) => person.handle === value)) return;
     const query = value.trim().replace(/^@/, "");
-    // A link, a handle of the other network or one letter is nothing to search for.
-    if (query.length < 2 || /[\s/@]/.test(query)) {
+    // A link or one letter is nothing to search for.
+    if (query.length < 2 || /[\s/]/.test(query)) {
       people = [];
       return;
     }

@@ -162,3 +162,21 @@ export function pastedImages(clipboard) {
     .map((line) => line.trim());
   return words.every((line) => !line || names.includes(line)) ? files.filter(isImage) : [];
 }
+
+// An "@name" that ends at the caret: at the start or after a space or bracket, so an email address isn't one.
+// A Fediverse handle may go on with its server.
+const TYPED_MENTION = /(?<=^|[\s([{"'“‘])@([\p{L}\p{N}_][\p{L}\p{N}_.-]+(?:@[\p{L}\p{N}.-]*)?)$/u;
+
+/** The mention being typed at `caret`, as `{ query, start, end }`, or null when there is none. */
+export function mentionAt(text, caret) {
+  // Inside a word, the person is editing it rather than typing it.
+  if (/^[\p{L}\p{N}_]/u.test(text.slice(caret))) return null;
+  const found = TYPED_MENTION.exec(text.slice(0, caret));
+  return found && { query: found[1], start: found.index, end: caret };
+}
+
+/** `text` with the mention being typed replaced by `handle` and a space: `{ text, caret }`. */
+export function applyMention(text, { start, end }, handle) {
+  const rest = text.slice(end).replace(/^ /, "");
+  return { text: `${text.slice(0, start)}${handle} ${rest}`, caret: start + handle.length + 1 };
+}

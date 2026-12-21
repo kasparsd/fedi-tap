@@ -53,6 +53,7 @@
   import BusyLabel from "./BusyLabel.svelte";
   import ImageThumb from "./ImageThumb.svelte";
   import MentionField from "./MentionField.svelte";
+  import MentionTextarea from "./MentionTextarea.svelte";
   import Messages from "./Messages.svelte";
 
   let { mode } = $props();
@@ -238,15 +239,16 @@
     <legend>{reply ? "Write a reply" : "Write a post"}</legend>
     {#if contextual}<h3 class="group-label">{reply ? "Your reply" : "Your post"}</h3>{/if}
     <div class="box">
-      <textarea
+      <MentionTextarea
+        {mode}
         id="{mode}-text"
         name="text"
         aria-label={reply ? "Your reply" : "Your post"}
         aria-describedby="{mode}-count"
         placeholder={reply ? "Write your reply" : "What’s on your mind?"}
         value={draft.text}
-        oninput={(event) => onComposeInput(mode, event.currentTarget.value)}
-      ></textarea>
+        onwrite={(text) => onComposeInput(mode, text)}
+      />
 
       {@render imageList()}
 
@@ -331,14 +333,16 @@
             {/each}
             <!-- The same writing box, without the upload: locked to the post while kept in sync. -->
             <div class="box" data-synced={row.own ? undefined : ""}>
-              <textarea
+              <MentionTextarea
+                mode="post"
+                actor={account.actor}
                 id="post-text-{index}"
                 aria-label="Your post as @{account.handle}"
                 aria-describedby="post-count-{index}"
                 readonly={!row.own}
                 value={row.text}
-                oninput={(event) => setAccountText(account.actor, event.currentTarget.value)}
-              ></textarea>
+                onwrite={(text) => setAccountText(account.actor, text)}
+              />
               <div class="bar">
                 <div class="compose-tools">
                   <button

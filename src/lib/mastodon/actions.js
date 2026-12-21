@@ -249,10 +249,14 @@ export async function undo(account, sent, renew) {
   await post(account, path, {}, renew);
 }
 
-/** People on the server's view of the network matching `q`, as handles with their server written out. */
-export async function people(account, q, renew) {
-  const path = `/api/v2/search?${new URLSearchParams({ q, type: "accounts", limit: "8", resolve: "true" })}`;
-  const response = await call(account, path, {}, renew);
+/**
+ * People on the server's view of the network matching `q`, as handles with their server written out. While
+ * one is typing only those the server already knows are asked for: looking a handle up elsewhere is slow.
+ */
+export async function people(account, q, renew, signal, { typing = false } = {}) {
+  const query = { q, type: "accounts", limit: "8", resolve: String(!typing) };
+  const path = `/api/v2/search?${new URLSearchParams(query)}`;
+  const response = await call(account, path, { signal }, renew);
   if (!response.ok) throw await rejected(response);
   const body = await readJson(response, 200000);
   const home = new URL(account.api).host;
