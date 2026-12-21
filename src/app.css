@@ -684,7 +684,7 @@ button.settings > svg:first-child {
 }
 
 /* Lane: what one account can do with the loaded post, under it, as one fieldset. With several accounts it is
-   marked by a rule on its right only, flush left, and its legend is the account's avatar and name; with
+   boxed all round like the post, its legend (drawn on the box's top edge) the account's avatar and name; with
    one it is unboxed and its legend is read out only. An account to reconnect shows its own error card, so
    its lane has no box of its own. <fieldset class="lane" data-named><legend class="lane-name">…</legend>…</fieldset> */
 .lane {
@@ -693,9 +693,9 @@ button.settings > svg:first-child {
   margin-block-start: var(--space-2);
 }
 .lane[data-named] {
-  padding: 0 var(--space-1) var(--space-1) 0;
-  border: 0;
-  border-inline-end: var(--rule);
+  padding: 0 var(--space-1) var(--space-1);
+  border: var(--rule);
+  border-radius: var(--radius);
 }
 .lane[data-named][data-status="reauth"] {
   padding: 0;
@@ -708,7 +708,7 @@ button.settings > svg:first-child {
   gap: var(--space-1);
   inline-size: auto;
   block-size: auto;
-  padding-inline: 0 var(--space-1);
+  padding-inline: var(--space-1);
   overflow: visible;
   clip-path: none;
 }
@@ -716,8 +716,7 @@ button.settings > svg:first-child {
   margin: 0;
 }
 
-/* A new post to several accounts: an account's lane there is boxed all round (not only the right rule of an
-   action lane): the problems with the post for it first, each a "!" flag and a line, then its writing box
+/* A new post to several accounts: an account's lane there is boxed all round like an action lane: the problems with the post for it first, each a "!" flag and a line, then its writing box
    (locked while kept in sync) and the field to choose who a handle of another network is there.
    <fieldset class="lane post-lane" data-named><legend class="lane-name">…<span class="flag">!</span></legend>
    <p class="issue"><span class="flag">!</span>Why</p><div class="box" data-synced>…</div></fieldset> */
@@ -735,14 +734,6 @@ button.settings > svg:first-child {
 .lane [data-over] {
   color: var(--danger);
   font-weight: 600;
-}
-.lane.post-lane[data-named] {
-  padding: 0 var(--space-1) var(--space-1);
-  border: var(--rule);
-  border-radius: var(--radius);
-}
-.post-lane > legend.lane-name {
-  padding-inline: var(--space-1);
 }
 .flag {
   display: inline-grid;
