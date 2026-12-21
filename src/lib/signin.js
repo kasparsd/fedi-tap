@@ -1,63 +1,60 @@
 import { freeColour, selectAccount } from "./accounts.js";
-import { backendFor, detect } from "./backend.js";
+import { atprotoFlow } from "./atproto/flow.js";
 import { SIGN_IN_KEY } from "./constants.js";
-import { findActor, findInstance, findIntents } from "./discovery.js";
-import { oauthProblem, Problem, signInProblem } from "./problem.js";
-import { stamp } from "./refresh.js";
+import { fediverse } from "./fediverse/flow.js";
+import { signInProblem } from "./problem.js";
 import { saveStore, useStore } from "./store.js";
-import { base64url, randomString } from "./token.js";
-import { homeEndpoint, httpsUrl, instanceOrigin } from "./url.js";
+import { httpsUrl } from "./url.js";
+
+// A sign-in flow is one front door: what a person types, how it is turned into an authorization request,
+// and how the callback becomes an account. Every flow has
+//
+//   name                              saved with the pending sign-in, so the callback finds its flow again
+//   claims(value, options)            true when the text is certainly for this flow
+//   maybe(value, options)             true when it could be, and is worth trying after the flows that claim it
+//   begin(value, options)             -> { redirect, pending }   where to send the browser, and what the
+//                                        callback needs (kept in this tab); throws a Problem when it can't
+//   finish(params, pending, options)  -> account   from the callback's parameters; throws a Problem
+//
+// `options` is `{ profileLinkOnly, reconnect }`: `reconnect` is the saved account that must sign in again.
+// The list is the one place that names them, in the order they are tried.
+const FLOWS = [atprotoFlow, fediverse];
+
+/** The flows to try for what was typed: those that claim it, then any that might take it. */
+function flowsFor(value, options) {
+  const claimed = FLOWS.filter((flow) => flow.claims(value, options));
+  const others = FLOWS.filter((flow) => !claimed.includes(flow) && flow.maybe(value, options));
+  return [...claimed, ...others];
+}
 
 /**
- * Starts sign-in: finds the server and its kind, remembers what the callback needs in this tab and
- * sends the browser to the server's authorization page. `target` is a shared link to reopen afterwards.
- * `reconnect` means the same account must sign in again. `value` is a server (`example.com`), an address
- * (`@you@host`) or a profile link.
+ * Starts sign-in: the first flow that can begin sends the browser to the server's authorization page, and
+ * the failure of the first flow is the one reported when none can. `target` is a shared link to reopen
+ * afterwards. `value` is whatever was typed.
  */
-export async function authorize(value, { target, profileLinkOnly, reconnect } = {}) {
-  // A server named by itself needs no account: the server asks who is signing in.
-  const server = profileLinkOnly ? null : instanceOrigin(value);
-  const found = server ? findInstance(server) : await findActor(value, { profileLinkOnly });
-  // Neither API answering from a server name alone: the person can still give an address.
-  const backend = await detect(found).catch((failure) => {
-    if (!server) throw failure;
-    throw new Problem(
-      "Can’t connect with just the server",
-      "Neither of its APIs answered without an account.",
-      {
-        steps: "Enter your full address, like @you@host, or use a profile link.",
-        detail: failure.detail,
-        offerProfileLink: true,
-      },
-    );
-  });
-  const { endpoints, client } = await backend.prepare(found);
-  const state = randomString();
-  const code_verifier = randomString();
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code_verifier));
-  const url = new URL(endpoints.authorize);
-  const params = {
-    ...client,
-    response_type: "code",
-    state,
-    code_challenge: base64url(new Uint8Array(digest)),
-    code_challenge_method: "S256",
-  };
-  for (const [name, param] of Object.entries(params)) url.searchParams.set(name, param);
-  sessionStorage.setItem(
-    SIGN_IN_KEY,
-    JSON.stringify({
-      type: backend.type,
-      state,
-      code_verifier,
-      endpoints,
-      target: httpsUrl(target)?.href,
-      account: value,
-      reconnect: reconnect ? found.id.href : undefined,
-    }),
-  );
-  location.assign(url.href);
-  return "Opening your server…";
+export async function authorize(value, { target, ...options } = {}) {
+  let first = null;
+  for (const flow of flowsFor(value, options)) {
+    try {
+      const { redirect, pending } = await flow.begin(value, options);
+      sessionStorage.setItem(
+        SIGN_IN_KEY,
+        JSON.stringify({
+          ...pending,
+          flow: flow.name,
+          target: httpsUrl(target)?.href,
+          account: value,
+        }),
+      );
+      location.assign(redirect.href);
+      return "Opening your server…";
+    } catch (failure) {
+      first ??= failure;
+      // A cancelled lookup is the person's own doing, not a flow that didn't fit.
+      if (failure?.name === "AbortError") throw failure;
+    }
+  }
+  throw first;
 }
 
 /**
@@ -73,56 +70,13 @@ export async function completeSignIn(params, onStarted) {
     // A damaged record is treated like a missing one.
   }
   sessionStorage.removeItem(SIGN_IN_KEY);
-  const states = params.getAll("state");
-  if (!pending?.state || states.length !== 1 || states[0] !== pending.state) {
-    throw signInProblem("This isn’t the sign-in you started in this tab.");
-  }
-  const target = httpsUrl(pending.target);
-  onStarted({ target, account: typeof pending.account === "string" ? pending.account : "" });
-  if (params.has("error")) throw oauthProblem(params.get("error"), params.get("error_description"));
-  const codes = params.getAll("code");
-  const { endpoints, code_verifier } = pending;
-  const backend = backendFor(pending);
-  const origin = httpsUrl(endpoints?.actor)?.origin;
-  const profile = httpsUrl(endpoints?.profile);
-  const tokenEndpoint = homeEndpoint(endpoints?.token, origin);
-  if (
-    !backend ||
-    codes.length !== 1 ||
-    !codes[0] ||
-    !profile ||
-    profile.origin !== origin ||
-    !tokenEndpoint ||
-    !homeEndpoint(endpoints.authorize, origin) ||
-    !code_verifier
-  ) {
-    throw signInProblem("Your server returned an incomplete sign-in.");
-  }
-  const issuers = params.getAll("iss");
-  if (
-    (endpoints.requireIssuer || issuers.length) &&
-    (issuers.length !== 1 || issuers[0] !== (endpoints.issuer ?? origin))
-  ) {
-    throw signInProblem(
-      "The response didn’t come from your server’s OAuth issuer.",
-      `iss: ${issuers.join(", ").slice(0, 200)}`,
-    );
-  }
-
-  const account = await backend.complete({
-    endpoints,
-    origin,
-    profile,
-    tokenEndpoint,
-    code: codes[0],
-    code_verifier,
-    expectActor: typeof pending.reconnect === "string" ? pending.reconnect : undefined,
+  const flow = FLOWS.find(({ name }) => name === pending?.flow);
+  if (!flow) throw signInProblem("This isn’t the sign-in you started in this tab.");
+  onStarted({
+    target: httpsUrl(pending.target),
+    account: typeof pending.account === "string" ? pending.account : "",
   });
-  const intents = await findIntents(account.handle, origin);
-  if (intents) {
-    if (Object.keys(intents).length) account.intents = intents;
-    account.refreshed = stamp();
-  }
+  const account = await flow.finish(params, pending);
   await useStore((store) => {
     // Connecting an account again keeps its colour; its photo is whatever the server says now.
     const colour = store.accounts[account.actor]?.colour ?? freeColour(store.accounts);

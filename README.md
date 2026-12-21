@@ -52,8 +52,9 @@ The screenshots are an iPhone in dark mode. The share sheet and the prompt come 
 | Pixelfed | Mastodon API, best effort (like, reply and follow) |
 | WordPress with the ActivityPub plugin 9.4 or later | Client-to-server ActivityPub. Enable **ActivityPub API** under **Settings › ActivityPub › Advanced** |
 | Other servers with an ActivityPub client API | The [Social API Basic Profile](https://swicg.github.io/activitypub-api/basicprofile) with OAuth and PKCE |
+| Bluesky and other atproto servers | atproto OAuth (PKCE, PAR and DPoP) from your handle (`@you.bsky.social`). Like, repost and follow work; writing posts and replies is not built yet. A blog post published to Bluesky by the WordPress ATmosphere plugin opens as its Bluesky post |
 
-Lemmy and Misskey use different APIs and are not supported. FediTap picks the backend itself: it looks for the ActivityPub client API first, then for a Mastodon-compatible `/api/v1/instance`.
+Lemmy and Misskey use different APIs and are not supported. FediTap picks the backend itself: a handle that is certainly Bluesky's (`@you.bsky.social`, or a `did:`) signs in through atproto; anything else looks for the ActivityPub client API first, then for a Mastodon-compatible `/api/v1/instance`, and a bare name that is no server of either kind is tried as a Bluesky handle.
 
 ## Connect and use
 

@@ -584,7 +584,7 @@ export function reauthenticate() {
   void runTask(
     "reauth",
     "",
-    () => authorize(account.actor, { target: app.targetValue.trim(), reconnect: true }),
+    () => authorize(account.actor, { target: app.targetValue.trim(), reconnect: account }),
     {
       key: "reauth-sign-in",
       busyLabel: "Looking up…",

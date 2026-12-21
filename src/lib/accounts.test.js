@@ -88,6 +88,12 @@ describe("handleParts", () => {
   it("splits at the last @", () => {
     expect(handleParts("anna@social.example")).toEqual({ user: "anna", host: "social.example" });
   });
+
+  it("splits a dotted handle at its first dot, unless that leaves one name", () => {
+    expect(handleParts("alice.bsky.social")).toEqual({ user: "alice", host: "bsky.social" });
+    expect(handleParts("example.com")).toEqual({ user: "example.com", host: "" });
+    expect(handleParts("did:plc:abc")).toEqual({ user: "did:plc:abc", host: "" });
+  });
 });
 
 describe("photoUrl", () => {

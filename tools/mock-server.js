@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { atproto } from "./mock-atproto.js";
+import { SITE_LINKS, site } from "./mock-site.js";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 export const PORT = Number(process.env.PORT || 8443);
@@ -252,6 +253,8 @@ function resolveTarget(id) {
   const listed = outbox?.origin === ORIGIN && /^\/users\/([a-z]+)\/outbox$/.exec(outbox.pathname);
   if (listed && AUTHORS[listed[1]])
     return outboxDocument(listed[1], outbox.searchParams.get("page"));
+  // A web page that answers ActivityPub for its own address (tools/mock-site.js, post-negotiated).
+  if (id === `${ORIGIN}/site/post-negotiated/`) return { ...noteObject(1), id };
   const alias = TARGET_ALIASES[id];
   if (alias?.type === "note") return noteObject(alias.key);
   if (alias?.type === "actor") return actorObject(alias.key);
@@ -322,7 +325,8 @@ function send(res, status, body, type = "application/json", extra = {}) {
     "Content-Type": type,
     "Cache-Control": "no-store",
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept, Idempotency-Key",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept, Idempotency-Key, DPoP",
+    "Access-Control-Expose-Headers": "DPoP-Nonce, WWW-Authenticate",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     ...extra,
   });
@@ -382,7 +386,7 @@ function devIndex() {
     ["Shared missing post (404)", share(`${ORIGIN}/notes/404`)],
     ["Shared Bluesky post (atproto)", share(`${ORIGIN}/profile/alice.test/post/3kpostaaaaaaa`)],
     ["Shared Bluesky profile (atproto)", share(`${ORIGIN}/profile/alice.test`)],
-    ["WordPress post with ATmosphere (atproto document links)", "/blog/hello-atproto/"],
+    ...SITE_LINKS.map(([label, path]) => [`Web page: ${label}`, share(`${ORIGIN}${path}`)]),
     ["Opened from the Shortcut, no link", "/?via=shortcut"],
     ["No link", "/"],
   ]
@@ -645,7 +649,7 @@ async function mastodon(req, res, url) {
 
 // Resolves to true when the request was answered, false when it is not one of the mock's routes.
 const ROUTES =
-  /^\/(_dev(\/|$)|client\.json$|users\/|avatars\/|notes\/|oauth\/|api\/|proxy$|xrpc\/|profile\/|blog\/|\.well-known\/(oauth-authorization-server|webfinger|atproto-did|site\.standard\.publication)$)/;
+  /^\/(_dev(\/|$)|client\.json$|users\/|avatars\/|notes\/|oauth\/|api\/|proxy$|client-metadata\.json$|did(?::|%3A)|oauth\/atproto-|\.well-known\/oauth-protected-resource$|xrpc\/|profile\/|site\/|\.well-known\/(oauth-authorization-server|webfinger|atproto-did|site\.standard\.publication)$)/;
 
 async function route(req, res) {
   const url = new URL(req.url, ORIGIN);
@@ -721,7 +725,8 @@ async function route(req, res) {
   }
 
   // Bluesky's public AppView and a WordPress site with the ATmosphere plugin (tools/mock-atproto.js).
-  if (atproto(req, res, url, { send, origin: ORIGIN })) return true;
+  if (await atproto(req, res, url, { send, origin: ORIGIN, readBody })) return true;
+  if (site(req, res, url, { send, origin: ORIGIN, note: (id) => resolveTarget(id) })) return true;
 
   // WebFinger: an ActivityPub server offers every FEP-3b86 intent; a Mastodon server offers a
   // compose screen (no {inReplyTo}, so it cannot open a reply) and a way to open an address.

@@ -42,6 +42,9 @@ async function query(method, params, signal) {
   return body;
 }
 
+/** The public view of an account, by handle or DID. */
+export const profileOf = (actor, signal) => query("app.bsky.actor.getProfile", { actor }, signal);
+
 const text = (value, limit) => cleanText(typeof value === "string" ? value : "", limit);
 
 /** The account a profile view describes, with its handle and DID checked. */
@@ -77,7 +80,7 @@ export async function previewAtLink(href, signal) {
     return {
       id: account.did,
       link: account.page.href,
-      outbox: null,
+      outbox: account.did,
       author: account.did,
       mention: account.mention,
       isActor: true,
@@ -101,7 +104,7 @@ export async function previewAtLink(href, signal) {
   return {
     id: uri,
     link: httpsUrl(`${author.page.href}/post/${link.rkey}`).href,
-    outbox: null,
+    outbox: author.did,
     author: author.did,
     mention: author.mention,
     isActor: false,

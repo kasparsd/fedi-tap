@@ -58,10 +58,18 @@ export function freeColour(accounts) {
   return used.indexOf(Math.min(...used));
 }
 
-/** `user@host` to its two parts. */
+/**
+ * An account's handle in two parts, for the username over the host. `user@host` is split at its "@";
+ * a handle of the dotted kind (`alice.bsky.social`) at its first dot, unless that leaves only one name
+ * (`example.com` is all username).
+ */
 export function handleParts(handle) {
   const at = handle.lastIndexOf("@");
-  return { user: handle.slice(0, at), host: handle.slice(at + 1) };
+  if (at >= 0) return { user: handle.slice(0, at), host: handle.slice(at + 1) };
+  const dot = handle.indexOf(".");
+  return handle.indexOf(".", dot + 1) < 0 || dot < 0
+    ? { user: handle, host: "" }
+    : { user: handle.slice(0, dot), host: handle.slice(dot + 1) };
 }
 
 const segmenter = new Intl.Segmenter();

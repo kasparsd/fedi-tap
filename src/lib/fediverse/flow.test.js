@@ -1,0 +1,104 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { fakeFetch, reply } from "../../test-helpers.js";
+
+let detect;
+let fediverse;
+
+beforeAll(async () => {
+  // The store, which the backends load, reads the page address when it loads.
+  vi.stubGlobal("location", new URL("https://page.example/app/"));
+  ({ detect, fediverse } = await import("./flow.js"));
+});
+
+const HOME = "https://home.example";
+const id = new URL(`${HOME}/users/me`);
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("detect", () => {
+  it("uses the ActivityPub API when the profile advertises it, without probing", async () => {
+    const fetch = fakeFetch({});
+    vi.stubGlobal("fetch", fetch);
+    const backend = await detect({ id, actor: { endpoints: { proxyUrl: `${HOME}/proxy` } } });
+    expect(backend.type).toBe("activitypub");
+    expect(fetch.calls).toHaveLength(0);
+  });
+
+  it("falls back to a Mastodon API when the instance answers", async () => {
+    const fetch = fakeFetch({ [`GET ${HOME}/api/v1/instance`]: { version: "4.3.0" } });
+    vi.stubGlobal("fetch", fetch);
+    const backend = await detect({ id, actor: { outbox: `${HOME}/outbox` } });
+    expect(backend.type).toBe("mastodon");
+    expect(fetch.calls[0].url.href).toBe(`${HOME}/api/v1/instance`);
+  });
+
+  it("tries the ActivityPub API first for a server named without an account", async () => {
+    const fetch = fakeFetch({
+      [`GET ${HOME}/.well-known/oauth-authorization-server`]: {
+        client_id_metadata_document_supported: true,
+      },
+      [`GET ${HOME}/api/v1/instance`]: { version: "WordPress/7, EMA/1" },
+    });
+    vi.stubGlobal("fetch", fetch);
+    const backend = await detect({ id: new URL(HOME), actor: null, serverOnly: true });
+    expect(backend.type).toBe("activitypub");
+    expect(fetch.calls.map((call) => call.url.pathname)).toEqual([
+      "/.well-known/oauth-authorization-server",
+    ]);
+  });
+
+  it("goes on to a Mastodon API for a server named alone that has no ActivityPub API", async () => {
+    vi.stubGlobal(
+      "fetch",
+      fakeFetch({
+        [`GET ${HOME}/.well-known/oauth-authorization-server`]: { issuer: HOME },
+        [`GET ${HOME}/api/v1/instance`]: { version: "4.3.0" },
+      }),
+    );
+    const backend = await detect({ id: new URL(HOME), actor: null, serverOnly: true });
+    expect(backend.type).toBe("mastodon");
+  });
+
+  it("does not read the metadata when an account was given", async () => {
+    const fetch = fakeFetch({
+      [`GET ${HOME}/.well-known/oauth-authorization-server`]: {
+        client_id_metadata_document_supported: true,
+      },
+      [`GET ${HOME}/api/v1/instance`]: { version: "4.3.0" },
+    });
+    vi.stubGlobal("fetch", fetch);
+    expect((await detect({ id, actor: { outbox: `${HOME}/outbox` } })).type).toBe("mastodon");
+  });
+
+  it("says the server isn't supported when neither answers", async () => {
+    for (const answer of [undefined, { nothing: true }, reply(500, {})]) {
+      vi.stubGlobal("fetch", fakeFetch({ [`GET ${HOME}/api/v1/instance`]: answer }));
+      await expect(detect({ id, actor: {} })).rejects.toThrow(
+        "It has neither the ActivityPub API nor a Mastodon-compatible API.",
+      );
+    }
+  });
+
+  it("ignores an answer from a different origin", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        const response = reply(200, { version: "4.3.0" });
+        Object.defineProperty(response, "url", { value: "https://other.example/api/v1/instance" });
+        return response;
+      }),
+    );
+    await expect(detect({ id, actor: {} })).rejects.toThrow("neither the ActivityPub API");
+  });
+});
+
+describe("claims", () => {
+  it("claims servers, addresses and links, and might take anything else", () => {
+    for (const value of ["mastodon.social", "@you@example.social", "https://example.social/@you"]) {
+      expect(fediverse.claims(value)).toBe(true);
+    }
+    expect(fediverse.claims("@alice.bsky.social")).toBe(false);
+    expect(fediverse.maybe("@alice.bsky.social")).toBe(true);
+    expect(fediverse.claims("anything", { profileLinkOnly: true })).toBe(true);
+  });
+});

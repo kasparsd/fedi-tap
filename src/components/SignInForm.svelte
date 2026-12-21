@@ -69,7 +69,7 @@
       </button>
     </div>
     {#if !app.profileLinkMode}
-      <p class="quiet" id="account-hint">Or your full address, like @you@example.com.</p>
+      <p class="quiet" id="account-hint">Or your full address, like @you@example.com, or a Bluesky handle, like @you.bsky.social.</p>
     {/if}
     <Messages section="auth" />
     {#if standalone}<p class="quiet">Signed in separately from Safari.</p>{/if}

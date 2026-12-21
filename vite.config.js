@@ -46,6 +46,8 @@ const server = {
   https: certificate(),
   // The mock answers its own CORS (any origin), so the published page can use it (see PAGE in tools/mock-server.js).
   cors: false,
+  // A name other than localhost (PUBLIC_HOST, as a phone or the atproto end-to-end tests use) is allowed.
+  allowedHosts: process.env.PUBLIC_HOST ? true : undefined,
   watch: process.env.POLL ? { usePolling: true } : undefined,
 };
 
@@ -59,6 +61,13 @@ export default defineConfig({
     modulePreload: { polyfill: false },
   },
   server,
-  preview: { port: PORT, strictPort: true, host: server.host, https: server.https, cors: false },
+  preview: {
+    port: PORT,
+    strictPort: true,
+    host: server.host,
+    https: server.https,
+    cors: false,
+    allowedHosts: server.allowedHosts,
+  },
   test: { include: ["src/**/*.test.js"] },
 });

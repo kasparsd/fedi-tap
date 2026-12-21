@@ -22,17 +22,20 @@ Goal: open a Bluesky post or profile and like, repost, reply, follow or write a 
 - [x] `parseAtLink`, `atIdentifier` and unit tests
 - [x] `previewAtLink` (profile and post from the public AppView) and unit tests
 - [x] Preview of a Bluesky link before sign-in, through the backend list (`claims`, `preview`), and `detect` and the canonical-address fallback moved onto the same list
-- [ ] Move sign-in's remaining ActivityPub parts (`findActor`, `findInstance`) behind the backends, so atproto can start from a handle or PDS without a branch
+- [x] Sign-in is a list of flows (`signin.js`), the Fediverse's code moved into `src/lib/fediverse/flow.js`; atproto signs in from a handle with `@atproto/oauth-client-browser`, and its account is saved as `{ did, handle, avatar, actor }`
+- [x] `act` (like, repost, follow), `undo`, `resolve`, `outbox`, `photo`, `valid`, and `previewPage` for blog posts that name their Bluesky post (`at:alternate`, or `bskyPostRef` of the document)
+- [x] Mock server: authorization server, PAR, DPoP tokens, directory, `createRecord` and `deleteRecord`; an `atproto` Playwright project
 - [ ] Check the preview on the deployed page with a real post (owner)
 - [ ] Neutral account identity (see the decision above), with the Mastodon and ActivityPub backends moved onto it
-- [ ] `public/client-metadata.json` and the sign-in with `@atproto/oauth-client-browser` (handle, PDS or `bsky.social`); the CSP and Trusted Types allow it, and the bundle size is checked
-- [ ] `resolve` after sign-in (the same read, with the account's own view, so a blocked or muted author is shown as such)
-- [ ] `act`: like, repost, follow, and undo
-- [ ] `compose`: new post, reply, facets, images, language (`langs`)
+- [ ] `resolve` with the account's own view, so a blocked or muted author is shown as such (it reads the public view today)
+- [ ] Sign in from a PDS address (`https://bsky.social`), not only a handle or DID
+- [ ] Check sign-in against real Bluesky (owner): the library, the page's address as `client_id` (the metadata must be served at it) and the CSP are tried only against the mock
+- [ ] `compose` (today it says posting isn't available): new post, reply, facets, images, language (`langs`)
 - [ ] Bookmarks (`app.bsky.bookmark.createBookmark`), once the lexicon is stable
 - [ ] `outbox`: `app.bsky.feed.getAuthorFeed`
 - [x] Mock server: the public AppView, record reads and an ATmosphere-style WordPress post (`tools/mock-atproto.js`); the e2e tests reach it through `VITE_ATPROTO_APPVIEW` and `VITE_ATPROTO_CLIENT_HOSTS`
-- [ ] Open a blog post that links its atproto record: read the page's `at:alternate` or `rel="site.standard.document"` (a page fetch, so CORS decides whether the browser can; ActivityPub's `openLink` fallback has the same limit), then read that `at://` record. Check the field names against a real ATmosphere site first
-- [ ] Mock server: a PDS with OAuth (PAR, DPoP) and `applyWrites`, once sign-in is built
+- [x] The matrix of addresses (ActivityPub or atproto head tags, both, neither, a document with no Bluesky post, a front page, content negotiation, no CORS) as pages of the mock (`tools/mock-site.js`) and tests; `rel="alternate"` read for ActivityPub too
+- [ ] Check blog posts against a real ATmosphere site (owner): the head tags, the document's `bskyPostRef` and CORS on the page. A page read is blocked by a site that doesn't allow this page to read it, as an ActivityPub link is
+- [ ] Mock server: `applyWrites`, uploadBlob, once posting is built
 - [ ] Other web clients' addresses (the host list in `link.js`), and `web+` links
 - [ ] Mock server routes for the e2e tests, README row and `docs/development.md` section
