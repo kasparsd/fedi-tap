@@ -41,7 +41,7 @@ The screenshots are an iPhone in dark mode. The share sheet and the prompt come 
 - **Bookmark** is a toggle on servers with the Mastodon API (Mastodon, GoToSocial, Pleroma, Akkoma). Bookmarks are private and not part of ActivityPub, so WordPress accounts don't show it.
 - **Post** writes a new post. Choose the **visibility** (Public at first, then what you last posted with), a **language** (none unless you pick one), and on Mastodon-API servers add up to four **images**, each with a description. Replies take a language and images too. A link that isn't a Fediverse post (a blog article, say) offers **Write a post with this link**.
 - **Posts and profiles.** A post link shows the post with its author. A profile link offers Follow and lets you write a post with an optional mention.
-- **Several accounts.** Connect as many as you like and switch with one tap on their pictures at the top. Removing an account clears it from this browser only.
+- **Several accounts.** Connect as many as you like. Every account has its own row of actions under the post, so you can like from one and reply from another without switching, and the Post tab writes to all of them at once, with a box for each, the same words by default, and handles you can swap for any account. Removing an account (under Settings) clears it from this browser only.
 - **Installable.** Add it to the Home Screen on iOS and Android. It keeps its own sign-in, separate from the browser.
 
 ## Supported servers
@@ -52,8 +52,9 @@ The screenshots are an iPhone in dark mode. The share sheet and the prompt come 
 | Pixelfed | Mastodon API, best effort (like, reply and follow) |
 | WordPress with the ActivityPub plugin 9.4 or later | Client-to-server ActivityPub. Enable **ActivityPub API** under **Settings › ActivityPub › Advanced** |
 | Other servers with an ActivityPub client API | The [Social API Basic Profile](https://swicg.github.io/activitypub-api/basicprofile) with OAuth and PKCE |
+| Bluesky and other atproto servers | atproto OAuth (PKCE, PAR and DPoP) from your handle (`@you.bsky.social`). Like, repost, follow, replies and new posts work (public, 300 characters, links, mentions and hashtags, up to four images with descriptions, a language). A blog post published to Bluesky by the WordPress ATmosphere plugin opens as its Bluesky post |
 
-Lemmy and Misskey use different APIs and are not supported. FediTap picks the backend itself: it looks for the ActivityPub client API first, then for a Mastodon-compatible `/api/v1/instance`.
+Lemmy and Misskey use different APIs and are not supported. FediTap picks the backend itself: a handle that is certainly Bluesky's (`@you.bsky.social`, or a `did:`) signs in through atproto; anything else looks for the ActivityPub client API first, then for a Mastodon-compatible `/api/v1/instance`, and a bare name that is no server of either kind is tried as a Bluesky handle.
 
 ## Connect and use
 

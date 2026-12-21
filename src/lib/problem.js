@@ -56,7 +56,7 @@ export function linkNotFound(target, detail) {
   return new Problem(
     "Couldn’t open this link",
     "Your server can’t find it. It may be private, deleted or blocked, or the link may not be a Fediverse post or profile.",
-    { steps: FEDIVERSE_LINKS, link: viewLink(target), postLink: target, detail },
+    { steps: FEDIVERSE_LINKS, link: viewLink(target), postLink: target, detail, notFound: true },
   );
 }
 
@@ -65,7 +65,7 @@ export function notFediverse(target, detail) {
   return new Problem(
     "Not a Fediverse post or profile",
     "The link answered, but not with ActivityPub data. It may be an ordinary web page.",
-    { steps: FEDIVERSE_LINKS, link: viewLink(target), postLink: target, detail },
+    { steps: FEDIVERSE_LINKS, link: viewLink(target), postLink: target, detail, notFound: true },
   );
 }
 

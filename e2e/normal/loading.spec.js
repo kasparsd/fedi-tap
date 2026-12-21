@@ -72,7 +72,7 @@ test("an action keeps its button width while sending and when done", async ({ pa
   const like = action(page, "Like");
   const idleWidth = await widthOf(like);
   await like.click();
-  const busy = page.locator("#action-controls button[aria-busy=true]");
+  const busy = page.locator("[data-controls] button[aria-busy=true]");
   await expect(busy).toBeVisible();
   expect(await widthOf(busy)).toBe(idleWidth);
   await expect(like).toHaveAttribute("aria-pressed", "true");

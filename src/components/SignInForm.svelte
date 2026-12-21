@@ -14,7 +14,7 @@
   import Messages from "./Messages.svelte";
   import PasteButton from "./PasteButton.svelte";
 
-  let { label = "Your server" } = $props();
+  let { label = "Add account" } = $props();
   const suggestions = $derived(app.profileLinkMode ? [] : suggest(app.accountValue));
 </script>
 
@@ -69,7 +69,7 @@
       </button>
     </div>
     {#if !app.profileLinkMode}
-      <p class="quiet" id="account-hint">Or your full address, like @you@example.com.</p>
+      <p class="quiet" id="account-hint">Or your full address, like @you@example.com, or a Bluesky handle, like @you.bsky.social.</p>
     {/if}
     <Messages section="auth" />
     {#if standalone}<p class="quiet">Signed in separately from Safari.</p>{/if}

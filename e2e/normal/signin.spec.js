@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
-  expectCurrent,
+  expectConnected,
   expectSignedIn,
   expectView,
   mockUrl,
@@ -69,7 +69,7 @@ test.describe("signing in", () => {
     await signIn(page, "alice");
     await expectSignedIn(page);
     expect(page.url()).not.toMatch(/code=|state=|iss=/);
-    await expectCurrent(page, "alice");
+    await expectConnected(page, "alice");
   });
 
   test("a shared post is previewed before sign-in, with its actions off", async ({ page }) => {
@@ -80,6 +80,28 @@ test.describe("signing in", () => {
     for (const action of ["like", "repost", "reply", "follow"]) {
       await expect(page.locator(`#preview [data-action=${action}]`)).toBeDisabled();
     }
+  });
+
+  test("a shared Bluesky post is previewed before sign-in", async ({ page }) => {
+    await page.goto(
+      `/?url=${encodeURIComponent(mockUrl(page, "/profile/alice.test/post/3kpostaaaaaaa"))}`,
+    );
+    await expectView(page, "signed-out");
+    await expect(page.locator("#preview #target-excerpt")).toHaveText(
+      "Hello from the mock Bluesky.",
+    );
+    await expect(page.locator("#preview #target-meta")).toContainText("@alice.test");
+    await expect(page.locator("#preview [data-action=like]")).toBeDisabled();
+  });
+
+  test("a shared Bluesky profile is previewed, and an unknown one keeps the plain card", async ({
+    page,
+  }) => {
+    await page.goto(`/?url=${encodeURIComponent(mockUrl(page, "/profile/alice.test"))}`);
+    await expect(page.locator("#preview #target-excerpt")).toHaveText("Writes about the open web.");
+    await page.goto(`/?url=${encodeURIComponent(mockUrl(page, "/profile/nobody.test"))}`);
+    await expect(page.locator("#pending-link")).toBeVisible();
+    await expect(page.locator("#preview")).toHaveCount(0);
   });
 
   test("a shared link that can't be read keeps the plain card", async ({ page }) => {
@@ -102,7 +124,7 @@ test.describe("signing in", () => {
   test("the account the server authorizes is the one that is saved", async ({ page }) => {
     await signIn(page, "mismatch");
     await expectSignedIn(page);
-    await expectCurrent(page, "shorty");
+    await expectConnected(page, "shorty");
   });
 
   test("a server name alone connects, with the server asking who signs in", async ({ page }) => {
@@ -116,7 +138,7 @@ test.describe("signing in", () => {
       page.click("button[value=approve]"),
     ]);
     await expectSignedIn(page);
-    await expectCurrent(page, "mario");
+    await expectConnected(page, "mario");
   });
 
   test("a server that has the ActivityPub API signs in through it, from its name alone", async ({
@@ -134,7 +156,7 @@ test.describe("signing in", () => {
       page.click("button[value=approve]"),
     ]);
     await expectSignedIn(page);
-    await expectCurrent(page, "alice");
+    await expectConnected(page, "alice");
     await openLink(page, "/notes/1");
   });
 

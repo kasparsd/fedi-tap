@@ -39,12 +39,15 @@
         </li>
       {/each}
     </ol>
-    {#if shown.next}
-      <div class="actions">
-        <button type="button" id="more-outbox" aria-disabled={app.busy ? "true" : undefined} onclick={moreOutbox}>
-          <BusyLabel key="outbox" idle="Load more" busy="Loading…" />
-        </button>
-      </div>
-    {/if}
+  {:else if shown && !shown.next}
+    <p class="quiet" id="outbox-empty">No posts to show.</p>
+  {/if}
+  <!-- Offered even over an empty list: a page can hold nothing listable (only reposts) with more after it. -->
+  {#if shown?.next}
+    <div class="actions">
+      <button type="button" id="more-outbox" aria-disabled={app.busy ? "true" : undefined} onclick={moreOutbox}>
+        <BusyLabel key="outbox" idle="Load more" busy="Loading…" />
+      </button>
+    </div>
   {/if}
 </details>

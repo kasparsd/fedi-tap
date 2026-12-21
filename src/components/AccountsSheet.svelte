@@ -7,7 +7,6 @@
     cancelRemove,
     closeAccountsSheet,
     confirmRemove,
-    switchAccount,
   } from "../state.svelte.js";
   import AccountName from "./AccountName.svelte";
   import Avatar from "./Avatar.svelte";
@@ -27,11 +26,12 @@
   onclose={accountsClosed}
 >
   <div class="row title">
-    <h2 id="sheet-title">Accounts</h2>
+    <h2 id="sheet-title">Settings</h2>
     <button type="button" id="sheet-close" aria-label="Close" aria-disabled={off} onclick={closeAccountsSheet}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
     </button>
   </div>
+  <h3>Accounts</h3>
   <ul id="account-list" class="list">
     {#each app.accounts as account, index (account.actor)}
       <li class={app.removing === account.actor ? "confirm" : undefined}>
@@ -49,21 +49,11 @@
             Remove
           </button>
         {:else}
-          {@const current = account.actor === app.current?.actor}
-          <button
-            type="button"
-            class="pick"
-            aria-label="{account.handle}{account.needsReauth ? ', needs reconnecting' : ''}"
-            aria-current={current ? "true" : undefined}
-            aria-disabled={off}
-            onclick={() => switchAccount(account.actor)}
-          >
+          <span class="pick" data-account={account.actor}>
             <Avatar {account} letters={letters[index]} />
             <AccountName handle={account.handle} />
-            {#if current}
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6" /></svg>
-            {/if}
-          </button>
+            {#if account.needsReauth}<span class="quiet">Needs reconnecting</span>{/if}
+          </span>
           <button
             type="button"
             class="destructive"
@@ -81,7 +71,7 @@
   {#if app.removing}
     <p class="quiet">Signs out here only. Revoke FediTap under connected apps on your server.</p>
   {/if}
-  <SignInForm label="Add account" />
+  <SignInForm />
   <Messages section="sheet" />
   <button type="button" id="sheet-done" aria-disabled={off} onclick={closeAccountsSheet}>Done</button>
 </Sheet>

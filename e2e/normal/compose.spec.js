@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   action,
   addAccount,
-  circle,
+  laneAction,
   mockUrl,
   openLink,
   profileLink,
@@ -24,7 +24,8 @@ const tab = (page, name) => page.getByRole("tab", { name });
 const selected = (page, name) => expect(tab(page, name)).toHaveAttribute("aria-selected", "true");
 
 test.describe("contextual mentions", () => {
-  const mention = (page) => page.getByRole("button", { name: "Mention", exact: true });
+  const mention = (page) =>
+    page.locator("#reply-controls").getByRole("button", { name: "Mention", exact: true });
 
   test("a reply toggles an editable author prefix next to Add images", async ({ page }) => {
     await signIn(page, "mario");
@@ -59,7 +60,7 @@ test.describe("contextual mentions", () => {
   }) => {
     await signIn(page, "alice");
     await openLink(page, "/users/zed");
-    const opener = page.getByRole("button", { name: "Mention @zed@localhost", exact: true });
+    const opener = page.locator('[data-action="mention"]');
     await opener.click();
     const field = page.locator("#reply-text");
     await expect(field).toHaveAccessibleName("Your post");
@@ -447,51 +448,6 @@ test.describe("who can see a new post", () => {
     expect(second.visibility).toBe("unlisted");
   });
 
-  test("a choice the next account can't send is never widened: it asks, and keeps the choice", async ({
-    page,
-  }) => {
-    await signIn(page, "mario");
-    await addAccount(page, "alice");
-    await circle(page, "mario").click();
-    await page.click("#tab-post");
-    await page.selectOption("#post-visibility", "direct");
-    await page.fill("#post-text", "Just for you");
-    // A second switch this soon after the first is taken for a double tap.
-    await page.waitForTimeout(500);
-    await circle(page, "alice").click();
-    await expect(page.locator("#post-visibility")).toHaveValue("");
-    await expect(page.locator("#post-visibility-note")).toHaveText(
-      "“Mentioned people only” can’t be used here. Choose who can see this.",
-    );
-    await expect(page.locator("#post-send")).toBeDisabled();
-    // A reload on this account doesn't widen it either.
-    await page.reload();
-    await expect(page.locator("#post-text")).toHaveValue("Just for you");
-    await expect(page.locator("#post-send")).toBeDisabled();
-    await circle(page, "mario").click();
-    await expect(page.locator("#post-visibility")).toHaveValue("direct");
-    await expect(page.locator("#post-visibility-note")).toHaveText("");
-    await expect(page.locator("#post-send")).toBeEnabled();
-  });
-
-  test("the last visibility sent isn't widened for an account that can't send it", async ({
-    page,
-  }) => {
-    await signIn(page, "mario");
-    await addAccount(page, "alice");
-    await circle(page, "mario").click();
-    await page.click("#tab-post");
-    await page.selectOption("#post-visibility", "direct");
-    await page.fill("#post-text", "Psst");
-    await page.click("#post-send");
-    await expect(page.locator("#post-status")).toContainText("(mentioned people only)");
-    await circle(page, "alice").click();
-    await page.fill("#post-text", "Next");
-    await expect(page.locator("#post-send")).toBeDisabled();
-    await page.selectOption("#post-visibility", "private");
-    await expect(page.locator("#post-send")).toBeEnabled();
-  });
-
   test("a chosen visibility and language survive a reload before anything is written", async ({
     page,
   }) => {
@@ -528,13 +484,13 @@ test.describe("who can see a new post", () => {
     await expect(page.locator("#post-visibility option")).toHaveCount(4);
   });
 
-  test("the Post form doesn't repeat the account: the header names it, and so does the confirmation", async ({
+  test("with one account the Post form doesn't list it, and the confirmation names it", async ({
     page,
   }) => {
     await signIn(page, "mario");
     await page.click("#tab-post");
-    await expect(page.locator("#post-context")).toHaveCount(0);
-    await expect(page.locator("#account-active")).toHaveAccessibleName(/^mario@/);
+    await expect(page.locator("#post-accounts")).toHaveCount(0);
+    await expect(page.locator("#account-settings")).toHaveAccessibleName("Settings");
     await page.fill("#post-text", "Hello");
     await page.click("#post-send");
     await expect(page.locator("#post-status")).toContainText("Posted as @mario@localhost");
@@ -551,26 +507,6 @@ test.describe("who can see a new post", () => {
 });
 
 test.describe("drafts and accounts", () => {
-  test("images an account can't take are removed when switching to it, and said", async ({
-    page,
-  }) => {
-    await signIn(page, "mario");
-    await addAccount(page, "alice");
-    await circle(page, "mario").click();
-    await page.click("#tab-post");
-    await page.setInputFiles("#post-file", image("cat.png"));
-    await expect(page.locator("#post-images li")).toHaveCount(1);
-    // A second switch this soon after the first is taken for a double tap.
-    await page.waitForTimeout(500);
-    await circle(page, "alice").click();
-    await expect(page.locator("#account-active")).toHaveAccessibleName(/^alice@/);
-    await expect(page.locator("#post-images")).toHaveCount(0);
-    await expect(page.locator("#post-add-image")).toBeDisabled();
-    await expect(page.locator("#post-status")).toContainText("An image was removed");
-    // Nothing left to send: an image-only draft doesn't enable Post.
-    await expect(page.locator("#post-send")).toBeDisabled();
-  });
-
   test("the words of a post draft survive a reload, and the page says what wasn't kept", async ({
     page,
   }) => {
@@ -613,6 +549,23 @@ test.describe("drafts and accounts", () => {
     await expect(page.locator("#target-card")).toBeVisible();
     await action(page, "Reply").click();
     await expect(page.locator("#reply-text")).toHaveValue("");
+  });
+});
+
+test.describe("replying as several accounts", () => {
+  test("each account keeps its own reply draft", async ({ page }) => {
+    await signIn(page, "mario");
+    await addAccount(page, "alice");
+    await openLink(page, "/notes/1");
+    await laneAction(page, "alice", "Reply").click();
+    await page.fill("#reply-text", "From alice");
+    await laneAction(page, "mario", "Reply").click();
+    await expect(page.locator("#reply-text")).toHaveValue("");
+    await page.fill("#reply-text", "From mario");
+    await laneAction(page, "alice", "Reply").click();
+    await expect(page.locator("#reply-text")).toHaveValue("From alice");
+    await laneAction(page, "mario", "Reply").click();
+    await expect(page.locator("#reply-text")).toHaveValue("From mario");
   });
 });
 
@@ -954,7 +907,7 @@ test.describe("drafts are never lost or left behind", () => {
     await page.fill("#post-text", "Private words");
     await page.waitForTimeout(700);
     expect(await stored(page)).not.toBeNull();
-    await page.click("#account-active");
+    await page.click("#account-settings");
     await page.locator("[data-remove]").first().click();
     await page.click("#remove-confirm");
     await expect(page.locator("main")).toHaveAttribute("data-view", "signed-out");

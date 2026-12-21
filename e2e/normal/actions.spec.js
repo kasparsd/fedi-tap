@@ -1,9 +1,12 @@
 import { expect, test } from "@playwright/test";
 import {
   action,
-  expectCurrent,
+  addAccount,
+  expectConnected,
   expectSignedIn,
   expectView,
+  lane,
+  laneAction,
   mockUrl,
   openLink,
   problem,
@@ -28,9 +31,7 @@ test("opens a post and shows its author, text and source", async ({ page }) => {
 test("a profile offers Follow and Mention, not post reactions", async ({ page }) => {
   await openLink(page, "/users/zed");
   await expect(action(page, "Follow")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Mention @zed@localhost", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mention", exact: true })).toBeVisible();
   for (const name of ["Like", "Repost", "Reply"]) {
     await expect(action(page, name)).toHaveCount(0);
   }
@@ -106,7 +107,7 @@ test("a followers-only post can't be reposted, and a tap says why", async ({ pag
   await openLink(page, "/notes/4");
   const repost = action(page, "Repost");
   await expect(repost).toHaveAttribute("aria-disabled", "true");
-  await expect(page.locator("#server-repost")).toHaveCount(0);
+  await expect(page.locator("[data-server-links] [data-intent=repost]")).toHaveCount(0);
   // Playwright won't click an aria-disabled button; a person can, and that's the tap being tested.
   await repost.click({ force: true });
   await expect(page.locator("#action-status")).not.toBeEmpty();
@@ -157,7 +158,10 @@ test("a missing post shows the problem and leaves nothing behind", async ({ page
   await page.click("#open-link");
   await expect(problem(page, "lookup")).toBeVisible();
   await expect(page.locator("#post-url")).toHaveAttribute("aria-invalid", "true");
-  await expect(page.locator("#post-url")).toHaveAttribute("aria-describedby", "lookup-error-text");
+  await expect(page.locator("#post-url")).toHaveAttribute(
+    "aria-describedby",
+    "lookup-hint lookup-error-text",
+  );
   await expect(page.locator("#lookup-error details summary")).toBeVisible();
   await expect(page.locator("#target-card")).toHaveCount(0);
   await expect(page.locator("#post")).toHaveCount(0);
@@ -192,14 +196,15 @@ test("a reload reopens the link for the same account", async ({ page }) => {
   await page.reload();
   await expect(page.locator("#target-card")).toBeVisible();
   await expectSignedIn(page);
-  await expectCurrent(page, "alice");
+  await expectConnected(page, "alice");
+  await expect(lane(page, "alice")).toBeVisible();
 });
 
 test("a post groups the in-app actions and the server's own actions", async ({ page }) => {
   await openLink(page, "/notes/1");
   const origin = new URL(page.url()).origin;
-  await expect(page.locator("#api-label")).toBeVisible();
-  await expect(page.locator("#server-label")).toBeVisible();
+  await expect(page.locator("[data-lane] .group-label", { hasText: "Using API" })).toBeVisible();
+  await expect(page.locator("[data-lane] .group-label", { hasText: "links" })).toBeVisible();
   const expected = {
     like: ["like", "/notes/1"],
     repost: ["announce", "/notes/1"],
@@ -207,10 +212,12 @@ test("a post groups the in-app actions and the server's own actions", async ({ p
     follow: ["follow", "/users/dana"],
     open: [null, "/notes/1"],
   };
-  const ids = await page.locator("#server-links a").evaluateAll((links) => links.map((a) => a.id));
-  expect(ids).toEqual(Object.keys(expected).map((name) => `server-${name}`));
+  const ids = await page
+    .locator("[data-server-links] a")
+    .evaluateAll((links) => links.map((a) => a.dataset.intent));
+  expect(ids).toEqual(Object.keys(expected));
   for (const [name, [intent, path]] of Object.entries(expected)) {
-    const link = page.locator(`#server-${name}`);
+    const link = page.locator(`[data-server-links] [data-intent=${name}]`);
     const href = new URL(await link.getAttribute("href"));
     expect(href.pathname).toBe("/interactions");
     expect(href.searchParams.get("uri")).toBe(`${origin}${path}`);
@@ -229,8 +236,10 @@ test("the reply form has only the in-app reply", async ({ page }) => {
 
 test("a profile offers the server's own Follow and Open only", async ({ page }) => {
   await openLink(page, "/users/zed");
-  const ids = await page.locator("#server-links a").evaluateAll((links) => links.map((a) => a.id));
-  expect(ids).toEqual(["server-follow", "server-open"]);
+  const ids = await page
+    .locator("[data-server-links] a")
+    .evaluateAll((links) => links.map((a) => a.dataset.intent));
+  expect(ids).toEqual(["follow", "open"]);
 });
 
 test("hostile markup in a post reaches the page only as plain text", async ({ page }) => {
@@ -287,4 +296,42 @@ test("a web+reply: link opens the post with the reply composer", async ({ page }
   await expectView(page, "loaded");
   await expect(page.locator("#reply-text")).toBeVisible();
   expect(new URL(page.url()).searchParams.get("url")).toBe(mockUrl(page, "/notes/1"));
+});
+
+test("each account has its own actions under the post, and acts alone", async ({ page }) => {
+  await addAccount(page, "mario");
+  await openLink(page, "/notes/1");
+  await expect(lane(page, "alice")).toBeVisible();
+  await expect(lane(page, "mario")).toBeVisible();
+  // Bookmark is Mastodon-API only: mario's row has it, alice's doesn't.
+  await expect(laneAction(page, "mario", "Bookmark")).toBeVisible();
+  await expect(laneAction(page, "alice", "Bookmark")).toBeHidden();
+
+  await laneAction(page, "alice", "Like").click();
+  await expect(laneAction(page, "alice", "Like")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#action-status")).toContainText("Liked as @alice");
+  // The other account has not liked it.
+  await expect(laneAction(page, "mario", "Like")).toHaveAttribute("aria-pressed", "false");
+
+  await laneAction(page, "mario", "Like").click();
+  await expect(laneAction(page, "mario", "Like")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#action-status")).toContainText("Liked as @mario");
+  await expect(laneAction(page, "alice", "Like")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a reply opens in the row of the account whose Reply was pressed, with its own draft", async ({
+  page,
+}) => {
+  await addAccount(page, "mario");
+  await openLink(page, "/notes/1");
+  await laneAction(page, "alice", "Reply").click();
+  await expect(lane(page, "alice").locator("#reply-form")).toBeVisible();
+  await page.fill("#reply-text", "From alice");
+  await laneAction(page, "mario", "Reply").click();
+  await expect(lane(page, "mario").locator("#reply-form")).toBeVisible();
+  await expect(page.locator("#reply-text")).toHaveValue("");
+  await page.fill("#reply-text", "From mario");
+  await laneAction(page, "alice", "Reply").click();
+  await expect(lane(page, "alice").locator("#reply-form")).toBeVisible();
+  await expect(page.locator("#reply-text")).toHaveValue("From alice");
 });

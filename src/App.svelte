@@ -1,10 +1,12 @@
 <script>
   import { httpsUrl } from "./lib/url.js";
-  import { app, openReply, start } from "./state.svelte.js";
+  import { initials } from "./lib/accounts.js";
+  import { app, start } from "./state.svelte.js";
   import AboutFooter from "./components/AboutFooter.svelte";
   import AccountsSheet from "./components/AccountsSheet.svelte";
+  import PeopleSheet from "./components/PeopleSheet.svelte";
   import ActionsPlaceholder from "./components/ActionsPlaceholder.svelte";
-  import ActionButtons from "./components/ActionButtons.svelte";
+  import AccountActions from "./components/AccountActions.svelte";
   import Composer from "./components/Composer.svelte";
   import Header from "./components/Header.svelte";
   import LookupForm from "./components/LookupForm.svelte";
@@ -14,7 +16,6 @@
   import PreviewActions from "./components/PreviewActions.svelte";
   import ProtocolLinksCard from "./components/ProtocolLinksCard.svelte";
   import ReauthCard from "./components/ReauthCard.svelte";
-  import ServerLinks from "./components/ServerLinks.svelte";
   import ShareIcon from "./components/ShareIcon.svelte";
   import ShortcutCard from "./components/ShortcutCard.svelte";
   import SignInForm from "./components/SignInForm.svelte";
@@ -28,6 +29,9 @@
   const usable = $derived(app.view === "ready" || app.view === "loaded");
   const openingHost = $derived(httpsUrl(app.targetValue.trim())?.hostname ?? "");
   let aboutFooter = $state();
+  const letters = $derived(initials(app.accounts.map((account) => account.handle)));
+  // An account that has to connect again has its card in its own row under a post, else above the link field.
+  const reconnecting = $derived(app.accounts.filter((account) => account.needsReauth));
 
   // The tab title names the screen, so history and assistive technology can tell them apart.
   $effect(() => {
@@ -43,7 +47,7 @@
 
   {#if app.view === "signed-out"}
     <p>
-      Like, repost, reply, bookmark, follow and post on the Fediverse using the default
+      Like, repost, reply, bookmark, follow and post on the Fediverse and Bluesky using the default
       <span class="symbol"><ShareIcon /> Share</span> card of your device.
     </p>
     {#if app.preview}
@@ -61,7 +65,7 @@
     <SignInForm />
     <p class="quiet">
       Your account details are saved only in this browser. Works with any ActivityPub API server
-      (including the ActivityPub plugin for WordPress), Mastodon, and other compatible servers.
+      (including the ActivityPub plugin for WordPress), Mastodon, Bluesky, and other compatible servers.
       <a href="#how-it-works" onclick={() => aboutFooter?.showDetails()}>Learn more</a>
     </p>
   {:else if app.view === "unsupported"}
@@ -69,7 +73,12 @@
   {/if}
 
   {#if usable}<Tabs />{/if}
-  {#if app.reauth && app.view !== "unsupported"}<ReauthCard />{/if}
+  {#if reconnecting.length && app.view !== "unsupported"}
+    {#if app.view !== "loaded"}
+      {#each reconnecting as account (account.actor)}<ReauthCard {account} />{/each}
+    {/if}
+    <Messages section="reauth" />
+  {/if}
 
   {#if usable}
     <!-- React: the link field belongs here, because React is the tab that takes a reference. -->
@@ -86,17 +95,12 @@
           <div class="card">
             <TargetCard object={app.resolved} />
           </div>
-          <!-- Names who the API buttons act as; the server links act as whoever is signed in there. -->
-          {#if app.accounts.length > 1}<p class="quiet">Acting as @{app.current.handle}</p>{/if}
-          {#if !app.resolved.isActor}
-            <ActionButtons />
-          {:else if app.resolved.author && app.resolved.mention}
-            <div class="actions" data-count="1">
-              <button type="button" id="write-reply" aria-expanded={app.replyOpen} aria-controls={app.replyOpen ? "reply-form" : undefined} disabled={app.busy} onclick={openReply}>Mention {app.resolved.mention}</button>
-            </div>
-          {/if}
-          {#if app.replyOpen}<Composer mode="reply" />{/if}
-          <ServerLinks />
+          <!-- One row of actions for each account: every account read the link itself. -->
+          {#each app.accounts as account, index (account.actor)}
+            {#if app.lanes[account.actor] || account.needsReauth}
+              <AccountActions {account} letters={letters[index]} />
+            {/if}
+          {/each}
           {#if app.resolved.outbox}{#key app.resolved.id}<Outbox />{/key}{/if}
         </section>
       {:else if app.opening && app.showProgress}
@@ -119,3 +123,4 @@
 
 <AboutFooter bind:this={aboutFooter} />
 <AccountsSheet />
+<PeopleSheet />

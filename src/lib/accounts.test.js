@@ -1,58 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  currentId,
-  freeColour,
-  handleParts,
-  headerSplit,
-  initials,
-  otherIds,
-  photoUrl,
-  selectAccount,
-} from "./accounts.js";
-
-const storeOf = (ids, extra = {}) => ({
-  accounts: Object.fromEntries(ids.map((id) => [id, {}])),
-  selectedActorId: ids[0] ?? null,
-  ...extra,
-});
-
-describe("current account and order", () => {
-  it("falls back to the first account", () => {
-    expect(currentId(storeOf(["a", "b"], { selectedActorId: "gone" }))).toBe("a");
-    expect(currentId(storeOf([]))).toBe(null);
-  });
-
-  it("keeps the saved order, drops removed accounts and appends new ones", () => {
-    const store = storeOf(["a", "b", "c", "d"], { others: ["c", "gone", "b"] });
-    expect(otherIds(store)).toEqual(["c", "b", "d"]);
-  });
-
-  it("shows three others, or two when there are more", () => {
-    expect(headerSplit(["b", "c", "d"])).toEqual({ shown: ["b", "c", "d"], hidden: [] });
-    expect(headerSplit(["b", "c", "d", "e"])).toEqual({ shown: ["b", "c"], hidden: ["d", "e"] });
-  });
-
-  it("puts the previous account where the chosen circle was", () => {
-    const store = storeOf(["a", "b", "c", "d"]);
-    selectAccount(store, "c");
-    expect(store.selectedActorId).toBe("c");
-    expect(otherIds(store)).toEqual(["b", "a", "d"]);
-    selectAccount(store, "a");
-    expect(otherIds(store)).toEqual(["b", "c", "d"]);
-  });
-
-  it("brings the previous account forward when the chosen one was hidden", () => {
-    const store = storeOf(["a", "b", "c", "d", "e"]);
-    selectAccount(store, "e");
-    expect(otherIds(store)).toEqual(["a", "c", "d", "b"]);
-  });
-
-  it("changes nothing when the current account is chosen again", () => {
-    const store = storeOf(["a", "b"]);
-    selectAccount(store, "a");
-    expect(otherIds(store)).toEqual(["b"]);
-  });
-});
+import { freeColour, handleParts, initials, photoUrl } from "./accounts.js";
 
 describe("freeColour", () => {
   it("hands out the least-used colour, the earliest first", () => {
@@ -87,6 +34,12 @@ describe("initials", () => {
 describe("handleParts", () => {
   it("splits at the last @", () => {
     expect(handleParts("anna@social.example")).toEqual({ user: "anna", host: "social.example" });
+  });
+
+  it("splits a dotted handle at its first dot, unless that leaves one name", () => {
+    expect(handleParts("alice.bsky.social")).toEqual({ user: "alice", host: "bsky.social" });
+    expect(handleParts("example.com")).toEqual({ user: "example.com", host: "" });
+    expect(handleParts("did:plc:abc")).toEqual({ user: "did:plc:abc", host: "" });
   });
 });
 

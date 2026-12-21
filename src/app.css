@@ -1,7 +1,7 @@
 /* FediTap components (see components.md, section Scale). System fonts and colours only; light and dark
    come from color-scheme. Elements are styled first. Classes exist only where an element alone
    cannot do the job: .row .field .actions .byline .list .post .quiet .primary .destructive .button .sheet
-   plus the header and its accounts (see Header) and the composer (see Composer)
+   plus the header (see Header), a lane of one account's actions and the composer (see Composer)
    Two font sizes (1rem, --small), two weights (400, 600), four spaces, one radius, one border, one focus ring. */
 
 /* Tokens */
@@ -22,6 +22,13 @@
     below, not light-dark(): a browser that doesn't know it would leave the variable unusable and the
     primary button without a background (Safari before 17.5 passes the support check). */
   --danger: color-mix(in srgb, red 70%, CanvasText); /* errors and destructive actions */
+  --warning: color-mix(
+    in srgb,
+    orange 60%,
+    CanvasText
+  ); /* something to fix before going on, that isn't a failure; 4.5:1 as text on Canvas */
+  --space-half: 0.25rem; /* the smallest gap: inside a control, or between segments */
+  --icon: 1.25rem; /* an icon, and the mark of a notice or flag */
   --space-1: 0.5rem; /* a pair that belongs together: label and input, field and help */
   --space-2: 1rem; /* the vertical rhythm, and horizontal padding */
   --space-3: 1.5rem;
@@ -281,7 +288,8 @@ button,
 [aria-current="true"] {
   border-color: var(--accent);
 } /* the current choice */
-button[aria-pressed="true"] {
+button[aria-pressed="true"],
+button[aria-expanded="true"] {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 8%, Canvas);
   color: var(--accent);
@@ -393,14 +401,14 @@ button[aria-pressed="true"]:active:not([aria-disabled="true"]) {
 .actions :is(button, .button),
 .byline button,
 .compose button {
-  gap: 0.25rem;
+  gap: var(--space-half);
   padding-inline: var(--space-1);
 }
 .actions :is(button, .button),
 .byline button {
   white-space: nowrap;
 }
-/* A lone button spans the row, and its label may wrap: it can carry a long handle ("Mention @…"). */
+/* A lone button spans the row, and its label may wrap. */
 .actions[data-count="1"] {
   grid-template-columns: 1fr;
 }
@@ -411,8 +419,8 @@ button[aria-pressed="true"]:active:not([aria-disabled="true"]) {
 .actions svg,
 .byline svg,
 .compose svg {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  inline-size: var(--icon);
+  block-size: var(--icon);
   flex: none;
   fill: none;
   stroke: currentColor;
@@ -448,8 +456,8 @@ button[aria-pressed="true"]:active:not([aria-disabled="true"]) {
   min-block-size: var(--target);
 }
 
-/* Header: the same on every screen. Signed out, the product name as a plain link to the page start.
-   With an account, the accounts (see Accounts), in place of the name.
+/* Header: the same on every screen: the product name as a plain link to the page start, and once an account
+   is connected, Settings at the end (see Settings).
    <header class="row"><a href="./">FediTap</a></header> */
 header.row {
   flex-wrap: nowrap;
@@ -495,7 +503,7 @@ header.row abbr {
   place-items: center;
   inline-size: 2.25rem;
   block-size: 2.25rem;
-  margin: 0.25rem;
+  margin: var(--space-half);
   border: 1px solid transparent;
   border-radius: 50%;
   color: white;
@@ -544,8 +552,8 @@ header.row abbr {
   content: "!";
   position: absolute;
   z-index: 1;
-  inset-block-start: -0.25rem;
-  inset-inline-end: -0.25rem;
+  inset-block-start: calc(-1 * var(--space-half));
+  inset-inline-end: calc(-1 * var(--space-half));
   display: grid;
   place-items: center;
   inline-size: 1rem;
@@ -610,8 +618,8 @@ header.row abbr {
 .row.title svg,
 .list > li > .pick > svg {
   flex: none;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  inline-size: var(--icon);
+  block-size: var(--icon);
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -622,10 +630,12 @@ header.row abbr {
   flex-wrap: wrap;
 }
 .list > li > .pick {
-  flex-wrap: wrap;
-  flex-basis: 9rem;
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-inline-size: 0;
   gap: var(--space-1);
-  padding: 0.25rem;
+  padding: var(--space-half);
   scroll-margin-block-start: 4rem; /* clear of the title row, which stays in view */
 }
 .pick + .destructive {
@@ -635,73 +645,126 @@ header.row abbr {
   margin: 0;
 }
 .pick .who {
-  flex: 1 1 3rem;
+  flex: 1 1 0;
+  min-inline-size: 0;
   --who-space: normal;
   --who-wrap: anywhere;
 }
 
-/* Accounts. The current one leads: circle, username over host, and a caret. The others sit at the end
-   and drop to further lines when text is large.
-   <div class="accounts"><button class="active">…</button><span class="others"><button>…</button></span></div> */
-.accounts {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  min-inline-size: 0;
-  container-type: inline-size;
-}
-.accounts button {
+/* Settings: an icon button at the end of the header. It has no fill, like the sheet's "×"; "!" marks an
+   account that has to connect again. <button class="settings"><svg>…</svg><span class="badge">!</span></button> */
+.settings {
   --fill: transparent;
   --fill-off: transparent;
   --fill-pressed: transparent;
+  position: relative;
   flex: none;
+  margin-inline-start: auto;
+  padding: 0;
+  border-color: transparent;
+}
+button.settings > svg:first-child {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.settings .badge {
+  position: absolute;
+  inset-block-start: var(--space-half);
+  inset-inline-end: var(--space-half);
+  display: grid;
+  place-items: center;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border: 2px solid Canvas;
+  border-radius: 50%;
+  background: var(--danger);
+  color: Canvas;
+  font-size: var(--small);
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Lane: what one account can do with the loaded post, under it, as one fieldset. With several accounts it is
+   boxed all round like the post, its legend (drawn on the box's top edge) the account's avatar and name; with
+   one it is unboxed and its legend is read out only. An account to reconnect shows its own error card, so
+   its lane has no box of its own. <fieldset class="lane" data-named><legend class="lane-name">…</legend>…</fieldset> */
+.lane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  margin-block-start: var(--space-2);
+}
+.lane[data-named] {
+  padding: 0 var(--space-1) var(--space-1);
+  border: var(--rule);
+  border-radius: var(--radius);
+}
+.lane[data-named][data-status="reauth"] {
   padding: 0;
   border: 0;
 }
-.accounts > .active {
-  flex: 1 1 min(9.5rem, 100%);
-  justify-content: flex-start;
-  gap: var(--space-1);
-  min-inline-size: min(9.5rem, 100%);
-  max-inline-size: max-content; /* as wide as its name, so the rest of the line isn't a button */
-  padding-inline-end: var(--space-1);
-}
-.others {
+.lane > legend.lane-name {
+  position: static;
   display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  inline-size: auto;
+  block-size: auto;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  margin-inline-start: auto;
+  max-inline-size: 100%;
+  padding-inline: var(--space-1);
+  overflow: visible;
+  clip-path: none;
 }
-.caret {
+.lane-name .who {
+  min-inline-size: 0;
+}
+.lane-name .avatar {
+  margin: 0;
+}
+
+/* A new post to several accounts: an account's lane there is boxed all round like an action lane: the problems with the post for it first, each a "!" flag and a line, then its writing box
+   (locked while kept in sync) and the field to choose who a handle of another network is there.
+   <fieldset class="lane post-lane" data-named><legend class="lane-name">…<span class="flag">!</span></legend>
+   <p class="issue"><span class="flag">!</span>Why</p><div class="box" data-synced>…</div></fieldset> */
+.lane label.pick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.lane input[type="checkbox"] {
   flex: none;
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  transform: translateY(-2px) rotate(45deg);
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  margin: 0;
 }
-.accounts [aria-busy="true"] .avatar {
-  animation: pulse 1.2s ease-in-out infinite;
+.lane [data-over] {
+  color: var(--danger);
+  font-weight: 600;
 }
-@media (prefers-reduced-motion: reduce) {
-  .accounts [aria-busy="true"] .avatar {
-    animation: none;
-    box-shadow: 0 0 0 2px var(--accent);
-  }
+.flag {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--icon);
+  block-size: var(--icon);
+  border: 2px solid var(--warning);
+  border-radius: 50%;
+  color: var(--warning);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
 }
-/* No fill behind the text: hover and pressed are a ring on the circle, and the current name underlines. */
-.others button:hover:not([aria-disabled="true"]) .avatar {
-  box-shadow: 0 0 0 2px var(--line);
-}
-.others button:active:not([aria-disabled="true"]) .avatar {
-  box-shadow: 0 0 0 2px CanvasText;
-}
-.active:is(:hover, :active):not([aria-disabled="true"]) .who > :first-child {
-  text-decoration: underline;
-}
-.others button[aria-disabled="true"]:not([aria-busy="true"]) {
-  opacity: 0.5;
+.issue {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  font-size: var(--small);
 }
 
 /* Field: an input with a small button inside its trailing end. The wrapper draws the border (an inset
@@ -739,20 +802,20 @@ header.row abbr {
   flex: none;
   align-self: center;
   min-block-size: 2.25rem;
-  margin-inline-end: 0.25rem;
+  margin-inline-end: var(--space-half);
   padding: 0 var(--space-1);
   /* The field's corner less the inset, so the two run parallel. */
-  border-radius: calc(var(--radius) - 0.25rem);
+  border-radius: calc(var(--radius) - var(--space-half));
   font-size: var(--small);
 }
 .field > button::after {
   content: "";
   position: absolute;
-  inset: calc(-0.25rem - 1px) -1px;
+  inset: calc(-1 * var(--space-half) - 1px) -1px;
 }
 
 /* Post: the thing being acted on, a plain block with no box or rule of its own.
-   <article class="post"><h2>Name</h2><p class="quiet">@handle</p><p>Text</p><footer class="row quiet">...</footer></article> */
+   <article class="post"><h2>Name</h2><p class="quiet"><span>@handle</span><span>Date · <a>View on …</a></span></p><p>Text</p></article> */
 /* Sections of the page are set apart by space, not rules: the header from the content and the Shortcut
    card from what is above it. The link field and the post it opens are one group and keep the normal gap. */
 main > :is(header + *, #shortcut-card) {
@@ -841,8 +904,9 @@ dialog.sheet {
    They are buttons with role=tab underneath: the selectors below are stronger than the button rules. */
 .tabs {
   display: flex;
-  gap: 0.25rem;
-  padding: 0.25rem;
+  flex-wrap: wrap;
+  gap: var(--space-half);
+  padding: var(--space-half);
   border: var(--rule);
   border-radius: var(--radius);
   background: var(--fill);
@@ -850,10 +914,11 @@ dialog.sheet {
 .tabs > button,
 .tabs > button:hover:not([aria-disabled="true"]),
 .tabs > button:active:not([aria-disabled="true"]) {
-  flex: 1;
-  min-block-size: 2.5rem;
+  flex: 1 1 auto;
+  min-inline-size: max-content;
+  min-block-size: var(--target);
   border: 0;
-  border-radius: calc(var(--radius) - 0.25rem);
+  border-radius: calc(var(--radius) - var(--space-half));
   background: none;
   color: var(--quiet);
   font-weight: 400;
@@ -884,6 +949,7 @@ dialog.sheet {
    The writing box is one bordered field holding the words, the images and the bar; only it groups anything.
    The focus ring goes round all of it while the words have focus. */
 .box {
+  min-inline-size: 0;
   border: var(--rule);
   border-radius: var(--radius);
 }
@@ -949,12 +1015,13 @@ dialog.sheet {
 }
 .preview > .remove {
   position: absolute;
-  inset-block-start: var(--space-1);
-  inset-inline-end: var(--space-1);
+  inset-block-start: var(--space-half);
+  inset-inline-end: var(--space-half);
   inline-size: var(--target);
   block-size: var(--target);
   margin: 0;
   padding: 0;
+  border-radius: calc(var(--radius) - var(--space-half));
   background: Canvas;
 }
 .preview > .remove:active:not([aria-disabled="true"]) {
@@ -967,18 +1034,18 @@ dialog.sheet {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1);
-  padding: var(--space-1);
+  /* As in a field and the tabs: a small inset, and the buttons' corners are the box's less that inset. */
+  padding: var(--space-half);
+}
+.bar button {
+  padding-inline: var(--space-1);
+  border-radius: calc(var(--radius) - var(--space-half));
 }
 .compose-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
-}
-.mention-mark {
-  inline-size: 1.25rem;
-  font-weight: 700;
-  text-align: center;
 }
 .images + .bar {
   border-block-start: var(--rule);
@@ -987,9 +1054,9 @@ dialog.sheet {
   margin-inline-start: auto;
   padding-inline-end: var(--space-1);
 }
-/* Settings: a label and its select to a row, the selects one width at the trailing end. Where the two
+/* Options: a label and its select to a row, the selects one width at the trailing end. Where the two
    don't fit side by side (a narrow screen, large text), the select takes the next line, at full width. */
-.settings {
+.options {
   display: grid;
   gap: var(--space-1);
 }
@@ -1042,23 +1109,17 @@ section:empty {
   flex: none;
   margin-inline: 0 var(--space-1);
 }
-/* Group labels: body text on a top rule that runs out from behind the label, like a fieldset's legend. */
+/* Group labels: body text at the start with a rule running out from it to the end. */
 .group-label {
   display: flex;
   align-items: center;
   gap: var(--space-1);
   font-weight: 400;
 }
-.group-label::before,
 .group-label::after {
   content: "";
-  border-block-start: var(--rule);
-}
-.group-label::before {
-  inline-size: var(--space-1);
-}
-.group-label::after {
   flex: 1;
+  border-block-start: var(--rule);
 }
 /* The reply's own label sits as far under the action buttons as the other group labels do: the form already
    brings two steps of it. */
@@ -1067,7 +1128,9 @@ section:empty {
 }
 /* Keep and Discard share the line. */
 .notice > .row > button {
-  flex: 1;
+  flex: 1 1 auto;
+  min-inline-size: max-content;
+  max-inline-size: 100%;
 }
 
 /* Pill: a status or notice laid over the bottom of the screen, one look for all of them (Toast, and the
@@ -1203,39 +1266,53 @@ section:empty {
 .problem,
 .notice {
   padding: var(--space-2);
-  border: 1px solid var(--danger);
+  border: var(--rule);
+  border-color: var(--danger);
   border-radius: var(--radius);
 }
 /* Notice: the same card for what isn't a failure, with an accent outline and an "i" in a circle, so it
    can't be taken for a field. Its words are in the text colour. An empty one (a live region waiting for
    words) takes no room. <p class="notice" role="status">...</p> */
 .notice {
-  border-color: var(--accent);
+  --tone: var(--accent);
+  --mark: "i";
+  border-color: var(--tone);
+}
+/* A warning: the same card in the warning colour with "!", for what has to be fixed before going on (a post
+   over an account's limit). An optional <strong> opens it as the problem card's heading does.
+   <p class="notice" data-tone="warning" role="status"><strong>Over the limit</strong> What to do.</p> */
+.notice[data-tone="warning"] {
+  --tone: var(--warning);
+  --mark: "!";
+}
+.notice > strong {
+  display: block;
+  color: var(--tone);
 }
 .notice:not(:empty) {
   position: relative;
-  padding-inline-start: calc(2 * var(--space-2) + 1.25rem);
+  padding-inline-start: calc(2 * var(--space-2) + var(--icon));
 }
 .notice:not(:empty)::before {
-  content: "i";
+  content: var(--mark);
   position: absolute;
   /* Centred on the first line of the 1rem text. (`lh` here would be this circle's own line.) */
-  inset-block-start: calc(var(--space-2) + (var(--leading) * 1rem - 1.25rem) / 2);
+  inset-block-start: calc(var(--space-2) + (var(--leading) * 1rem - var(--icon)) / 2);
   inset-inline-start: var(--space-2);
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-  border: 2px solid var(--accent);
+  inline-size: var(--icon);
+  block-size: var(--icon);
+  border: 2px solid var(--tone);
   border-radius: 50%;
-  color: var(--accent);
+  color: var(--tone);
   font-size: 0.75rem;
   font-weight: 700;
-  line-height: calc(1.25rem - 4px);
+  line-height: calc(var(--icon) - 4px);
   text-align: center;
 }
 /* Keeps the letter out of what a screen reader says, where that is understood. */
 @supports (content: "i" / "") {
   .notice:not(:empty)::before {
-    content: "i" / "";
+    content: var(--mark) / "";
   }
 }
 .notice[role="status"],
@@ -1297,5 +1374,53 @@ section:empty {
   overflow-wrap: anywhere;
 }
 .posts + .actions {
+  margin-block-start: var(--space-1);
+}
+
+/* In a lane the heading and the buttons under it sit together: the page's spacing between siblings is not wanted. */
+.lane > .group-label {
+  margin-block-start: 0;
+}
+.lane > .group-label + * {
+  margin-block-start: 0;
+}
+
+/* A lane's box is one of several, so it starts shorter than the single post's. */
+.lane .box > textarea {
+  min-block-size: calc(3lh + 2 * var(--space-1));
+}
+
+/* A box locked to the post (kept in sync) reads as filled, not as a field to type in. */
+.box[data-synced] {
+  background: var(--fill);
+}
+.box[data-synced] > textarea {
+  min-block-size: calc(2lh + 2 * var(--space-1));
+  cursor: default;
+}
+.handle-swap {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+.handle-swap + .handle-swap {
+  margin-block-start: var(--space-1);
+}
+.person {
+  inline-size: 100%;
+  justify-content: flex-start;
+  text-align: start;
+}
+
+/* A reply or mention form in a lane ends as far above the next group as a button does. */
+.lane > .compose {
+  margin-block-end: var(--space-1);
+}
+.quiet:empty {
+  margin: 0;
+}
+
+/* The first thing in a lane sits a step below its legend. */
+.lane > legend.lane-name + * {
   margin-block-start: var(--space-1);
 }

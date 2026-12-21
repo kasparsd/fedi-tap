@@ -54,6 +54,18 @@ if (!client.redirect_uris?.includes(client.client_uri)) {
   errors.push("client.json: redirect_uris must include client_uri");
 }
 
+// The atproto client identity is a second file with its own required fields.
+const atproto = JSON.parse(readFileSync(join(dist, "client-metadata.json"), "utf8"));
+if (atproto.client_id !== new URL("client-metadata.json", client.client_uri).href) {
+  errors.push("client-metadata.json: client_id must be client-metadata.json under client_uri");
+}
+if (!atproto.redirect_uris?.includes(client.client_uri)) {
+  errors.push("client-metadata.json: redirect_uris must include client_uri");
+}
+if (atproto.dpop_bound_access_tokens !== true || !atproto.scope?.split(" ").includes("atproto")) {
+  errors.push("client-metadata.json: needs dpop_bound_access_tokens and the atproto scope");
+}
+
 // Link previews: absolute URLs under client_uri, and the image they name is built.
 for (const [, property, url] of html.matchAll(
   /(?:property|rel)="(og:url|og:image|canonical)"\s+(?:content|href)="([^"]*)"/g,

@@ -37,7 +37,8 @@ export async function refreshProfile(actorId, backendFor) {
   const backend = backendFor(before);
   const [photo, intents, prefs] = await Promise.allSettled([
     backend.photo(before, signal),
-    findIntents(before.handle, origin, signal),
+    // The links a server offers for acting on a post, where its kind has any.
+    backend.intents ? backend.intents(before, signal) : findIntents(before.handle, origin, signal),
     // Not every API has settings of the account to read.
     backend.preferences ? backend.preferences(before, signal) : Promise.resolve(null),
   ]);
