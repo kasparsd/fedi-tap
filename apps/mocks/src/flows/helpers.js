@@ -45,7 +45,7 @@ export function done(w, kind, target, accountId = w.active?.id ?? "mira") {
   w.noteUsed(accountId);
 }
 
-/** These accounts' cards are still looking the shown post up on their own servers ("Looking up on …"). @param {World} w @param {string[]} ids */
+/** These accounts' cards are still looking the shown post up on their own servers ("Looking Up on …"). @param {World} w @param {string[]} ids */
 export function looking(w, ...ids) {
   for (const id of ids) w.lookups[id] = "loading";
 }

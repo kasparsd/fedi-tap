@@ -52,9 +52,9 @@ export default {
       },
       next: "Tap Post",
       advanceTo: "replied",
-      advanceWhen: (w) => !!w.ui.status?.text.startsWith("Reply sent"),
+      advanceWhen: (w) => !!w.ui.status?.text.startsWith("Reply Sent"),
       notes: [
-        "UX: The counter in the bar counts down the characters left, in the label colour near the limit and red past it (with the strictest server named when several accounts post); Post is disabled when over. Crossing a threshold is announced to VoiceOver.",
+        "UX: The counter in the bar counts down the characters left, in the label colour near the limit and past it; the footer under the text then says “12 over the limit” with only the number in red, and Post is disabled (with the strictest server named when several accounts post); Post is disabled when over. Crossing a threshold is announced to VoiceOver.",
         "UX: Visibility (globe, lock.open, lock, at) and language are menus in the bar, with a checkmark on the choice; language lists recents first and “More Languages…” for the rest. They default from Settings (F14); changing them affects this post only.",
         "SwiftUI: `Menu { Picker(\"Who Can See It\", selection:) { … } } label: { Label(…) }`; for a long language list `.pickerStyle(.navigationLink)` with search. The counter is a `Text` bound to `text.count`.",
         "UX: Decided: the counter follows each server’s rules. On Mastodon-API servers a link counts as 23 characters and a mention counts only its user name, as Mastodon does; elsewhere every character counts. FediTapKit ports the rule.",
@@ -93,13 +93,13 @@ export default {
       title: "Replied",
       set: (w) => {
         inExtension(w, "post");
-        w.ui.status = { id: "r", text: "Reply sent", accountId: "mira" };
+        w.ui.status = { id: "r", text: "Reply Sent", accountId: "mira", view: true };
       },
       next: "Tap Close (x)",
       advanceWhen: (w) => w.ui.share === null,
       notes: [
-        "UX: Back at the post with a short state line in that account’s card (“Reply sent”: a reply has no on/off button, so this one adds something), a success haptic and a VoiceOver announcement; there is no toast. Replies can’t be undone from here; the server owns them (delete in the server’s own app).",
-        "Q: Offer “View reply” opening the server’s page in Safari?",
+        "UX: Back at the post with a short state line in that account’s card (“Reply Sent” with View Reply and a `checkmark`, secondary: a reply has no on/off button and leaves the screen, so it is the one success that gets words; likes, reposts and bookmarks only fill their button), a success haptic and a VoiceOver announcement; there is no toast. Replies can’t be undone from here; the server owns them (delete in the server’s own app).",
+        "Q: Should View Reply open the server’s page in Safari, or the reply in FediTap’s Recent (as the mock does)?",
       ],
     },
   ],

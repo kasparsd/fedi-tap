@@ -1,6 +1,6 @@
 <script>
   // The error states, as ContentUnavailableView with the one next step each. Plain wording, no codes.
-  // SwiftUI: ContentUnavailableView(title, systemImage:, description:) { Button("Try again") }.
+  // SwiftUI: ContentUnavailableView(title, systemImage:, description:) { Button("Try Again") }.
   import { useWorld } from "../devices/context.js";
   import Button from "../kit/Button.svelte";
   import ContentUnavailable from "../kit/ContentUnavailable.svelte";
@@ -16,12 +16,12 @@
 
 <div role="alert" aria-live="polite">
   {#if kind === "offline"}
-    <ContentUnavailable icon="wifi.slash" title="You’re offline" description="FediTap keeps the link. Nothing was sent.">
-      <Button variant="bordered" icon="arrow.clockwise" onclick={() => w.loadShared()}>Try again</Button>
+    <ContentUnavailable icon="wifi.slash" title="No Internet Connection" description="FediTap needs a connection to look up this link.">
+      <Button variant="bordered" icon="arrow.clockwise" onclick={() => w.loadShared()}>Try Again</Button>
     </ContentUnavailable>
   {:else if kind === "refused"}
-    <ContentUnavailable icon="exclamationmark.triangle" title="{host} didn’t answer" description="The server may be down or may not allow this link. Nothing was sent.">
-      <Button variant="bordered" icon="arrow.clockwise" onclick={() => w.loadShared()}>Try again</Button>
+    <ContentUnavailable icon="exclamationmark.triangle" title="Can’t Reach {host}" description="The server may be down or may not allow this link. Nothing was sent.">
+      <Button variant="bordered" icon="arrow.clockwise" onclick={() => w.loadShared()}>Try Again</Button>
       <Button variant="plain" onclick={onwrite}>Write a Post with This Link</Button>
     </ContentUnavailable>
   {:else if kind === "notfound"}
@@ -29,16 +29,16 @@
       <Button variant="plain" onclick={onwrite}>Write a Post with This Link</Button>
     </ContentUnavailable>
   {:else if kind === "plain"}
-    <ContentUnavailable icon="globe" title="Nothing to act on here" description="There is no post or profile to like, repost or follow on this page. You can still share it.">
-      <Button variant="borderedProminent" icon="square.and.pencil" onclick={onwrite}>Write a Post with This Link</Button>
+    <ContentUnavailable icon="globe" title="Nothing to Act On Here" description="This link isn’t a post FediTap can find on the Fediverse or Bluesky.">
+      <Button variant="bordered" icon="arrow.up.forward.app">Open in Browser</Button>
     </ContentUnavailable>
   {:else if kind === "unsupported"}
     <ContentUnavailable icon="exclamationmark.triangle" title="This server isn’t supported" description="{host} doesn’t offer a way for apps to act on its posts.">
       <Button variant="plain" onclick={onwrite}>Write a Post with This Link</Button>
     </ContentUnavailable>
   {:else}
-    <ContentUnavailable icon="lock" title="Your session ended" description="{w.full(w.active)} was signed out on this device. FediTap keeps {w.pending ? `your ${w.pending.kind}` : 'what you started'} ready; after you reconnect, tap it to send.">
-      <Button variant="borderedProminent" onclick={reconnect}>{where === "ext" ? "Connect in FediTap" : "Reconnect"}</Button>
+    <ContentUnavailable icon="person.crop.circle.badge.exclamationmark" title="Signed Out" description="{w.full(w.active)} was signed out on this device. FediTap keeps {w.pending ? `your ${w.pending.kind}` : 'what you started'} ready; after you sign in, tap it to send.">
+      <Button variant="borderedProminent" onclick={reconnect}>Sign In</Button>
     </ContentUnavailable>
   {/if}
 </div>

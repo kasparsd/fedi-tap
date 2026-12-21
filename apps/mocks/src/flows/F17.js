@@ -148,7 +148,7 @@ export default {
       notes: [
         "UX: Posting to a Fediverse and a Bluesky account is the From row of F15, nothing new: tap From, tick two accounts. Visibility narrows to what both support, which is Public only, so the menu goes away and the note under the From row says why. Images go to both (up to four, each with its description), where an account can’t take them it is said in the same note.",
         "UX: One text, the strictest rules: the counter counts each account’s own way against the smallest limit and names the account that sets it: “n of 300, Bluesky” (a link counts 23 on Mastodon and its full length on Bluesky; every grapheme counts as one).",
-        `${SDK}: the result list is per account (Posted, Failed with Retry); a partial failure keeps the draft for the failed accounts only. Facets for the link and any mention are built per account when sending, from the same text; language (\`langs\`) and alt text carry over.`,
+        `${SDK}: the result list is per account (Posted, Failed with Try Again); a partial failure keeps the draft for the failed accounts only. Facets for the link and any mention are built per account when sending, from the same text; language (\`langs\`) and alt text carry over.`,
         "Q: Text over 300 graphemes could become a thread on Bluesky; the web app lists it as later, so it is not in 1.0 and the post is simply blocked with the count in red.",
       ],
     },

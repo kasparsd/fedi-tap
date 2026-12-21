@@ -38,9 +38,11 @@
   /** Nothing to show at all: a ContentUnavailableView. */
   const cu = $derived(
     res === "none"
-      ? { icon: "globe", title: "Nothing to act on here", text: "There is no post or profile on this page. You can still share it.", action: "Write a Post with This Link" }
+      ? { icon: "globe", title: "Nothing to Act On Here", text: "This link isn’t a post FediTap can find on the Fediverse or Bluesky.", action: "Open in Browser" }
       : res === "failed"
-        ? { icon: w.network === "offline" ? "wifi.slash" : "exclamationmark.triangle", title: "Couldn’t check this page", text: w.network === "offline" ? "You’re offline." : `${w.active?.server} didn’t answer.`, action: "Try Again" }
+        ? w.network === "offline"
+          ? { icon: "wifi.slash", title: "No Internet Connection", text: "FediTap needs a connection to look up this link.", action: "Try Again" }
+          : { icon: "exclamationmark.triangle", title: `Can’t Reach ${w.active?.server}`, text: "The server may be down or may not allow this link.", action: "Try Again" }
         : null,
   );
   const cards = $derived(accounts.filter((x) => w.cardState(x.id) !== "unavailable"));
@@ -63,8 +65,8 @@
 
 {#snippet follow(/** @type {string} */ acc)}
   {@const fr = w.reaction(id, acc)}
-  <button class="row" aria-pressed={fr.follow !== "no"} onclick={() => w.act("follow", id, acc)}>
-    <Icon name={fr.follow === "no" ? "person.badge.plus" : fr.follow === "requested" ? "person.badge.clock" : "person.fill.checkmark"} /><span>{fr.follow === "yes" ? "Following" : fr.follow === "requested" ? "Follow Requested" : "Follow"}</span>
+  <button class="row" class:requested={fr.follow === "requested"} aria-pressed={fr.follow !== "no"} onclick={() => w.act("follow", id, acc)}>
+    <Icon name={fr.follow === "no" ? "person.badge.plus" : fr.follow === "requested" ? "clock" : "person.fill.checkmark"} /><span>{fr.follow === "yes" ? "Following" : fr.follow === "requested" ? "Requested" : "Follow"}</span>
   </button>
 {/snippet}
 
@@ -94,11 +96,11 @@
           <h2><Avatar name={acc.name} hue={acc.hue} size="1.9em" /><span>{w.full(acc)}{acts || acc.serverKind !== "Mastodon" ? ` · ${acts || acc.serverKind}` : ""}</span></h2>
           <div class="list">
             {#if st === "loading"}
-              <p class="cn" role="status"><span class="sym"><Icon name="arrow.clockwise" size="1.05em" /></span><span class="txt">Looking up on {acc.server}…</span></p>
+              <p class="cn" role="status"><span class="sym"><Icon name="arrow.clockwise" size="1.05em" /></span><span class="txt">Looking Up on {acc.server}…</span></p>
             {:else if st === "failed"}
-              <p class="cn" role="alert"><span class="sym bad"><Icon name="exclamationmark.triangle" size="1.05em" /></span><span class="txt">Couldn’t reach {acc.server}.</span><button class="retry" onclick={() => w.retryLookup(acc.id)}>Retry</button></p>
+              <p class="cn" role="alert"><span class="sym"><Icon name="wifi.exclamationmark" size="1.05em" /></span><span class="txt">Can’t Reach {acc.server}</span><button class="retry" onclick={() => w.retryLookup(acc.id)}>Try Again</button></p>
             {:else if st === "ended"}
-              <p class="cn" role="alert"><span class="sym bad"><Icon name="lock" size="1.05em" /></span><span class="txt">Your session ended.</span><button class="retry" onclick={() => w.reconnect(acc.id, "ext")}>Connect in FediTap</button></p>
+              <p class="cn" role="alert"><span class="sym"><Icon name="person.crop.circle.badge.exclamationmark" size="1.05em" /></span><span class="txt">Signed Out</span><button class="retry" onclick={() => w.reconnect(acc.id, "ext")}>Sign In</button></p>
             {:else if t?.kind === "post"}
               {#each ["like", "repost", "bookmark"] as k}
                 {#if w.can(acc, /** @type {'like'|'repost'|'bookmark'} */ (k))}{@render toggle(/** @type {'like'|'repost'|'bookmark'} */ (k), acc.id)}{/if}
@@ -111,9 +113,9 @@
             {/if}
             {#if status && status.accountId === acc.id}
               <p class="cn" role={status.tone === "bad" ? "alert" : "status"}>
-                <span class="sym" class:bad={status.tone === "bad"}><Icon name={status.tone === "bad" ? "exclamationmark.triangle" : "checkmark.circle"} size="1.05em" /></span>
-                <span class="txt">{status.text}</span>
-                {#if status.retry}<button class="retry" onclick={() => w.retryStatus()}>Retry</button>{/if}
+                <span class="sym" class:bad={status.tone === "bad"}><Icon name={status.tone === "bad" ? "exclamationmark.circle.fill" : "checkmark"} size="1.05em" /></span>
+                <span class="txt" class:bad={status.tone === "bad"}>{status.text}</span>
+                {#if status.retry}<button class="retry" onclick={() => w.retryStatus()}>Try Again</button>{:else if status.view}<button class="retry" onclick={() => w.viewReply()}>View Reply</button>{/if}
               </p>
             {/if}
           </div>
@@ -145,7 +147,7 @@
         <span class="cui"><Icon name={cu.icon} size="2.2em" /></span>
         <strong>{cu.title}</strong>
         <span class="h">{cu.text}</span>
-        <button class="retry big"><Icon name={cu.action === "Try Again" ? "arrow.clockwise" : "square.and.pencil"} /> {cu.action}</button>
+        <button class="retry big"><Icon name={cu.action === "Try Again" ? "arrow.clockwise" : "arrow.up.forward.app"} /> {cu.action}</button>
       </div>
     {/if}
   {/if}
@@ -230,6 +232,9 @@
     color: var(--tint);
     font-weight: 600;
   }
+  .row.requested {
+    color: var(--label2);
+  }
   .row:active {
     background: var(--fill);
   }
@@ -263,7 +268,8 @@
     display: inline-flex;
     justify-content: center;
   }
-  .cn .sym.bad {
+  .cn .sym.bad,
+  .cn .txt.bad {
     color: var(--red);
   }
   .cn .txt {

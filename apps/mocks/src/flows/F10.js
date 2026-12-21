@@ -9,10 +9,10 @@ function ended(w) {
 /** @type {import('./index.js').Flow} */
 export default {
   id: "F10",
-  title: "Session ended",
+  title: "Signed Out",
   group: "Accounts",
   devices: ["iphone", "ipad", "mac"],
-  summary: "A revoked token shows in that account’s card only: connect in FediTap, the action is ready, never sent on its own.",
+  summary: "A revoked token shows in that account’s card only: Sign In, the action is ready, never sent on its own.",
   base() {},
   steps: [
     {
@@ -22,10 +22,10 @@ export default {
         ended(w);
         inExtension(w, "post");
       },
-      next: "Tap Connect in FediTap in the card",
+      next: "Tap Sign In in the card",
       advanceWhen: (w) => w.ui.host === "feditap",
       notes: [
-        "UX: The account’s own card ends in one card notice, “Your session ended.” with a Connect in FediTap action (red symbol: the person has to act), and its avatar carries a badge; the post stays visible above it (nothing about the link was lost) and your other accounts’ cards keep working (F8). No half-sent state: what you started is kept.",
+        "UX: The account’s own card ends in one card notice, “Signed Out” with a Sign In action (`person.crop.circle.badge.exclamationmark`, secondary like the text: a state, not a failed action), and its avatar carries a badge; the post stays visible above it (nothing about the link was lost) and your other accounts’ cards keep working (F8). No half-sent state: what you started is kept.",
         "UX: The only way forward is in the app: connecting never happens in an extension.",
         "SwiftUI: `FediTapKit` returns `.sessionEnded(account)`; the extension writes `{url, action}` to the app group, then offers the open-app path (F3 notes).",
       ],
@@ -73,8 +73,8 @@ export default {
       next: "Tap Like",
       advanceWhen: (w) => w.reaction("post").liked,
       notes: [
-        "UX: The app opens the same link; in the account’s card the Like you started is outlined and the card says “Ready to like. Nothing is sent until you press it.” It is never sent automatically: the person confirms with a tap.",
-        "Risk: Auto-sending after a reconnect would surprise people minutes later; a tap costs one second.",
+        "UX: The app opens the same link; in the account’s card the Like you started is outlined and the card says “Ready to Like” It is never sent automatically: the person confirms with a tap.",
+        "Risk: Auto-sending after signing in would surprise people minutes later; a tap costs one second.",
       ],
     },
     {
@@ -86,10 +86,10 @@ export default {
         w.ui.app.route = "account";
         w.ui.app.accountId = "mira";
       },
-      next: "Tap Reconnect…",
+      next: "Tap Sign In…",
       advanceWhen: (w) => !!w.ui.auth,
       notes: [
-        "UX: In Settings › Accounts the row says “Session ended” (and the avatar carries a badge, as in its action card); its page has Reconnect…, which keeps the action you started.",
+        "UX: In Settings › Accounts the row says “Signed Out” (and the avatar carries a badge, as in its action card); its page has Sign In…, which keeps the action you started.",
         "UX: Other accounts keep working, and their cards under a post show no sign of it.",
         "SwiftUI: `.badge(…)` on the Settings tab item and the Accounts row when any session has ended.",
       ],

@@ -35,12 +35,11 @@ export default {
       set: (w) => {
         w.ui.app.onboarding = "welcome";
         w.ui.connectField = "legacy.example";
-        w.ui.connectError = { kind: "unsupported", host: "legacy.example" };
       },
       next: "Pick another server, or edit the field",
       advanceWhen: (w) => !!w.ui.auth,
       notes: [
-        "UX: Say what is wrong and what FediTap needs, in plain words. The error sits under the field in red and is announced (`role=alert`).",
+        "UX: While typing, the footer under the field says “Unsupported Server” and “This server doesn’t offer the sign-in FediTap needs.” in secondary label colour (a state, not an error); Continue is disabled. Other connect errors (no server found, cancelled) are the red first line of the footer and announced (`role=alert`).",
         "UX: Never block with a dead end: suggestions stay below the field.",
         "SwiftUI: `AccessibilityNotification.Announcement` on error; keep focus in the field.",
       ],

@@ -69,8 +69,8 @@ const freshUi = () => ({
   busyId: "",
   /** An error card in place of the post or in the composer. */
   problem: /** @type {null|{ kind: 'offline'|'refused'|'notfound'|'plain'|'ended'|'unsupported', retry?: boolean }} */ (null),
-  /** Inline status: shown in the account's card when it has an `accountId` ("Reply sent", a failed action with Retry), else under the cards. No toast. */
-  status: /** @type {null|{ id: string, text: string, tone?: 'ok'|'bad', accountId?: string, retry?: { kind: ActionKind, targetId: string, accountId: string } }} */ (null),
+  /** Inline status: shown in the account's card when it has an `accountId` ("Reply Sent" with View Reply, "Couldn't Like" with Try Again), else under the cards. No toast. `tone: 'bad'` is a failed action (red). */
+  status: /** @type {null|{ id: string, text: string, tone?: 'ok'|'bad', accountId?: string, view?: boolean, retry?: { kind: ActionKind, targetId: string, accountId: string } }} */ (null),
   /** Sign-in: system alert, then the server's browser page. */
   auth: /** @type {null|{ stage: 'alert'|'browser'|'finishing', host: string, accountId: string, network?: 'fediverse'|'atproto', handle?: string, service?: string }} */ (null),
   app: {
@@ -115,7 +115,7 @@ const freshUi = () => ({
   /** The selected text is a link (Services › Open in FediTap applies). */
   selectedLink: false,
   /** Prefill for Connect after a failed attempt. */
-  connectError: /** @type {null|{ kind: 'notfound'|'unsupported'|'denied'|'offline', host: string }} */ (null),
+  connectError: /** @type {null|{ kind: 'notfound'|'denied'|'offline', host: string }} */ (null),
   connectField: "",
   /** The account card the Mac's Post menu and shortcuts act on (empty: the top card). */
   focusId: "",
@@ -150,7 +150,7 @@ export class World {
   ui = $state(freshUi());
   /** Servers that currently don't answer (a single-server outage, unlike `network`). */
   down = $state(/** @type {string[]} */ ([]));
-  /** Accounts whose own server is still being asked about the shown post ("Looking up on blog.example…"). */
+  /** Accounts whose own server is still being asked about the shown post ("Looking Up on blog.example…"). */
   lookups = $state(/** @type {Record<string, 'loading'>} */ ({}));
   /** Account ids, most recently used first (the order of the action cards). */
   lastUsed = $state(/** @type {string[]} */ ([]));
@@ -307,7 +307,7 @@ export class World {
 
   /**
    * The extension fetches the link. A post or profile is then looked up by every connected account through its own
-   * server, independently: each account's card shows "Looking up on …", fails or says the session ended on its own, and
+   * server, independently: each account's card shows "Looking Up on …", fails or says the session ended on its own, and
    * the post shows as soon as the public fetch or any lookup succeeds.
    */
   loadShared() {
@@ -367,7 +367,7 @@ export class World {
     return a && this.down.includes(a.server) ? "failed" : "ok";
   }
 
-  /** Retry on a failed card: asks that server again (the mock lets the server answer this time). @param {string} id */
+  /** Try Again on a failed card: asks that server again (the mock lets the server answer this time). @param {string} id */
   retryLookup(id) {
     const a = this.account(id);
     this.lookups[id] = "loading";
@@ -378,7 +378,7 @@ export class World {
     }, timing.normal);
   }
 
-  /** Connect in FediTap / Reconnect on a card whose session ended: sign in again, then come back to the same link. @param {string} id @param {'ext'|'app'} where */
+  /** Sign In on a card whose account is signed out: sign in again, then come back to the same link. @param {string} id @param {'ext'|'app'} where */
   reconnect(id, where) {
     if (where === "ext") {
       this.ui.app.openTarget = this.ui.shareTarget;
@@ -413,8 +413,8 @@ export class World {
 
   /**
    * Like, Repost, Bookmark or Follow as an account. These are toggles: pressing one that is on turns it off. Runs
-   * the simulated network, then flips the state (the button in that account's card changes: filled symbol, new label). On a revoked token, keeps the action to finish after reconnect; on a failure the status carries
-   * a Retry. There is no toast and no Undo: pressing again undoes.
+   * the simulated network, then flips the state (the button in that account's card changes: filled symbol, new label). On a revoked token, keeps the action to finish after signing in; on a failure the status ("Couldn't Like") carries
+   * a Try Again. Success is quiet: the button is the only feedback. There is no toast and no Undo: pressing again undoes.
    * @param {ActionKind} kind @param {string} targetId
    */
   act(kind, targetId, accountId = this.active?.id ?? "") {
@@ -438,7 +438,7 @@ export class World {
             id: uid(),
             tone: "bad",
             accountId: acct.id,
-            text: this.network === "offline" ? "You’re offline. Nothing was sent." : `Couldn’t reach ${acct.server}. Nothing was sent.`,
+            text: `Couldn’t ${failVerb(kind, turnOff)}`,
             retry: { kind, targetId, accountId: acct.id },
           };
           return;
@@ -635,7 +635,7 @@ export class World {
   gaps(draft) {
     const out = /** @type {{ accountId: string, text: string }[]} */ ([]);
     for (const a of this.fromAccounts(draft)) {
-      if (draft.images.length && !a.caps.images && this.fromIds(draft).length > 1) out.push({ accountId: a.id, text: `Images won’t go to ${a.server}.` });
+      if (draft.images.length && !a.caps.images && this.fromIds(draft).length > 1) out.push({ accountId: a.id, text: `Images won’t be sent to ${a.server}.` });
       if (a.caps.visibilities.length === 1) out.push({ accountId: a.id, text: `${a.serverKind} posts are always public${this.fromIds(draft).length > 1 ? ", so this post is public everywhere" : ""}.` });
     }
     return out;
@@ -649,8 +649,8 @@ export class World {
 
   /** @param {import('./fixtures.js').Account} acct @param {ReturnType<typeof emptyDraft>} draft */
   deliver(acct, draft) {
-    if (this.ended.includes(acct.id)) return { state: /** @type {const} */ ("failed"), message: "Your session ended. Reconnect to send." };
-    if (this.network === "offline") return { state: /** @type {const} */ ("failed"), message: "You’re offline." };
+    if (this.ended.includes(acct.id)) return { state: /** @type {const} */ ("failed"), message: "Signed out. Sign in again to send." };
+    if (this.network === "offline") return { state: /** @type {const} */ ("failed"), message: "No internet connection." };
     if (this.network === "refused" || this.down.includes(acct.server)) return { state: /** @type {const} */ ("failed"), message: `${acct.server} didn’t answer.` };
     if (draft.images.length && !acct.caps.images) return { state: /** @type {const} */ ("posted"), message: "", note: "Posted without images" };
     return { state: /** @type {const} */ ("posted"), message: "" };
@@ -676,12 +676,12 @@ export class World {
         if (!several) {
           const { a, r } = outcomes[0];
           if (r.state === "failed") {
-            draft.error = { title: r.message.startsWith("Your session") ? "Your session ended." : "Couldn’t send.", message: `${r.message} Your post is kept.` };
+            draft.error = { title: r.message.startsWith("Signed out") ? "Signed out." : "Couldn’t send.", message: `${r.message} Your post is kept.` };
             return;
           }
           this.recordPosted(a, draft);
           this.noteUsed(a.id);
-          this.ui.status = draft.mode === "reply" ? { id: uid(), text: "Reply sent", accountId: a.id } : { id: uid(), text: `Posted as ${this.full(a)}` };
+          this.ui.status = draft.mode === "reply" ? { id: uid(), text: "Reply Sent", accountId: a.id, view: true } : { id: uid(), text: `Posted as ${this.full(a)}.` };
           this.afterSend(draft, where);
           return;
         }
@@ -714,7 +714,7 @@ export class World {
       draft.from = failed;
       draft.results = null;
       this.saveDraft(draft);
-      this.ui.status = { id: uid(), text: `Draft kept for ${failed.map((id) => this.account(id)?.server).join(", ")}` };
+      this.ui.status = { id: uid(), text: `Draft kept for ${failed.map((id) => this.account(id)?.server).join(", ")}.` };
     }
     this.afterSend(draft, where, failed.length > 0);
   }
@@ -757,7 +757,7 @@ export class World {
     if (!o) return;
     o.time = "now";
     o.pending = false;
-    this.ui.status = { id: uid(), text: `Posted as ${this.full(this.account(o.accountId) ?? null)}` };
+    this.ui.status = { id: uid(), text: `Posted as ${this.full(this.account(o.accountId) ?? null)}.` };
   }
 
   /** "Open in FediTap": the app opens on the item. @param {string} targetId */
@@ -836,10 +836,7 @@ export class World {
       this.ui.connectError = { kind: "offline", host: bare };
       return;
     }
-    if (UNSUPPORTED_SERVERS.includes(bare)) {
-      this.ui.connectError = { kind: "unsupported", host: bare };
-      return;
-    }
+    if (UNSUPPORTED_SERVERS.includes(bare)) return; // said as a footer while typing (Connect), nothing to continue with
     if (!bare.startsWith("did:") && (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(bare) || bare.endsWith(".invalid"))) {
       this.ui.connectError = { kind: "notfound", host: bare };
       return;
@@ -916,7 +913,15 @@ export class World {
     }
   }
 
-  /** Retry on a failed action's status line. */
+  /** View Reply on a card's "Reply Sent": opens the reply in the FediTap app (Recent lists it). */
+  viewReply() {
+    this.ui.status = null;
+    this.closeShare();
+    this.ui.host = "feditap";
+    this.ui.app.tab = "recent";
+  }
+
+  /** Try Again on a failed action's status line. */
   retryStatus() {
     const r = this.ui.status?.retry;
     if (!r) return;
@@ -943,7 +948,15 @@ export function doneText(kind, follow, off = false) {
   if (kind === "like") return off ? "Like removed" : "Liked";
   if (kind === "repost") return off ? "Repost removed" : "Reposted";
   if (kind === "bookmark") return off ? "Bookmark removed" : "Bookmarked";
-  return off ? "Unfollowed" : follow === "requested" ? "Follow requested" : "Following";
+  return off ? "Unfollowed" : follow === "requested" ? "Requested to follow" : "Following";
+}
+
+/** The verb of a failed action, for "Couldn't Like". @param {ActionKind} kind */
+export function failVerb(kind, off = false) {
+  if (kind === "like") return off ? "Unlike" : "Like";
+  if (kind === "repost") return off ? "Undo Repost" : "Repost";
+  if (kind === "bookmark") return off ? "Remove Bookmark" : "Bookmark";
+  return off ? "Unfollow" : "Follow";
 }
 
 /** @param {string} targetId */

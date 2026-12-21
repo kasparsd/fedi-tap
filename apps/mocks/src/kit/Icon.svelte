@@ -31,6 +31,9 @@
     checkmark: "M5 12.500l4.500 4.500L19 7",
     "checkmark.circle": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM7.800 12.300l3 3 5.400-6",
     "exclamationmark.triangle": "M12 4 2.500 20h19zM12 10v4.500M12 17.500v.01",
+    "wifi.exclamationmark": "M2.500 9a14 14 0 0 1 11.500-3.800M5.500 12.500a9.500 9.500 0 0 1 6-2.500M9 16a5 5 0 0 1 3.500-1.400M10 19.500v.01M19 9.500v5M19 18v.01",
+    "person.crop.circle.badge.exclamationmark": "M12 21a9 9 0 1 1 8.700-11.300M12 12.500a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400zM6 18.500c1-2.400 3.200-3.600 6-3.600 1.100 0 2 .2 2.800.6M19 14v4M19 21v.01",
+    "exclamationmark.circle.fill": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
     "wifi.slash": "M3 3l18 18M2 9a15 15 0 0 1 5-3M22 9a15 15 0 0 0-8-3.800M5.500 12.500a10 10 0 0 1 3-1.800M18.500 12.500a10 10 0 0 0-3.500-2M9 16a5 5 0 0 1 6 0M12 19.500v.01",
     icloud: "M7 18.500a4.500 4.500 0 0 1-.7-8.900 6 6 0 0 1 11.600 1.400A3.800 3.800 0 0 1 17.500 18.500z",
     lock: "M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM8 11V8a4 4 0 0 1 8 0v3",
@@ -66,11 +69,14 @@
     "photo.on.rectangle": "M7 7.500V6a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-1.500M4 9h11a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM3.500 17l4-4 3 3 2-2 3 3",
     command: "M9 9h6v6H9zM9 9V6.500A2.500 2.500 0 1 0 6.500 9zM15 9V6.500A2.500 2.500 0 1 1 17.500 9zM9 15v2.500A2.500 2.500 0 1 1 6.500 15zM15 15v2.500a2.500 2.500 0 1 0 2.500-2.500z",
   };
+  /** Solid discs: the glyph is cut out in the surface colour. */
+  const cut = { "xmark.circle.fill": "M9 9l6 6M15 9l-6 6", "exclamationmark.circle.fill": "M12 7.500v5.500M12 16.200v.01" };
   const filledOk = ["heart", "bookmark", "star"];
   $effect(() => {
     if (!P[name]) console.error(`Icon: "${name}" is not a known SF Symbol stand-in`);
   });
   const d = $derived(P[name] ?? "");
+  const solid = $derived(name in cut);
   const isFilled = $derived(filled && filledOk.includes(name));
 </script>
 
@@ -88,8 +94,8 @@
   aria-label={label || undefined}
   aria-hidden={label ? undefined : "true"}
 >
-  <path d={d} fill={name === "xmark.circle.fill" ? "currentColor" : undefined} stroke={name === "xmark.circle.fill" ? "none" : undefined} />
-  {#if name === "xmark.circle.fill"}<path d="M9 9l6 6M15 9l-6 6" stroke="var(--cell, #fff)" stroke-width="2" />{/if}
+  <path d={d} fill={solid ? "currentColor" : undefined} stroke={solid ? "none" : undefined} />
+  {#if solid}<path d={cut[name]} stroke="var(--cell, #fff)" stroke-width="2" />{/if}
 </svg>
 
 <style>

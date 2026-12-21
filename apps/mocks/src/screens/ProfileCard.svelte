@@ -1,5 +1,5 @@
 <script>
-  // A profile link: header, then a few recent posts. Follow and Mention are in each account's card (Follow Requested for locked accounts).
+  // A profile link: header, then a few recent posts. Follow and Mention are in each account's card (a locked account’s Follow reads “Requested”).
   // SwiftUI: a header VStack + Section("Recent posts") of plain-text rows.
   import { addr } from "../model/fixtures.js";
   import { useWorld } from "../devices/context.js";

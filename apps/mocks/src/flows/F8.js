@@ -8,7 +8,7 @@ export default {
   title: "Several accounts",
   group: "Accounts",
   devices: ["iphone", "ipad", "mac"],
-  summary: "One action card per account under the post: like as one, repost as another, a WordPress card without Bookmark, a card that fails with Retry, reply as the second account; add and remove an account.",
+  summary: "One action card per account under the post: like as one, repost as another, a WordPress card without Bookmark, a card that fails with Try Again, reply as the second account; add and remove an account.",
   base(w) {
     w.signInOnDevice(THREE);
     w.activeId = "mira";
@@ -53,9 +53,9 @@ export default {
       },
       next: "(wait: each card finishes by itself)",
       notes: [
-        "UX: Each card resolves the post through its own server, so cards load one by one: a skeleton and a card notice, “Looking up on blog.example…”, in the cards still waiting, the buttons in the card that has answered. The post card shows as soon as the public fetch or any lookup succeeds, so the sheet never waits for the slowest server.",
+        "UX: Each card resolves the post through its own server, so cards load one by one: a skeleton and a card notice, “Looking Up on blog.example…”, in the cards still waiting, the buttons in the card that has answered. The post card shows as soon as the public fetch or any lookup succeeds, so the sheet never waits for the slowest server.",
         "SwiftUI: `.task(id: account.id)` per card (cancelled when the sheet closes); the skeleton is the real layout with `.redacted(reason: .placeholder)`, so nothing jumps when the answer arrives.",
-        "Risk: Three servers answer at three speeds; a card that takes over 15 seconds becomes “Couldn’t reach …” with Retry (below).",
+        "Risk: Three servers answer at three speeds; a card that takes over 15 seconds becomes “Can’t Reach …” with Try Again (below).",
       ],
     },
     {
@@ -111,11 +111,11 @@ export default {
         inExtension(w, "post");
         w.down = ["tiny.example"];
       },
-      next: "Tap Retry in the card",
+      next: "Tap Try Again in the card",
       advanceWhen: (w) => !w.down.length,
       notes: [
-        "UX: A server that doesn’t answer fails only its own card: “Couldn’t reach tiny.example.” with Retry, in the card’s own place so nothing moves. The post and the other cards keep working. No alert, no toast.",
-        "SwiftUI: the card’s `.task` stores `.failed(error)`; Retry sets it back to `.loading` and re-runs the lookup; `AccessibilityNotification.Announcement` says which account failed.",
+        "UX: A server that doesn’t answer fails only its own card: “Can’t Reach tiny.example” (`wifi.exclamationmark`, secondary: the server is the problem, not something the person did) with Try Again, in the card’s own place so nothing moves. The post and the other cards keep working. No alert, no toast.",
+        "SwiftUI: the card’s `.task` stores `.failed(error)`; Try Again sets it back to `.loading` and re-runs the lookup; `AccessibilityNotification.Announcement` says which account failed.",
       ],
     },
     {
@@ -130,7 +130,7 @@ export default {
       next: "Write the reply and tap Post",
       notes: [
         "UX: Reply in a card opens the reply composer as that account: the original post as the same card as in the Share card, “Replying as @lumen@blog.example” under the text area, and no From row, because the card you pressed already chose. The From row is only for new posts (F15).",
-        "UX: Back at the post, that card says “Reply sent” and moves to the top.",
+        "UX: Back at the post, that card says “Reply Sent” with View Reply and moves to the top.",
         "SwiftUI: `Button(\"Reply\") { path.append(.reply(post, as: account)) }`; the composer takes the account as a parameter instead of reading a global “current account”.",
       ],
     },
@@ -157,7 +157,7 @@ export default {
       next: "Tap Remove Account…",
       advanceWhen: (w) => w.ui.app.sheet === "confirmRemove",
       notes: [
-        "UX: Account management lives in a detail screen, as in Mail › Accounts: server and software, Sign Out on This iPhone, and a destructive Remove Account… at the bottom (HIG Managing accounts: a clear way to initiate account deletion). Reconnect… appears when the session ended. There is no “Use for One-Tap Actions” setting: Shortcuts actions take an Account parameter (F13) and the Mac’s Post menu acts on the focused account card (below).",
+        "UX: Account management lives in a detail screen, as in Mail › Accounts: server and software, Sign Out on This iPhone, and a destructive Remove Account… at the bottom (HIG Managing accounts: a clear way to initiate account deletion). Sign In… appears when the account is signed out. There is no “Use for One-Tap Actions” setting: Shortcuts actions take an Account parameter (F13) and the Mac’s Post menu acts on the focused account card (below).",
         "SwiftUI: a `Form` with `Section`s and `Button(role: .destructive)`.",
       ],
     },

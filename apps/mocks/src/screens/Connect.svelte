@@ -6,7 +6,7 @@
   // .textInputAutocapitalization(.never) .autocorrectionDisabled() .submitLabel(.go) } Section("Suggestions") { Button … } }
   // and ASWebAuthenticationSession for the consent step. Errors name the problem and the next step, as the red first line of the section footer (SectionFooter).
   import { useWorld } from "../devices/context.js";
-  import { SERVERS } from "../model/fixtures.js";
+  import { SERVERS, UNSUPPORTED_SERVERS } from "../model/fixtures.js";
   import Button from "../kit/Button.svelte";
   import List from "../kit/List.svelte";
   import NavigationBar from "../kit/NavigationBar.svelte";
@@ -20,12 +20,14 @@
   const err = $derived(w.ui.connectError);
   const q = $derived(w.ui.connectField.trim().toLowerCase().replace(/^@?[^@\s]*@/, "").replace(/^@/, ""));
   const matches = $derived(SERVERS.filter((s) => !q || s.host.includes(q)));
+  /** The server being typed offers no sign-in FediTap can use: said as a footer while typing, secondary, no error. */
+  const unsupported = $derived(!!q && UNSUPPORTED_SERVERS.includes(w.parseConnect(w.ui.connectField).bare));
+  const hint = "Enter a server like social.example, a handle like @you@social.example or you.bsky.social, or a did:. FediTap signs you in on your account’s own page. It never sees your password.";
   const go = () => w.beginConnect(w.ui.connectField);
   const messages = {
     notfound: (/** @type {string} */ h) => `Couldn’t find a server at ${h}. Check the address, or enter your full handle, like @you@social.example or you.bsky.social.`,
-    unsupported: (/** @type {string} */ h) => `${h} isn’t supported yet. It doesn’t offer the client API FediTap needs (Mastodon API, an ActivityPub client API or atproto).`,
     denied: () => "Sign-in was cancelled. Nothing was changed.",
-    offline: () => "You’re offline. Connect to the internet and try again.",
+    offline: () => "No internet connection. Check your connection and try again.",
   };
 </script>
 
@@ -33,11 +35,11 @@
   {#if chrome === "sheet"}
     <NavigationBar {title} sheet>
       {#snippet leading()}<Button variant="glass" tone="label" onclick={onclose}>Cancel</Button>{/snippet}
-      {#snippet trailing()}<Button variant="glassProminent" disabled={!w.ui.connectField.trim()} onclick={go}>Continue</Button>{/snippet}
+      {#snippet trailing()}<Button variant="glassProminent" disabled={!w.ui.connectField.trim() || unsupported} onclick={go}>Continue</Button>{/snippet}
     </NavigationBar>
   {/if}
   <List label="Connect">
-    <Section error={err ? messages[err.kind](err.host) : ""} footer="Enter a server like social.example, a handle like @you@social.example or you.bsky.social, or a did:. FediTap signs you in on your account’s own page. It never sees your password.">
+    <Section error={err ? messages[err.kind](err.host) : ""} footer={unsupported ? ["Unsupported Server", "This server doesn’t offer the sign-in FediTap needs."] : hint}>
       <div class="field">
         <TextField
           plain
@@ -60,7 +62,7 @@
     </Section>
   </List>
   {#if chrome === "page"}
-    <div class="go"><Button variant="borderedProminent" size="large" disabled={!w.ui.connectField.trim()} onclick={go}>Continue</Button></div>
+    <div class="go"><Button variant="borderedProminent" size="large" disabled={!w.ui.connectField.trim() || unsupported} onclick={go}>Continue</Button></div>
   {/if}
 </div>
 

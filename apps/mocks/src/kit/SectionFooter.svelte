@@ -1,8 +1,8 @@
 <script>
   // The notice about the whole post or the composer: text under the section it explains, never a box ("Found on this
   // page.", "Bluesky posts are always public.", "Images won't go to blog.example."). Footnote style, secondaryLabel,
-  // the standard footer insets. `error` turns it systemRed for a problem the person must fix (text too long, a post
-  // that wasn't sent); nothing else is coloured. One of the four notice treatments (README, "Notices").
+  // the standard footer insets. `error` turns it systemRed for a post that wasn't sent; nothing else is coloured (the composer's
+  // "12 over the limit" is secondary with only the number red). Full sentences with a full stop. One of the four notice treatments (README, "Notices").
   // SwiftUI: Section { … } footer: { Text(…) } (the footer is already .font(.footnote) .foregroundStyle(.secondary)), or
   // the same Text under a standalone card in a ScrollView with .padding(.horizontal, 32).
   /** @type {{ lines?: string[], error?: boolean, children?: import('svelte').Snippet }} */

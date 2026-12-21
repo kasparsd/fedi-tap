@@ -1,8 +1,10 @@
 <script>
   // The notice about one account, at the bottom of that account's card, below its buttons or in their place: a divider
-  // like a list row's, an SF Symbol in the avatar's column (secondaryLabel; systemRed only for an error the person has to
-  // act on), one plain sentence in the footnote style aligned with the name, and at most one plain-tint action at the
-  // end (Retry, Connect, View Reply). No bold lead-in, no box of its own. One of the four notice treatments (README).
+  // like a list row's, an SF Symbol in the avatar's column, a short Title Case status (a fragment, no full stop: "Can't
+  // Reach tiny.example", "Signed Out", "Couldn't Like", "Reply Sent") in the footnote style aligned with the name, and at
+  // most one plain-tint action at the end (Try Again, Sign In, View Reply). Symbol and status are secondaryLabel; systemRed
+  // (`error`) only for a failed action the person must retry, as Messages' "Not Delivered". No bold lead-in, no box of its
+  // own. One of the four notice treatments (README).
   // SwiftUI: inside the account's `Section`, a last row `Label { Text(sentence).font(.footnote).foregroundStyle(.secondary) }
   // icon: { Image(systemName:).foregroundStyle(.secondary) }` with `.labelStyle(AvatarColumnLabelStyle())` and a trailing
   // `Button(action) { … }.buttonStyle(.plain).foregroundStyle(.tint)`; `.accessibilityElement(children: .combine)`.
@@ -15,7 +17,7 @@
 
 <div class="notice" role={error ? "alert" : "status"}>
   <span class="sym" class:error>{#if busy}<Progress size="1.1em" />{:else}<Icon name={icon} size="1.1em" />{/if}</span>
-  <span class="txt">{@render children()}</span>
+  <span class="txt" class:error>{@render children()}</span>
   {#if action}<button class="act" type="button" onclick={onaction}>{action}</button>{/if}
 </div>
 
@@ -44,6 +46,9 @@
     color: var(--label2);
   }
   .sym.error {
+    color: var(--red);
+  }
+  .txt.error {
     color: var(--red);
   }
   .txt {

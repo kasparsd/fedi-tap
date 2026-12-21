@@ -63,7 +63,7 @@
   const about = $derived(draft.about ? w.target(draft.about) : null);
   const left = $derived(lim.limit - lim.used);
   const textFooter = $derived([
-    ...(reply || about ? [`${reply ? "Replying" : "Posting"} as ${w.fromAccounts(draft).map((a) => w.full(a)).join(", ")}`] : []),
+    ...(reply || about ? [`${reply ? "Replying" : "Posting"} as ${w.fromAccounts(draft).map((a) => w.full(a)).join(", ")}.`] : []),
     ...w.gaps(draft).map((g) => g.text),
   ]);
   const over = $derived(left < 0);
@@ -115,6 +115,10 @@
 
 <svelte:window onkeydown={key} />
 
+{#snippet overFooter()}
+  <p class="overnote" role="status"><span class="over-n">{-left}</span> over the limit</p>
+{/snippet}
+
 <div class="composer" bind:this={root}>
   {#if w.ui.fromOpen}
     <FromPage {draft} />
@@ -145,7 +149,7 @@
                 {#snippet trailing()}
                   {#if r.state === "sending"}<Progress size="1.2em" />
                   {:else if r.state === "posted"}<span class="ok"><Icon name="checkmark.circle" /></span>
-                  {:else}<Button variant="plain" onclick={() => w.retry(draft, r.accountId)}>Retry</Button>{/if}
+                  {:else}<Button variant="plain" onclick={() => w.retry(draft, r.accountId)}>Try Again</Button>{/if}
                 {/snippet}
               </Row>
             {/if}
@@ -167,7 +171,7 @@
         {#if !reply && w.here.length > 1 && !about}
           <FromRow {draft} />
         {/if}
-        <Section footer={textFooter} error={draft.error ? draft.error.message : over ? `${-left} characters too many${several ? ` for ${lim.server}` : ""}.` : ""}>
+        <Section footer={textFooter} error={draft.error ? draft.error.message : ""} footerContent={over ? overFooter : undefined}>
           <TextEditor bind:value={draft.text} rows={keyboard ? 4 : 6} placeholder={reply ? "Write your reply" : "What’s on your mind?"} />
           {#if mentionHere}
             <div class="chiprow"><Button variant="bordered" size="small" icon="at" onclick={addMention}>Mention {draft.mention}</Button></div>
@@ -378,7 +382,15 @@
     color: var(--label);
   }
   .count.over {
-    color: var(--red);
+    color: var(--label);
     font-weight: 600;
+  }
+  /* The footer under the text: secondary like every footer; only the number is red once over the limit. */
+  .overnote {
+    margin: 0;
+  }
+  .over-n {
+    color: var(--red);
+    font-variant-numeric: tabular-nums;
   }
 </style>

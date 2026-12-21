@@ -28,7 +28,7 @@ export default {
   title: "Post to several accounts",
   group: "Accounts",
   devices: ["iphone", "ipad", "mac"],
-  summary: "Share a photo, choose two or three accounts, one can’t take images, per-account results with one failure, retry.",
+  summary: "Share a photo, choose two or three accounts, one can’t take images, per-account results with one failure, try again.",
   base(w) {
     signedIn(w, THREE);
   },
@@ -99,17 +99,17 @@ export default {
           { accountId: "mira-tiny", state: "failed", message: "tiny.example didn’t answer." },
         ];
       },
-      next: "Tap Retry on @mira@tiny.example",
+      next: "Tap Try Again on @mira@tiny.example",
       advanceWhen: (w) => !w.extDraft.results?.some((r) => r.state === "failed") || w.extDraft.results?.some((r) => r.accountId === "mira-tiny" && r.state === "sending") === true,
       notes: [
-        "UX: A list of the accounts: Posted (and View post) or Failed with Retry. Nothing is hidden, nothing is retried silently.",
+        "UX: A list of the accounts: Posted (and View post) or Failed with Try Again. Nothing is hidden, nothing is retried silently.",
         "UX: A partial failure keeps the draft for the failed accounts only.",
-        "SwiftUI: results are a `List` with `ProgressView`, a `Label(\"Posted\")` or a `Button(\"Retry\")` per row.",
+        "SwiftUI: results are a `List` with `ProgressView`, a `Label(\"Posted\")` or a `Button(\"Try Again\")` per row.",
       ],
     },
     {
       id: "retried",
-      title: "After Retry",
+      title: "After Try Again",
       set: (w) => {
         chosen(w);
         w.extDraft.results = [
@@ -131,7 +131,7 @@ export default {
         w.ui.share = "ext";
         w.ui.extView = "target";
         w.ui.shareTarget = "photos";
-        w.ui.status = { id: "k", text: "Draft kept for tiny.example" };
+        w.ui.status = { id: "k", text: "Draft kept for tiny.example." };
       },
       next: "(open the app to finish it)",
       notes: [

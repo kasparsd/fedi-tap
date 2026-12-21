@@ -32,7 +32,7 @@
   <Section header="On This {w.deviceName}">
     {#each w.here as a}
       {@const ended = w.ended.includes(a.id)}
-      <Row title={a.name} subtitle={ended ? "Session ended" : w.full(a)} chevron={!pane} selected={pane && a.id === selected} onclick={() => openAccount(a.id)}>
+      <Row title={a.name} subtitle={ended ? "Signed Out" : w.full(a)} chevron={!pane} selected={pane && a.id === selected} onclick={() => openAccount(a.id)}>
         {#snippet leading()}<Avatar name={a.name} hue={a.hue} size="2.5em" badge={ended ? "!" : ""} />{/snippet}
       </Row>
     {/each}

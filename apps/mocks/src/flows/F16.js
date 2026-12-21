@@ -68,7 +68,7 @@ export default {
       advanceWhen: (w) => w.reaction("post").liked,
       notes: [
         "UX: State 2: the page links to its ActivityPub object (discovery link), or the address is one. Icon: accent with a badge that says what was found: F (Fediverse post), B (Bluesky post), FB (both) or @ (a profile). Popup: the headline “Fediverse post by @noor@pixel.example” and, as the footer under the post card, “Found on this page.”",
-        "UX: Same actions as the Share card, as toggles (pressing again undoes) in one group of rows per connected account (header: avatar and handle), so there is no account menu in the popup; each group loads, fails or says “Your session ended.” on its own, as a notice row at the bottom of the group (divider, symbol, one sentence, one action). It is HTML, not SwiftUI, so it is built to look like system controls: system font and colours, `color-scheme`, grouped inset rows of at least 44 px stacked vertically (not three cramped buttons), `prefers-reduced-motion`. There is no wordmark or “Icon: …” line: Safari already shows the extension’s name and icon, and the icon state is in the headline and the badge (with an accessible name).",
+        "UX: Same actions as the Share card, as toggles (pressing again undoes) in one group of rows per connected account (header: avatar and handle), so there is no account menu in the popup; each group loads, fails or says “Signed Out” on its own, as a notice row at the bottom of the group (divider, symbol, one fragment, one action). It is HTML, not SwiftUI, so it is built to look like system controls: system font and colours, `color-scheme`, grouped inset rows of at least 44 px stacked vertically (not three cramped buttons), `prefers-reduced-motion`. There is no wordmark or “Icon: …” line: Safari already shows the extension’s name and icon, and the icon state is in the headline and the badge (with an accessible name).",
         "Risk: The popup is JavaScript and talks to a native handler in the app bundle (`SafariWebExtensionHandler`, native messaging). Tokens never enter the JavaScript or the page.",
         "Q: Share the Svelte components with the web app (`src/components`) and swap `fetch` for native messaging? That keeps wording identical.",
         CREDIT,
@@ -183,7 +183,7 @@ export default {
       title: "Couldn’t check",
       set: (w) => popup(w, "failing"),
       next: "Tap Try Again",
-      notes: ["UX: State 6: offline, the server refused or it timed out. Icon: grey with !. Popup: the reason and Try Again. The popup stays calm; it is not an alert."],
+      notes: ["UX: State 6: offline, the server refused or it timed out. Icon: grey with !. Popup: “No Internet Connection” (offline) or “Can’t Reach …” with Try Again. The popup stays calm; it is not an alert."],
     },
     {
       id: "optin",
@@ -288,7 +288,7 @@ export default {
       advanceWhen: (w) => ["mira", "lumen", "mira-tiny"].some((id) => w.reaction("remote", id).follow !== "no"),
       notes: [
         "UX: The popup is the usual one for a profile: a group of rows per account (header: avatar and handle), scrolled so the first Follow is in view; the account to follow as is chosen by tapping its Follow. A Bluesky account would be listed under “Other Accounts” here, as in the Share card.",
-        "UX: Locked accounts answer “Follow Requested”, as everywhere.",
+        "UX: Locked accounts answer “Requested” on the Follow row (a clock, secondary), as everywhere.",
         "WebExtension: the content script only posts the banner’s click to the popup (`browser.runtime.sendMessage`); the popup does the per-account work, so the page never learns which accounts exist.",
       ],
     },
@@ -302,7 +302,7 @@ export default {
         done(w, "follow", "remote", "mira");
       },
       next: "(the banner now reads “Following with FediTap”, with Manage…)",
-      notes: ["UX: Same wording as elsewhere: “Follow requested” for a locked account. The banner offers Manage… (it reopens the popup), where Following toggles back to Follow; there is no Undo toast."],
+      notes: ["UX: Same wording as elsewhere: “Requested” on the Follow row for a locked account. The banner offers Manage… (it reopens the popup), where Following toggles back to Follow; there is no Undo toast."],
     },
   ],
 };

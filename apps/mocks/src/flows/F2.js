@@ -47,9 +47,9 @@ export default {
       },
       next: "Wait a moment (the card loads by itself)",
       notes: [
-        "UX: The sheet opens at once. The post shows as soon as it is known (here the page itself carried it); the account’s card looks the post up on its own server and shows a skeleton with “Looking up on social.example…” until then. The link is never shown as an error while loading.",
+        "UX: The sheet opens at once. The post shows as soon as it is known (here the page itself carried it); the account’s card looks the post up on its own server and shows a skeleton with “Looking Up on social.example…” until then. The link is never shown as an error while loading.",
         "UX: Nothing is sent until a button is pressed.",
-        "SwiftUI: `.task(id: account.id) { await backend(for: account).resolve(url) }` in each card, so every card loads on its own; `ProgressView(\"Looking up on social.example…\")` over redacted placeholders (`.redacted(reason: .placeholder)`).",
+        "SwiftUI: `.task(id: account.id) { await backend(for: account).resolve(url) }` in each card, so every card loads on its own; `ProgressView(\"Looking Up on social.example…\")` over redacted placeholders (`.redacted(reason: .placeholder)`).",
         "Risk: Extensions have a small memory limit (~120 MB). Images load on demand, only from the post’s own server.",
       ],
     },
@@ -93,7 +93,7 @@ export default {
       next: "Tap Liked again to unlike (or press another action)",
       advanceWhen: (w) => !w.reaction("post").liked,
       notes: [
-        "UX: The button itself says it: the heart fills and the label becomes “Liked”, both in the accent colour, with no background fill and no per-action colour; no toast, no Undo button (HIG Feedback: status next to the item it describes). The card already names the account, so there is no “Liked as @mira…” caption; a state line appears only when it adds something (“Follow requested, waiting for approval”, a failure with Retry).",
+        "UX: The button itself says it: the heart fills and the label becomes “Liked”, both in the accent colour, with no background fill and no per-action colour; no row, no toast, no Undo button: success is quiet (HIG Feedback: status next to the item it describes). The card already names the account, so there is no “Liked as @mira…” caption; a state line appears only when it adds something (“Follow requested, waiting for approval”, a failure with Retry).",
         "UX: Haptic: `.sensoryFeedback(.success, trigger:)`. VoiceOver: each button’s label includes the account (“Liked, as @mira@social.example”) and `AccessibilityNotification.Announcement(\"Liked\")` confirms.",
         "SwiftUI: `Toggle(isOn:)` with `.toggleStyle(.button)` and the symbol variant `.fill` only while on (the tint is the app’s accent); `.contentTransition(.symbolEffect(.replace))` and `.symbolEffect(.bounce, value:)`; the optional state line is a `Text` in `.footnote`, secondary.",
       ],

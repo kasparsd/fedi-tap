@@ -1,9 +1,8 @@
 <script>
   // One account's card under the post: who acts (avatar, name, handle), then the actions that account's server supports
   // (its `caps.actions`, never a check on the protocol), with that account's own state for this post. The card resolves
-  // the post through its own account's backend, so it loads, fails or says "Session ended" on its own; the other cards keep
-  // working. Anything to say about this account (session ended, couldn't reach its server, follow requested, a failed
-  // action) is one CardNotice at the bottom of the card, below the buttons or in their place. An account that can't act on
+  // the post through its own account's backend, so it loads, fails ("Can't Reach …") or says "Signed Out" on its own; the other cards keep
+  // working. Anything to say about this account (signed out, can't reach its server, a failed action, a sent reply) is one CardNotice at the bottom of the card, below the buttons or in their place. An account that can't act on
   // this link has no card at all: it is a row in the "Other Accounts" section after the cards (OtherAccounts).
   // Actions are icon-over-label buttons in one row (as in Mail's and Photos' action rows); at accessibility text sizes
   // they reflow to icon-beside-label rows. Each is a toggle: the symbol fills, the label changes ("Liked") and it takes
@@ -36,8 +35,9 @@
   const hint = $derived(actsOn || (account.serverKind === "Mastodon" ? "" : account.serverKind));
   const status = $derived(w.ui.status?.accountId === account.id ? w.ui.status : null);
   const ready = $derived(w.readyAction && w.readyAction.targetId === targetId && w.readyAction.accountId === account.id ? w.readyAction.kind : "");
-  const followWords = $derived(r.follow === "yes" ? "Following" : r.follow === "requested" ? "Follow Requested" : "Follow");
-  const followIcon = $derived(r.follow === "requested" ? "person.badge.clock" : "person.fill.checkmark");
+  // A locked account's Follow answers in place: the button reads "Requested" with a clock, in secondary label colour.
+  const followWords = $derived(r.follow === "yes" ? "Following" : r.follow === "requested" ? "Requested" : "Follow");
+  const followIcon = $derived(r.follow === "requested" ? "clock" : "person.fill.checkmark");
 
   /** @typedef {{ kind: 'like'|'repost'|'bookmark'|'follow'|'reply'|'mention', off: string, on?: string, icon: string, onIcon?: string }} Act */
   /** @type {Act[]} */
@@ -55,15 +55,15 @@
   );
   /** The one notice about this account, if any: symbol, sentence, at most one action. */
   const notice = $derived.by(() => {
-    if (state === "loading") return { icon: "", busy: true, text: `Looking up on ${account.server}…` };
-    if (state === "failed") return { icon: "exclamationmark.triangle", error: true, text: `Couldn’t reach ${account.server}.`, action: "Retry", run: () => w.retryLookup(account.id) };
-    if (state === "ended") return { icon: "lock", error: true, text: "Your session ended.", action: where === "ext" ? "Connect in FediTap" : "Connect", run: () => w.reconnect(account.id, where) };
+    if (state === "loading") return { icon: "", busy: true, text: `Looking Up on ${account.server}…` };
+    if (state === "failed") return { icon: "wifi.exclamationmark", error: false, text: `Can’t Reach ${account.server}`, action: "Try Again", run: () => w.retryLookup(account.id) };
+    if (state === "ended") return { icon: "person.crop.circle.badge.exclamationmark", error: false, text: "Signed Out", action: "Sign In", run: () => w.reconnect(account.id, where) };
     if (status) {
       const bad = status.tone === "bad";
-      return { icon: bad ? "exclamationmark.triangle" : "checkmark.circle", error: bad, text: status.text, action: status.retry ? "Retry" : "", run: () => w.retryStatus() };
+      if (bad) return { icon: "exclamationmark.circle.fill", error: true, text: status.text, action: status.retry ? "Try Again" : "", run: () => w.retryStatus() };
+      return { icon: "checkmark", error: false, text: status.text, action: status.view ? "View Reply" : "", run: () => w.viewReply() };
     }
-    if (ready) return { icon: "hand.tap", text: `Ready to ${ready}. Nothing is sent until you press it.` };
-    if (r.follow === "requested") return { icon: "person.badge.clock", text: "Follow requested, waiting for approval." };
+    if (ready) return { icon: "hand.tap", text: `Ready to ${ready[0].toUpperCase()}${ready.slice(1)}` };
     return null;
   });
   const hideActs = $derived(state === "failed" || state === "ended");
@@ -95,6 +95,7 @@
         <button
           class="act"
           class:on
+          class:requested={a.kind === "follow" && r.follow === "requested"}
           class:ready={ready === a.kind}
           aria-pressed={toggle ? on : undefined}
           aria-label="{on ? a.on : a.off}, as {who}"
@@ -185,6 +186,9 @@
   }
   .act.on .lbl {
     font-weight: 600;
+  }
+  .act.requested {
+    color: var(--label2);
   }
   .act.ready {
     box-shadow: 0 0 0 0.14em var(--tint);

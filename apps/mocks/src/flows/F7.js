@@ -6,7 +6,7 @@ export default {
   title: "Profile link",
   group: "Share sheet",
   devices: ["iphone", "ipad", "mac"],
-  summary: "Profile card, your account’s card with Follow and Mention, Follow requested, recent posts; browsing further opens the app.",
+  summary: "Profile card, your account’s card with Follow and Mention, Requested on the Follow button, recent posts; browsing further opens the app.",
   base(w) {
     signedIn(w);
   },
@@ -33,7 +33,7 @@ export default {
     },
     {
       id: "requested",
-      title: "Follow requested",
+      title: "Follow Requested",
       set: (w) => {
         inExtension(w, "profile");
         done(w, "follow", "profile");
@@ -42,7 +42,7 @@ export default {
       advanceTo: "mention",
       advanceWhen: (w) => w.ui.extView === "write",
       notes: [
-        "UX: For a locked account the button says “Follow Requested” (with a clock on the person symbol) and the card adds “Follow requested, waiting for approval”; it stays until the account answers. Pressing the button again withdraws the request.",
+        "UX: For a locked account the Follow button changes in place: “Requested” with a `clock`, in secondary label colour (as Messages’ “Delivered”); there is no separate notice row. It stays until the account answers. Pressing the button again withdraws the request.",
         "UX: For an open account it reads “Following”, with no extra line.",
       ],
     },

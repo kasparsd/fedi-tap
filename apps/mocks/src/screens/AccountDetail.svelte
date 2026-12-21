@@ -34,8 +34,8 @@
         <Row title="Software" value={a.serverKind} />
       </Section>
       {#if ended}
-        <Section footer="Reconnect to use {w.full(a)} on this {w.deviceName}. What you started is kept.">
-          <Row title="Reconnect…" icon="exclamationmark.triangle" tint onclick={() => w.beginConnect(w.connectInput(a), a.id)} />
+        <Section footer="Sign in to use {w.full(a)} on this {w.deviceName}. What you started is kept.">
+          <Row title="Sign In…" icon="person.crop.circle.badge.exclamationmark" tint onclick={() => w.beginConnect(w.connectInput(a), a.id)} />
         </Section>
       {:else if !here}
         <Section footer="Your account list syncs through iCloud. Sign-in stays on each device.">
