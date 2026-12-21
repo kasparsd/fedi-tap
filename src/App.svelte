@@ -4,6 +4,7 @@
   import { app, start } from "./state.svelte.js";
   import AboutFooter from "./components/AboutFooter.svelte";
   import AccountsSheet from "./components/AccountsSheet.svelte";
+  import PeopleSheet from "./components/PeopleSheet.svelte";
   import ActionsPlaceholder from "./components/ActionsPlaceholder.svelte";
   import AccountActions from "./components/AccountActions.svelte";
   import Composer from "./components/Composer.svelte";
@@ -122,3 +123,4 @@
 
 <AboutFooter bind:this={aboutFooter} />
 <AccountsSheet />
+<PeopleSheet />

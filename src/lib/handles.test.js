@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applySwaps, handlesIn, splitHandles, undoSwaps } from "./handles.js";
+import { applySwaps, handlesIn, undoSwaps } from "./handles.js";
 
 describe("handlesIn", () => {
   it("finds handles of both forms once, in order", () => {
@@ -30,17 +30,5 @@ describe("applySwaps and undoSwaps", () => {
   it("changes nothing without replacements", () => {
     expect(applySwaps("@a@b.c", {})).toBe("@a@b.c");
     expect(undoSwaps("@a@b.c", undefined)).toBe("@a@b.c");
-  });
-});
-
-describe("splitHandles", () => {
-  it("cuts the text at its handles", () => {
-    expect(splitHandles("Hi @sam.bsky.social, thanks")).toEqual([
-      { text: "Hi ", handle: false },
-      { text: "@sam.bsky.social", handle: true },
-      { text: ", thanks", handle: false },
-    ]);
-    expect(splitHandles("none")).toEqual([{ text: "none", handle: false }]);
-    expect(splitHandles("")).toEqual([]);
   });
 });

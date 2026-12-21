@@ -45,6 +45,19 @@ async function query(method, params, signal) {
 /** The public view of an account, by handle or DID. */
 export const profileOf = (actor, signal) => query("app.bsky.actor.getProfile", { actor }, signal);
 
+/** People whose handle starts with `q`, for choosing who a mention is on this network. */
+export async function searchPeople(q, signal) {
+  const found = await query("app.bsky.actor.searchActorsTypeahead", { q, limit: "8" }, signal);
+  const actors = Array.isArray(found.actors) ? found.actors : [];
+  return actors
+    .map((actor) => ({
+      handle: atIdentifier(actor?.handle),
+      name: typeof actor?.displayName === "string" ? actor.displayName.slice(0, 100) : "",
+    }))
+    .filter((person) => person.handle && person.handle !== "handle.invalid")
+    .map((person) => ({ handle: `@${person.handle}`, name: person.name }));
+}
+
 const text = (value, limit) => cleanText(typeof value === "string" ? value : "", limit);
 
 /** The account a profile view describes, with its handle and DID checked. */

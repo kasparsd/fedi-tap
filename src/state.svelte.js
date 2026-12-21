@@ -147,6 +147,9 @@ class AppState {
   done = $state.raw({});
 
   accountsOpen = $state.raw(false);
+  // The search for who a mention is on an account's network: its state, and whether its dialog is open.
+  finder = $state.raw(null);
+  finderOpen = $state.raw(false);
   removing = $state.raw(null);
 
   get busy() {
@@ -1349,7 +1352,10 @@ export function accountIssues(account) {
   const issues = [];
   const { used, max } = lengthFor("post", account);
   if (max && used > max) issues.push(`${used - max} over the limit of ${max}.`);
+  const own = app.drafts.post.texts[account.actor];
   for (const row of mentionRows(account)) {
+    // Words of its own are the person's to write: only a handle still in them is flagged.
+    if (own !== undefined && !own.includes(row.handle)) continue;
     if (!row.replacement) issues.push(`${row.handle} isn’t a handle on this network yet.`);
   }
   return issues;
@@ -1445,6 +1451,20 @@ export function setAccountText(actor, value) {
   forgetRestoredIfEmpty("post");
 }
 
+/** Whether an account's own words differ from the shared ones, so joining the sync again would lose them. */
+export function hasOwnChanges(account) {
+  const { text, texts, swaps } = app.drafts.post;
+  const own = texts[account.actor];
+  return own !== undefined && own !== applySwaps(text, swaps[account.actor]);
+}
+
+/** Pulls the shared words into an account that has its own, keeping the handles chosen for it. */
+export function syncText(actor) {
+  const { text, texts, swaps } = app.drafts.post;
+  if (texts[actor] === undefined) return;
+  patchDraft("post", { texts: { ...texts, [actor]: applySwaps(text, swaps[actor]) } });
+}
+
 /** Has an account write separately from now on (starting from its words as they are), or share the words again. */
 export function separateText(actor, on) {
   const { texts } = app.drafts.post;
@@ -1460,7 +1480,7 @@ export function separateText(actor, on) {
 export function mentionRows(account) {
   const { text, texts, swaps } = app.drafts.post;
   const mentions = backendFor(account)?.mentions;
-  if (!mentions || texts[account.actor] !== undefined) return [];
+  if (!mentions) return [];
   return handlesIn(text)
     .filter((handle) => !mentions.fits(handle))
     .map((handle) => ({
@@ -1468,6 +1488,62 @@ export function mentionRows(account) {
       replacement: swaps[account.actor]?.[handle] ?? "",
       example: mentions.example,
     }));
+}
+
+/** Opens the search for who `handle` (of another network) is on this account's network. */
+export function openFinder(actor, handle) {
+  const query = handle.slice(1).split(/[@.]/)[0];
+  app.finder = { actor, handle, query, status: "idle", people: [], message: "" };
+  app.finderOpen = true;
+  void findPeople(query);
+}
+
+export function closeFinder() {
+  app.finderOpen = false;
+}
+
+/** The dialog closed, by any way: nothing is searched for any more. */
+export function finderClosed() {
+  finding += 1;
+  app.finder = null;
+  app.finderOpen = false;
+}
+
+let finding = 0;
+
+/** Looks for people on the account's network; what it finds (or why not) is in `app.finder`. */
+export async function findPeople(query) {
+  const current = app.finder;
+  const backend = backendFor(accountOf(current?.actor));
+  if (!current || !backend?.people || !query.trim()) return;
+  finding += 1;
+  const mine = finding;
+  app.finder = { ...current, query, status: "searching", people: [], message: "" };
+  const settle = (patch) => {
+    if (mine === finding && app.finder) app.finder = { ...app.finder, ...patch };
+  };
+  try {
+    const people = await withSession(current.actor, (own, renew) =>
+      backend.people(own, query.trim(), renew),
+    );
+    settle({ status: "done", people });
+  } catch (error) {
+    settle({
+      status: "failed",
+      message: error instanceof Problem ? error.message : "The search didn’t work. Try again.",
+    });
+  }
+}
+
+/** Uses a person found for the handle being replaced, and closes the dialog. */
+export async function choosePerson(handle) {
+  const current = app.finder;
+  if (!current) return;
+  setSwap(current.actor, current.handle, handle);
+  const input = `swap-${current.actor}-${current.handle}`;
+  closeFinder();
+  await tick();
+  document.getElementById(input)?.focus();
 }
 
 /** Writes `replacement` for a handle in one account's words; empty keeps the handle as it was. */

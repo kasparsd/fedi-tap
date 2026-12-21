@@ -18,6 +18,7 @@ import { linkNotFound } from "./problem.js";
 //                                                      wider than the post it answers
 //   composeText(text, reply, visibility)          -> outgoing plain text for the character counter
 //   count(text)                                   -> how long a post is for the counter, when not counted as Mastodon does
+//   people(account, query, renew, signal)           -> [{ handle, name }]; who on this network matches, to choose a mention from
 //   mentions                                        -> { fits(handle), example }: which handles are written for this network
 //                                                      (a new post to several accounts swaps the others); none: all fit
 //   can                                             -> { bookmark, images }: what the API offers beyond the basics

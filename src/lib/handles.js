@@ -36,17 +36,3 @@ export function undoSwaps(text, swaps) {
     return swap ? `${before}${swap[0]}` : whole;
   });
 }
-
-/** `text` cut into pieces, each `{ text, handle }`: `handle` is true for a handle, so it can be shown apart. */
-export function splitHandles(text) {
-  const pieces = [];
-  let at = 0;
-  for (const match of text.matchAll(HANDLE)) {
-    const start = match.index + match[1].length;
-    if (start > at) pieces.push({ text: text.slice(at, start), handle: false });
-    pieces.push({ text: match[2], handle: true });
-    at = start + match[2].length;
-  }
-  if (at < text.length) pieces.push({ text: text.slice(at), handle: false });
-  return pieces;
-}

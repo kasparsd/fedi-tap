@@ -333,6 +333,17 @@ export async function atproto(req, res, url, { send, origin, readBody, readBytes
     );
   }
 
+  if (path === "/xrpc/app.bsky.actor.searchActorsTypeahead") {
+    const needle = (url.searchParams.get("q") ?? "").toLowerCase();
+    const actors = Object.entries(ACCOUNTS)
+      .filter(
+        ([handle, account]) =>
+          needle && `${handle} ${account.displayName}`.toLowerCase().includes(needle),
+      )
+      .map(profileView);
+    return send(res, 200, { actors }) ?? true;
+  }
+
   if (path === "/xrpc/app.bsky.feed.getPosts") {
     const posts = url.searchParams
       .getAll("uris")

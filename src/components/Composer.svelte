@@ -9,7 +9,6 @@
   import { tick } from "svelte";
   import { initials } from "../lib/accounts.js";
   import { can } from "../lib/backend.js";
-  import { splitHandles } from "../lib/handles.js";
   import { languageOptions, leadsWithMention, megabytes, pastedImages, toggleMention } from "../lib/compose.js";
   import {
     addImages,
@@ -19,6 +18,7 @@
     closeReply,
     describeImage,
     discardDraft,
+    hasOwnChanges,
     draftReady,
     imageCountOf,
     isBusy,
@@ -26,6 +26,7 @@
     mentionHandle,
     mentionNote,
     mentionRows,
+    openFinder,
     onComposeInput,
     accountIssues,
     accountOver,
@@ -41,6 +42,7 @@
     setAccountText,
     setLanguage,
     setPostAccount,
+    syncText,
     setSwap,
     setVisibility,
     shrinkImage,
@@ -83,6 +85,8 @@
   const visibilityHint = $derived(visibilityNote(mode));
   const languages = languageOptions(navigator.language);
   let picker = $state();
+  // The account being asked whether to drop its own words and join the sync again.
+  let rejoining = $state(null);
   const takesImagesFor = (account) => can(account, "images");
   const anyOver = $derived(several && overLimit("post"));
   const overList = $derived(several ? overAccounts("post") : []);
@@ -331,49 +335,86 @@
           {#if row.reason}
             <p class="notice" data-tone="warning">{row.reason}</p>
           {:else if row.on}
-            {#if row.own}
-              <div class="box">
-                <textarea
-                  id="post-text-{index}"
-                  aria-label="Your post as @{account.handle}"
-                  aria-describedby="post-count-{index}"
-                  value={row.text}
-                  oninput={(event) => setAccountText(account.actor, event.currentTarget.value)}
-                ></textarea>
-              </div>
-            {:else}
-              <!-- What this account will post: the shared words with its handles, the ones still to choose marked. -->
-              <p class="post-preview" aria-label="Preview for @{account.handle}">
-                {#each splitHandles(row.text) as piece}{#if piece.handle && swaps.some((swap) => swap.handle === piece.text && !swap.replacement)}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}
-              </p>
-            {/if}
-            <p id="post-count-{index}" class="quiet" data-over={accountOver(account) ? "" : undefined}>
-              {lengthOf(account)}{row.own ? " · customized" : ""}
-            </p>
-            {#each swaps as swap (swap.handle)}
-              <div class="setting" data-unresolved={swap.replacement ? undefined : ""}>
-                <label for="swap-{index}-{swap.handle}">Who is {swap.handle} here?</label>
-                <input
-                  id="swap-{index}-{swap.handle}"
-                  type="text"
-                  autocapitalize="none"
-                  autocorrect="off"
-                  spellcheck="false"
-                  placeholder={swap.example}
-                  value={swap.replacement}
-                  oninput={(event) => setSwap(account.actor, swap.handle, event.currentTarget.value)}
-                >
-              </div>
-            {/each}
             {#each issues as issue}
               <p class="issue"><span class="flag" aria-hidden="true">!</span>{issue}</p>
             {/each}
-            {#if images.length && !takesImagesFor(account)}<p class="quiet">Words only: no image upload.</p>{/if}
-            <div class="row">
-              <button type="button" aria-pressed={row.own} onclick={() => separateText(account.actor, !row.own)}>
-                {row.own ? "Use the shared words" : "Customize for this account"}
-              </button>
+            <!-- The same writing box, without the upload: locked to the post while kept in sync. -->
+            <div class="box" data-synced={row.own ? undefined : ""}>
+              <textarea
+                id="post-text-{index}"
+                aria-label="Your post as @{account.handle}"
+                aria-describedby="post-count-{index}"
+                readonly={!row.own}
+                value={row.text}
+                oninput={(event) => setAccountText(account.actor, event.currentTarget.value)}
+              ></textarea>
+              <div class="bar">
+                <div class="compose-tools">
+                  <button
+                    type="button"
+                    onclick={() => {
+                      if (row.own && hasOwnChanges(account)) rejoining = { actor: account.actor, kind: "join" };
+                      else separateText(account.actor, !row.own);
+                    }}
+                  >
+                    {row.own ? "Keep in sync" : "Customize"}
+                  </button>
+                  {#if row.own && hasOwnChanges(account)}
+                    <button type="button" onclick={() => (rejoining = { actor: account.actor, kind: "sync" })}>
+                      Sync
+                    </button>
+                  {/if}
+                </div>
+                <p id="post-count-{index}" class="quiet" data-over={accountOver(account) ? "" : undefined}>
+                  {lengthOf(account)}
+                </p>
+              </div>
             </div>
+            {#if rejoining?.actor === account.actor && row.own}
+              <div class="notice" data-tone="warning" role="status">
+                <p>
+                  {rejoining.kind === "sync"
+                    ? "Replace this account’s words with the shared words? Its edits will be lost; the handles chosen for it are kept."
+                    : "Go back to the shared words for this account? Its own words will be lost."}
+                </p>
+                <div class="row">
+                  <button type="button" onclick={() => (rejoining = null)}>Keep its own</button>
+                  <button
+                    type="button"
+                    class="destructive"
+                    onclick={() => {
+                      const { kind } = rejoining;
+                      rejoining = null;
+                      if (kind === "sync") syncText(account.actor);
+                      else separateText(account.actor, false);
+                    }}
+                  >
+                    {rejoining.kind === "sync" ? "Replace" : "Use shared words"}
+                  </button>
+                </div>
+              </div>
+            {/if}
+            {#each swaps as swap (swap.handle)}
+              <div class="handle-swap" data-unresolved={swap.replacement ? undefined : ""}>
+                <label for="swap-{account.actor}-{swap.handle}">Mention {swap.handle} as</label>
+                <div class="field">
+                  <input
+                    id="swap-{account.actor}-{swap.handle}"
+                    type="text"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
+                    placeholder="{swap.example} or a link"
+                    value={swap.replacement}
+                    oninput={(event) => setSwap(account.actor, swap.handle, event.currentTarget.value)}
+                  >
+                  <button type="button" onclick={() => openFinder(account.actor, swap.handle)}>Find</button>
+                </div>
+                <button type="button" onclick={() => setSwap(account.actor, swap.handle, swap.handle)}>Keep as text</button>
+              </div>
+            {/each}
+            {#if row.own && swaps.length}<p class="quiet">Handles chosen here are put in when you sync the words.</p>{/if}
+            {#if images.length && !takesImagesFor(account)}<p class="quiet">Words only: no image upload.</p>{/if}
           {/if}
         </fieldset>
       {/each}

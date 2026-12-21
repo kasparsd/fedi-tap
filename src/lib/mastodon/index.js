@@ -1,5 +1,5 @@
 import { homeEndpoint } from "../url.js";
-import { act, compose, listOutbox, resolve, statusText, undo } from "./actions.js";
+import { act, compose, listOutbox, people, resolve, statusText, undo } from "./actions.js";
 import { probeInstance } from "./discovery.js";
 import { complete, photo, preferences, prepare } from "./signin.js";
 
@@ -14,6 +14,7 @@ export const mastodon = {
   compose,
   composeText: statusText,
   undo,
+  people,
   /** What this API offers beyond like, repost, reply and follow. */
   can: { bookmark: true, images: true },
   /** A handle here names a server after a second `@`; one with only dots is Bluesky's. */

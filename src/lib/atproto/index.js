@@ -1,7 +1,7 @@
 import { act, compose, listOutbox, resolve, undo } from "./actions.js";
 import { parseAtLink } from "./link.js";
 import { previewPage } from "./page.js";
-import { previewAtLink, profileOf } from "./read.js";
+import { previewAtLink, profileOf, searchPeople } from "./read.js";
 import { countPost } from "./text.js";
 
 /**
@@ -26,6 +26,8 @@ export const atproto = {
   count: countPost,
   /** A handle here is names joined by dots; one that names a server after a second `@` is the Fediverse's. */
   mentions: { fits: (handle) => !handle.slice(1).includes("@"), example: "@name.bsky.social" },
+  /** Anyone can be searched for on the public AppView. */
+  people: (_account, q, _renew, signal) => searchPeople(q, signal),
   /** Images go up as blobs; there are no bookmarks yet. */
   can: { bookmark: false, images: true },
   /** Everything on Bluesky is public. */

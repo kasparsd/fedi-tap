@@ -489,6 +489,15 @@ function mastoSearch(q) {
   const actor =
     alias?.type === "actor" ? alias.key : new RegExp(`^${ORIGIN}/users/([a-z]+)$`).exec(q)?.[1];
   if (actor && AUTHORS[actor]) result.accounts.push(mastoAccount(actor));
+  // A name to look for, not an address: whoever's user name or name contains it.
+  const needle = q.toLowerCase();
+  if (needle.length >= 2 && !needle.includes("/")) {
+    for (const name of Object.keys(AUTHORS)) {
+      if (`${name} ${AUTHORS[name].name ?? ""}`.toLowerCase().includes(needle)) {
+        result.accounts.push(mastoAccount(name));
+      }
+    }
+  }
   return result;
 }
 

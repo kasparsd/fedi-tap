@@ -717,10 +717,10 @@ button.settings > svg:first-child {
 }
 
 /* A new post to several accounts: an account's lane there is boxed all round (not only the right rule of an
-   action lane), with a preview of what it will post, its count and, when something needs fixing, a "!" flag
-   by its name and a line saying what.
+   action lane): the problems with the post for it first, each a "!" flag and a line, then its writing box
+   (locked while kept in sync) and the field to choose who a handle of another network is there.
    <fieldset class="lane post-lane" data-named><legend class="lane-name">…<span class="flag">!</span></legend>
-   <p class="post-preview">…<mark>@handle</mark></p><p class="issue"><span class="flag">!</span>Why</p></fieldset> */
+   <p class="issue"><span class="flag">!</span>Why</p><div class="box" data-synced>…</div></fieldset> */
 .lane label.pick {
   display: flex;
   align-items: center;
@@ -756,18 +756,6 @@ button.settings > svg:first-child {
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
-}
-.post-preview {
-  padding: var(--space-1);
-  border-radius: var(--radius);
-  background: var(--fill);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.post-preview mark {
-  border-radius: 0.25rem;
-  background: color-mix(in srgb, var(--warning) 30%, Canvas);
-  color: inherit;
 }
 .issue {
   display: flex;
@@ -1396,4 +1384,27 @@ section:empty {
 /* A lane's box is one of several, so it starts shorter than the single post's. */
 .lane .box > textarea {
   min-block-size: calc(3lh + 2 * var(--space-1));
+}
+
+/* A box locked to the post (kept in sync) reads as filled, not as a field to type in. */
+.box[data-synced] {
+  background: var(--fill);
+}
+.box[data-synced] > textarea {
+  min-block-size: calc(2lh + 2 * var(--space-1));
+  cursor: default;
+}
+.handle-swap > .field {
+  inline-size: 100%;
+}
+.handle-swap {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  margin: 0;
+}
+.person {
+  inline-size: 100%;
+  justify-content: flex-start;
+  text-align: start;
 }

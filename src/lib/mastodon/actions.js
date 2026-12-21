@@ -247,3 +247,18 @@ export async function undo(account, sent, renew) {
   if (!path) throw new Error("This can’t be undone.");
   await post(account, path, {}, renew);
 }
+
+/** People on the server's view of the network matching `q`, as handles with their server written out. */
+export async function people(account, q, renew) {
+  const path = `/api/v2/search?${new URLSearchParams({ q, type: "accounts", limit: "8", resolve: "true" })}`;
+  const response = await call(account, path, {}, renew);
+  if (!response.ok) throw await rejected(response);
+  const body = await readJson(response, 200000);
+  const home = new URL(account.api).host;
+  return (Array.isArray(body?.accounts) ? body.accounts : [])
+    .filter((each) => typeof each?.acct === "string" && each.acct.length <= 300)
+    .map((each) => ({
+      handle: `@${each.acct.includes("@") ? each.acct : `${each.acct}@${home}`}`,
+      name: typeof each.display_name === "string" ? each.display_name.slice(0, 100) : "",
+    }));
+}
