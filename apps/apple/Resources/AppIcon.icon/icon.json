@@ -20,11 +20,11 @@
   ],
   "groups": [
     {
-      "name": "Top",
+      "name": "Mark",
       "layers": [
         {
-          "image-name": "top.svg",
-          "name": "top",
+          "image-name": "mark.svg",
+          "name": "mark",
           "glass": true,
           "fill-specializations": [
             {
@@ -48,50 +48,6 @@
               "appearance": "tinted",
               "value": {
                 "solid": "gray:1.000,1.000"
-              }
-            }
-          ]
-        }
-      ],
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.4
-      },
-      "specular": true,
-      "translucency": {
-        "enabled": true,
-        "value": 0.15
-      }
-    },
-    {
-      "name": "Bottom",
-      "layers": [
-        {
-          "image-name": "bottom.svg",
-          "name": "bottom",
-          "glass": true,
-          "fill-specializations": [
-            {
-              "value": {
-                "linear-gradient": [
-                  "srgb:1.0000,1.0000,1.0000,1.0000",
-                  "srgb:0.9451,0.9765,1.0000,1.0000"
-                ]
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "linear-gradient": [
-                  "srgb:0.9020,0.9608,1.0000,1.0000",
-                  "srgb:0.6627,0.8510,0.9686,1.0000"
-                ]
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "gray:0.850,1.000"
               }
             }
           ]

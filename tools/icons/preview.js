@@ -5,9 +5,12 @@
 // Run with `npm run icons:previews`; set CHROMIUM_PATH to use another Chromium.
 import { mkdirSync } from "node:fs";
 import { chromium } from "@playwright/test";
-import { MARK, markBounds, markPath } from "./mark.js";
+import { APP_WIDTH, fitMark, MARK, markPath } from "./mark.js";
 
-const out = new URL("../../apps/mocks/public/icons/", import.meta.url).pathname;
+const outRoot = process.argv.includes("--out")
+  ? process.argv[process.argv.indexOf("--out") + 1]
+  : new URL("../..", import.meta.url).pathname;
+const out = `${outRoot}/apps/mocks/public/icons/`;
 mkdirSync(out, { recursive: true });
 
 // Superellipse close to Apple's continuous corner, filling the 1024 canvas.
@@ -24,23 +27,14 @@ const squircle = (() => {
   return `M${points.join("L")}Z`;
 })();
 
-// The same placement as the .icon layers: 700 wide, centred.
-const b = markBounds(MARK);
-const scale = 700 / (b.x1 - b.x0);
-const place = {
-  scale,
-  dx: 512 - ((b.x0 + b.x1) / 2) * scale,
-  dy: 512 - ((b.y0 + b.y1) / 2) * scale,
-};
-const topPath = markPath(MARK, { asterisks: [0], ...place });
-const bottomPath = markPath(MARK, { asterisks: [1, 2], ...place });
+// The same placement as the .icon layer: one connected mark, centred.
+const markD = markPath(MARK, fitMark(MARK, APP_WIDTH, 512, 512));
 
 // One look per appearance. bg: [top, bottom]; mark: [top, bottom] fills for each group.
 const looks = {
   default: {
     bg: ["#2db8ff", "#0092e0"],
     top: ["#ffffff", "#f1f9ff"],
-    bottom: ["#ffffff", "#e9f5ff"],
     shadow: ["#00304f", 0.38],
     inner: ["#6cbdf0", 0.55],
     sheen: 0.22,
@@ -49,7 +43,6 @@ const looks = {
   dark: {
     bg: ["#10283a", "#04090e"],
     top: ["#e6f5ff", "#b4dcf5"],
-    bottom: ["#d6ecfa", "#a2d3f0"],
     shadow: ["#000", 0.55],
     inner: ["#4f93bd", 0.5],
     sheen: 0.12,
@@ -58,7 +51,6 @@ const looks = {
   "clear-light": {
     bg: ["#a9bccd", "#7f98ae"],
     top: ["#ffffff", "#f6fbff"],
-    bottom: ["#ffffff", "#f6fbff"],
     shadow: ["#3b536b", 0.35],
     inner: ["#9db6cc", 0.5],
     sheen: 0.45,
@@ -68,7 +60,6 @@ const looks = {
   "clear-dark": {
     bg: ["#46525e", "#232b33"],
     top: ["#ffffff", "#e3eef7"],
-    bottom: ["#f4f9fd", "#d9e6f0"],
     shadow: ["#000", 0.5],
     inner: ["#7d93a6", 0.45],
     sheen: 0.2,
@@ -78,7 +69,6 @@ const looks = {
   "tinted-light": {
     bg: ["#f3f3f7", "#d2d3da"],
     top: ["#55565d", "#3c3d43"],
-    bottom: ["#5f6067", "#46474d"],
     shadow: ["#2a2b33", 0.28],
     inner: ["#9a9ba3", 0.45],
     sheen: 0.4,
@@ -88,7 +78,6 @@ const looks = {
   "tinted-dark": {
     bg: ["#232327", "#0b0b0d"],
     top: ["#e1e1e6", "#b9b9c0"],
-    bottom: ["#cfcfd5", "#a4a4ac"],
     shadow: ["#000", 0.6],
     inner: ["#6b6b73", 0.5],
     sheen: 0.1,
@@ -125,7 +114,6 @@ function iconSvg(look, size) {
     <clipPath id="clip"><path d="${squircle}"/></clipPath>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${look.bg[0]}"/><stop offset="1" stop-color="${look.bg[1]}"/></linearGradient>
     <linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${look.top[0]}"/><stop offset="1" stop-color="${look.top[1]}"/></linearGradient>
-    <linearGradient id="bottom" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${look.bottom[0]}"/><stop offset="1" stop-color="${look.bottom[1]}"/></linearGradient>
     <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${look.sheen}"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.12"/></linearGradient>
     <radialGradient id="glow"><stop offset="0" stop-color="#fff" stop-opacity="0.35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${look.rim}"/><stop offset="0.35" stop-color="#fff" stop-opacity="0.05"/><stop offset="1" stop-color="#fff" stop-opacity="${look.rim * 0.35}"/></linearGradient>
@@ -135,8 +123,7 @@ function iconSvg(look, size) {
     <rect width="1024" height="1024" fill="url(#bg)"/>
     ${frost}
     <rect width="1024" height="1024" fill="url(#sheen)"/>
-    <path d="${topPath}" fill="url(#top)" filter="url(#glass)"/>
-    <path d="${bottomPath}" fill="url(#bottom)" filter="url(#glass)"/>
+    <path d="${markD}" fill="url(#top)" filter="url(#glass)"/>
     <path d="${squircle}" fill="none" stroke="url(#rim)" stroke-width="6" transform="translate(512 512) scale(0.994) translate(-512 -512)"/>
   </g>
 </svg>`;
