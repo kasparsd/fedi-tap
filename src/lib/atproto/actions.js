@@ -1,7 +1,7 @@
 import { readJson } from "../http.js";
 import { Problem, uncertain } from "../problem.js";
 import { cleanText, shortDate } from "../text.js";
-import { APPVIEW } from "./config.js";
+import { APPVIEW, CLIENT_HOSTS } from "./config.js";
 import { parseAtLink } from "./link.js";
 import { previewPage } from "./page.js";
 import { previewAtLink, profileOf } from "./read.js";
@@ -187,9 +187,13 @@ export async function listOutbox(_account, target, _renew, cursor) {
       detail: `HTTP ${response.status}`,
     });
   }
+  // A link of the web client this page reads, so that opening an item from the list works.
+  const [host] = CLIENT_HOSTS;
   const items = body.feed
+    // The feed also holds what the author reposted, which is someone else's.
+    .filter((entry) => !entry.reason)
     .map(({ post }) => ({
-      id: `https://bsky.app/profile/${post?.author?.did}/post/${String(post?.uri).split("/").pop()}`,
+      id: `https://${host}/profile/${post?.author?.did}/post/${String(post?.uri).split("/").pop()}`,
       name: "",
       excerpt: cleanText(post?.record?.text ?? "", 280),
       date: shortDate(post?.record?.createdAt),

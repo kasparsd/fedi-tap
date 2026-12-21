@@ -104,7 +104,7 @@ Every screen starts with the same `header` (a `.row`, no rule below).
 | `.bar` | The foot of the writing box: a button at the start, a quiet count at the end | `<div class="bar"><button>Add images</button><p class="quiet">0 of 500</p></div>` |
 | `.options` | The options under the writing box, one `.setting` to a row | `<div class="options"><div class="setting">…</div></div>` |
 | `.setting` | A label and its select, the select at the trailing end, or on the next line where it doesn't fit | `<div class="setting"><label for="v">Visibility</label><select id="v">…</select></div>` |
-| `.post` | The post or profile being acted on, kept with the link field above it | `<article class="post"><h2>Name</h2><p class="quiet">@handle</p><p>Text</p><footer class="row quiet">…</footer></article>` |
+| `.post` | The post or profile being acted on, kept with the link field above it | `<article class="post"><h2>Name</h2><p class="quiet"><span>@handle</span><span>Date · <a>View on …</a></span></p><p>Text</p></article>` |
 | `.settings` | The header’s Settings button: an icon, no fill, with an optional `.badge` | `<button class="settings"><svg>…</svg><span class="badge">!</span></button>` |
 | `.lane` | One account’s row of actions under the loaded post; `.lane-name` is its avatar and name (shown only with several accounts) | `<section class="lane" data-lane="…"><h3 class="lane-name">…</h3><fieldset data-controls>…</fieldset></section>` |
 | `.avatar` | A round photo or initials (`.c0`–`.c7`); `.more` is "+N", `.reconnect` adds the "!" badge | `<span class="avatar c0" aria-hidden="true">A<img src alt=""></span>` |

@@ -191,4 +191,12 @@ test.describe("atproto", () => {
       await expect(problem(page, "lookup")).toBeVisible();
     });
   }
+
+  test("more from the author lists their posts, and one opens", async ({ page }) => {
+    await signInWithHandle(page, "@bob.test");
+    await openLink(page, "/profile/alice.test");
+    await page.getByText("More from @alice.test").click();
+    await page.getByRole("button", { name: "Open: Hello from the mock Bluesky." }).click();
+    await expect(page.locator("#target-excerpt")).toHaveText("Hello from the mock Bluesky.");
+  });
 });

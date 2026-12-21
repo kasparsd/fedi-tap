@@ -815,7 +815,7 @@ button.settings > svg:first-child {
 }
 
 /* Post: the thing being acted on, a plain block with no box or rule of its own.
-   <article class="post"><h2>Name</h2><p class="quiet">@handle</p><p>Text</p><footer class="row quiet">...</footer></article> */
+   <article class="post"><h2>Name</h2><p class="quiet"><span>@handle</span><span>Date · <a>View on …</a></span></p><p>Text</p></article> */
 /* Sections of the page are set apart by space, not rules: the header from the content and the Shortcut
    card from what is above it. The link field and the post it opens are one group and keep the normal gap. */
 main > :is(header + *, #shortcut-card) {
@@ -1046,11 +1046,6 @@ dialog.sheet {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
-}
-.mention-mark {
-  inline-size: var(--icon);
-  font-weight: 700;
-  text-align: center;
 }
 .images + .bar {
   border-block-start: var(--rule);

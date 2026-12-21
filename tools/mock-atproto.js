@@ -344,6 +344,16 @@ export async function atproto(req, res, url, { send, origin, readBody, readBytes
     return send(res, 200, { actors }) ?? true;
   }
 
+  if (path === "/xrpc/app.bsky.feed.getAuthorFeed") {
+    const actor = url.searchParams.get("actor");
+    const feed = Object.entries(POSTS)
+      .filter(([, post]) => byActor(post.author)?.[1].did === byActor(actor)?.[1].did)
+      .map(([uri, { author, text, createdAt }]) => ({
+        post: { uri, author: profileView(byActor(author)), record: { text, createdAt } },
+      }));
+    return send(res, 200, { feed }) ?? true;
+  }
+
   if (path === "/xrpc/app.bsky.feed.getPosts") {
     const posts = url.searchParams
       .getAll("uris")

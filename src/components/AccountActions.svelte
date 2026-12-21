@@ -8,6 +8,7 @@
   import { app, elsewhereOnly, laneOf, openReply, retryLane } from "../state.svelte.js";
   import AccountName from "./AccountName.svelte";
   import ActionButton from "./ActionButton.svelte";
+  import ActionIcon from "./ActionIcon.svelte";
   import Avatar from "./Avatar.svelte";
   import Composer from "./Composer.svelte";
   import ReauthCard from "./ReauthCard.svelte";
@@ -75,7 +76,7 @@
           aria-controls={app.replyFor === account.actor ? "reply-form" : undefined}
           disabled={app.busy}
           onclick={() => openReply(account.actor)}
-        ><span class="mention-mark" aria-hidden="true">@</span>Mention {object.mention}</button>
+        ><ActionIcon name="mention" />Mention {object.mention}</button>
       {/if}
     </div>
     {#if replyUnknown}

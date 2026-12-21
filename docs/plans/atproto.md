@@ -34,7 +34,7 @@ Goal: open a Bluesky post or profile and like, repost, reply, follow or write a 
 - [ ] Image `aspectRatio`, `app.bsky.embed.external` link cards, threadgates and postgates, and a post of several parts for text over 300 graphemes
 - [ ] Check posting against real Bluesky (owner): facets, blob limits and the reply refs are tried only against the mock
 - [ ] Bookmarks (`app.bsky.bookmark.createBookmark`), once the lexicon is stable
-- [ ] `outbox`: `app.bsky.feed.getAuthorFeed`
+- [x] `outbox`: `app.bsky.feed.getAuthorFeed`, without reposts (tried against the mock only)
 - [x] Mock server: the public AppView, record reads and an ATmosphere-style WordPress post (`tools/mock-atproto.js`); the e2e tests reach it through `VITE_ATPROTO_APPVIEW` and `VITE_ATPROTO_CLIENT_HOSTS`
 - [x] The matrix of addresses (ActivityPub or atproto head tags, both, neither, a document with no Bluesky post, a front page, content negotiation, no CORS) as pages of the mock (`tools/mock-site.js`) and tests; `rel="alternate"` read for ActivityPub too
 - [ ] Check blog posts against a real ATmosphere site (owner): the head tags, the document's `bskyPostRef` and CORS on the page. A page read is blocked by a site that doesn't allow this page to read it, as an ActivityPub link is

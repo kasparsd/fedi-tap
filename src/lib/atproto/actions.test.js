@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Problem } from "../problem.js";
-import { compose } from "./actions.js";
+import { compose, listOutbox } from "./actions.js";
 
 const sent = [];
 let answer;
@@ -123,5 +123,29 @@ describe("compose", () => {
     const failure = await compose(account, { text: "Hi" }, vi.fn()).catch((error) => error);
     expect(failure.ambiguous).toBeFalsy();
     expect(failure.detail).toContain("HTTP 400: InvalidRequest");
+  });
+});
+
+describe("listOutbox", () => {
+  it("lists the author's own posts, not what they reposted", async () => {
+    const post = (rkey, text) => ({
+      uri: `at://did:plc:me/app.bsky.feed.post/${rkey}`,
+      author: { did: "did:plc:me" },
+      record: { text },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          feed: [
+            { post: post("a", "Mine") },
+            { post: post("b", "Theirs"), reason: { $type: "repost" } },
+          ],
+        }),
+      ),
+    );
+    const { items } = await listOutbox(account, { outbox: "did:plc:me" });
+    expect(items.map((item) => item.excerpt)).toEqual(["Mine"]);
+    expect(items[0].id).toBe("https://bsky.app/profile/did:plc:me/post/a");
   });
 });

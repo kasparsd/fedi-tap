@@ -212,7 +212,7 @@
           aria-describedby={mentionHint ? `${mode}-mention-note` : undefined}
           onclick={() => onComposeInput(mode, toggleMention(draft.text, mention))}
         >
-          <span class="mention-mark" aria-hidden="true">@</span>Mention
+          <ActionIcon name="mention" />Mention
         </button>
       {/if}
     </div>
