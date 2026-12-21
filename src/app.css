@@ -1403,10 +1403,6 @@ section:empty {
   gap: var(--space-1);
   margin: 0;
 }
-.suggesting {
-  display: grid;
-  gap: var(--space-1);
-}
 .handle-swap + .handle-swap {
   margin-block-start: var(--space-1);
 }

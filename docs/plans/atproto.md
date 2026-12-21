@@ -35,7 +35,7 @@ Goal: open a Bluesky post or profile and like, repost, reply, follow or write a 
 - [x] Sign-in, like and repost work against real Bluesky (owner, 2026-12-21)
 - [x] A `bsky.app` link that a Fediverse server fails to load reads as another network's, without a retry (`addressNetwork`, and `unloaded` on the problem)
 - [x] A post with no text shows the title of the link it shares
-- [x] People are suggested while a mention is typed for a Bluesky account (`typeahead`, `MentionField.svelte`); Mastodon keeps Find only, as its search resolves over WebFinger
+- [x] People are suggested while a mention is typed for a Bluesky account (`typeahead`, a `datalist` as on the server field, `MentionField.svelte`); Mastodon keeps Find only, as its search resolves over WebFinger
 - [ ] Check posting against real Bluesky (owner): facets, blob limits and the reply refs are tried only against the mock
 - [ ] Bookmarks (`app.bsky.bookmark.createBookmark`), once the lexicon is stable
 - [x] `outbox`: `app.bsky.feed.getAuthorFeed`, without reposts (tried against the mock only)

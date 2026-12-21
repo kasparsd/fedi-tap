@@ -71,10 +71,11 @@ test.describe("post to several accounts", () => {
     await page.locator("#post-text").fill("Thanks @dana@social.example!");
     const field = bluesky.getByLabel("Mention @dana@social.example as");
     await field.pressSequentially("@bo");
-    await bluesky.locator('.suggestions [data-handle="@bob.test"]').click();
+    // The browser draws a datalist's choices itself, so the test reads them and types the one picked.
+    const id = await field.getAttribute("list");
+    await expect(page.locator(`datalist[id="${id}"] option[value="@bob.test"]`)).toHaveCount(1);
+    await field.fill("@bob.test");
     await expect(box(page, "alice.test")).toHaveValue("Thanks @bob.test!");
-    await expect(field).toBeFocused();
-    await expect(bluesky.locator(".suggestions")).toHaveCount(0);
   });
 
   test("an account can customize its words, pull the shared ones back, and keep in sync", async ({
