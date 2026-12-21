@@ -14,6 +14,7 @@ export const activitypub = {
     hasClientApi(actor) || (Boolean(serverOnly) && (await advertisesActivityPubApi(id.origin))),
   /** Any HTTPS link: ActivityPub objects live at their own server's addresses. Register after the others. */
   claims: (href) => httpsUrl(href) !== null,
+  catchAll: true,
   preview: previewLinked,
   resolve: resolveTarget,
   outbox: listOutbox,

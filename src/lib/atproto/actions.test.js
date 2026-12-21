@@ -9,7 +9,8 @@ vi.mock("../resize.js", () => ({
   canResize: (file) => file.type !== "image/gif",
   resizeImage: async (file) => new File(["redrawn"], file.name, { type: file.type }),
 }));
-vi.mock("./read.js", () => ({
+vi.mock("./read.js", async (importOriginal) => ({
+  ...(await importOriginal()),
   previewAtLink: vi.fn(),
   profileOf: async (handle) => {
     if (handle === "bob.test") return { did: "did:plc:bob" };

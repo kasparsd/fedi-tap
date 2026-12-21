@@ -140,6 +140,20 @@ test.describe("post to several accounts", () => {
     await expect(bluesky.locator("button[data-action=retry]")).toHaveCount(0);
   });
 
+  test("a Bluesky link the Fediverse server fails to load says so too", async ({ page }) => {
+    // WordPress answers for a web page it can't read with an error that isn't "not found".
+    await page.route("**/proxy", (route) => route.fulfill({ status: 502 }));
+    await page.getByRole("tab", { name: "React" }).click();
+    await openLink(page, "/profile/alice.test");
+    const fediverse = page
+      .locator("fieldset[data-lane]")
+      .filter({ hasText: "app.feditap-e2e.dev" });
+    await expect(fediverse.locator("[data-lane-elsewhere]")).toContainText(
+      "isn’t on the Fediverse",
+    );
+    await expect(fediverse.locator("button[data-action=retry]")).toHaveCount(0);
+  });
+
   test("the posted notice goes once the next post is being written", async ({ page }) => {
     await page.locator("#post-text").fill("Hello");
     await page.click("#post-send");

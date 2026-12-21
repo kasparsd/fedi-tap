@@ -37,7 +37,7 @@ import { linkNotFound } from "./problem.js";
 //                      what discovery read. Only the Fediverse's sign-in asks; atproto signs in through
 //                      its own flow (see signin.js).
 //   claims(href)    -> true when a shared link belongs to this integration by its address alone. The
-//                      registry order decides ties, so a catch-all goes last.
+//                      registry order decides ties, so a catch-all (`catchAll`) goes last.
 //   handleLink(text) -> the profile link of a handle typed in this network's own form, or null. (A
 //                      `@name@server` handle needs no backend: WebFinger turns it into a link.)
 //   preview(href)   -> target; reads a claimed link with no account, for the preview before sign-in and
@@ -58,6 +58,10 @@ export const backendFor = (account) => BACKENDS.find((backend) => backend.type =
 
 /** The network an account is on, or undefined when the saved account has no known type. */
 export const networkOf = (account) => backendFor(account)?.network;
+
+/** The network an address belongs to by itself, or undefined when only the catch-all would take it. */
+export const addressNetwork = (href) =>
+  BACKENDS.find((backend) => !backend.catchAll && backend.claims?.(href))?.network;
 
 /** True when the account's API offers `feature` ("bookmark" or "images"). */
 export const can = (account, feature) => backendFor(account)?.can?.[feature] === true;

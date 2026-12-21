@@ -80,6 +80,10 @@ function accountOf(profile) {
   };
 }
 
+/** What a post says: its text, else the title of the link it shares. */
+export const postText = (record, limit) =>
+  text(record?.text, limit) || text(record?.embed?.external?.title, limit);
+
 /** A thread's root as `{ uri, cid }`, or null when the record names none (or something malformed). */
 const rootOf = (root) =>
   typeof root?.uri === "string" && root.uri.startsWith("at://") && typeof root?.cid === "string"
@@ -129,7 +133,7 @@ export async function previewAtLink(href, signal) {
     isActor: false,
     handle: author.handle,
     name: author.name,
-    excerpt: text(post.record?.text, 600),
+    excerpt: postText(post.record, 600),
     date: shortDate(post.record?.createdAt),
     visibility: "public",
     cid: post.cid,

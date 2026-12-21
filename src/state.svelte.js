@@ -4,6 +4,7 @@
 import { tick } from "svelte";
 import {
   activityKey,
+  addressNetwork,
   backendFor,
   can,
   forgetAccounts,
@@ -248,10 +249,14 @@ export const laneOf = (actor) => app.lanes[actor];
 
 /**
  * Whether an account couldn't open the link only because it lives on another network: its server found
- * nothing, no account of its network did either, and one elsewhere opened it.
+ * nothing (or couldn't load an address that is another network's), no account of its network did better,
+ * and one elsewhere opened it.
  */
 export function elsewhereOnly(account) {
-  if (!app.lanes[account.actor]?.problem?.notFound) return false;
+  const problem = app.lanes[account.actor]?.problem;
+  const owner = addressNetwork(app.resolvedFor);
+  const foreign = owner !== undefined && owner !== networkOf(account);
+  if (!problem?.notFound && !(problem?.unloaded && foreign)) return false;
   const opened = app.accounts.filter((each) => app.lanes[each.actor]?.status === "ready");
   return opened.length > 0 && opened.every((each) => networkOf(each) !== networkOf(account));
 }

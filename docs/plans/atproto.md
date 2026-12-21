@@ -32,6 +32,9 @@ Goal: open a Bluesky post or profile and like, repost, reply, follow or write a 
 - [ ] Check sign-in against real Bluesky (owner): the library, the page's address as `client_id` (the metadata must be served at it) and the CSP are tried only against the mock
 - [x] `compose`: new post and reply (`root` and `parent`), facets for links, mentions and hashtags, images with descriptions through `uploadBlob`, language (`langs`); the counter uses the backend's `count`
 - [ ] Image `aspectRatio`, `app.bsky.embed.external` link cards, threadgates and postgates, and a post of several parts for text over 300 graphemes
+- [x] Sign-in, like and repost work against real Bluesky (owner, 2026-12-21)
+- [x] A `bsky.app` link that a Fediverse server fails to load reads as another network's, without a retry (`addressNetwork`, and `unloaded` on the problem)
+- [x] A post with no text shows the title of the link it shares
 - [ ] Check posting against real Bluesky (owner): facets, blob limits and the reply refs are tried only against the mock
 - [ ] Bookmarks (`app.bsky.bookmark.createBookmark`), once the lexicon is stable
 - [x] `outbox`: `app.bsky.feed.getAuthorFeed`, without reposts (tried against the mock only)

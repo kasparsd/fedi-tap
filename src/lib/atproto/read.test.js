@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { previewAtLink } from "./read.js";
+import { postText, previewAtLink } from "./read.js";
 
 const did = "did:plc:z72i7hdynmk6r22z27h6tvur";
 const rkey = "3l6oveex3ii2l";
@@ -113,5 +113,14 @@ describe("previewAtLink", () => {
     await expect(previewAtLink("https://example.com/")).rejects.toMatchObject({
       title: "Not a Bluesky link",
     });
+  });
+});
+
+describe("postText", () => {
+  it("falls back to the title of the shared link", () => {
+    const embed = { external: { title: "A headline" } };
+    expect(postText({ text: "", embed }, 600)).toBe("A headline");
+    expect(postText({ text: "Words", embed }, 600)).toBe("Words");
+    expect(postText(undefined, 600)).toBe("");
   });
 });

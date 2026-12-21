@@ -30,6 +30,7 @@ export async function resolve(account, url, renew) {
   const response = await call(account, `/api/v2/search?${query}`, {}, renew);
   if (!response.ok) {
     throw new Problem("Couldn’t open this link", "Your server couldn’t load it.", {
+      unloaded: true,
       steps:
         "Try again in a moment. If it keeps happening, the post may not be available to your server.",
       detail: `HTTP ${response.status}`,
