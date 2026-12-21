@@ -27,9 +27,9 @@ People with a Fediverse account (Mastodon and the other Mastodon-API servers, Wo
 
 ### Decisions
 
-- **One-time price, open source.** Paid upfront on the App Store, US$8.99 (the price point nearest the US$9 target; US$9.99 is the alternative), as one **universal purchase** for iPhone, iPad and Mac, with Family Sharing. No in-app purchases, subscriptions, ads or tracking; the privacy label is *Data Not Collected*. The source is public in this repository and anyone may build it themselves. The free web app is the trial: the App Store page and the web app link to each other. Paid upfront needs no StoreKit code and no unlock state, which keeps the app honest and small.
+- **One-time price, open source.** Paid upfront on the App Store, US$9, as one **universal purchase** for iPhone, iPad and Mac, with Family Sharing. No in-app purchases, subscriptions, ads or tracking; the privacy label is *Data Not Collected*. The source is public in this repository and anyone may build it themselves. The free web app is the trial: the App Store page and the web app link to each other. Paid upfront needs no StoreKit code and no unlock state, which keeps the app honest and small.
 - **Minimum OS 26** (iOS, iPadOS and macOS 26), so the app uses Liquid Glass, the current SwiftUI and App Intents without fallbacks. Greenfield, per `AGENTS.md`.
-- **Tokens stay on the device; the account list syncs.** Tokens are in the Keychain (`kSecAttrAccessibleAfterFirstUnlock`, an access group shared with the extensions), never synced, because ActivityPub refresh tokens rotate and two devices would invalidate each other. The list of accounts (handle, server, avatar URL, server kind) syncs through iCloud (`NSUbiquitousKeyValueStore`), so a new device shows every account with one-tap **Connect on this iPad**. Turning sync off is a setting.
+- **Tokens stay on the device; the account list syncs.** Tokens are in the Keychain (`kSecAttrAccessibleAfterFirstUnlock`, an access group shared with the extensions), never synced, because ActivityPub refresh tokens rotate and two devices would invalidate each other. The list of accounts (handle, server, avatar URL, server kind) syncs through iCloud (`NSUbiquitousKeyValueStore`), so a new device shows every account with one-tap **Connect on this iPad**. Sync is on by default; turning it off is a setting.
 - **The Share extension does the work.** It loads the link, shows the post and acts on it, including Reply and Write a post with images. The app is for sign-in, settings, writing at length and history.
 - **Sign-in happens in the app.** Share extensions can't present `ASWebAuthenticationSession` reliably, so a signed-out extension shows the shared link with **Open FediTap to connect**, and the app returns to the same link after sign-in. To verify on device: whether the extension can open the containing app on iOS 26 (it can on macOS); if not, the extension says *Open FediTap from your Home Screen*.
 - **Feature parity target is today's web app**: Like, Repost, Bookmark (Mastodon API), Reply, Follow, Mention, Write a post with up to four images and descriptions, visibility, language, several accounts, recent posts of a profile, server links, Undo, drafts that survive. Anything new beyond the native list above is out of scope for 1.0.
@@ -104,12 +104,22 @@ With the Share sheet, photos and several accounts, FediTap edges toward a Buffer
 - **Scheduling is later, and only where the server does it.** There is no FediTap backend and iOS can't promise to wake an app at a set time, so the app will never hold a queue of its own. Mastodon-API servers keep scheduled posts themselves (`scheduled_at`); a later version may offer Schedule for those accounts and list what is scheduled on the server. It is not in 1.0, and the mocks mark it as later.
 - **The app's structure doesn't change for it.** No accounts-per-column layout, no queue tab. The app keeps Open a link and Post (tabs on iPhone, a sidebar on iPad and Mac), with Accounts and Settings, plus a short **Recent** list of what you posted and did from this device, so the results above have somewhere to live after the sheet closes.
 
-### Open questions for the owner
+### Decided while building the mocks
 
-- Price point: US$8.99 or US$9.99.
-- The repository has no license file yet; open-sourcing a paid app needs one (MIT or Apache-2.0 for maximum reuse, GPL-3.0 or MPL-2.0 to keep forks open). Apple's terms are compatible with MIT, Apache and MPL; GPL apps on the App Store are contested.
-- App Store name: "FediTap" (the `⁂tap` mark stays the icon and in-app wordmark, since the name must be searchable).
-- Whether iCloud account-list sync is on by default (proposed: on).
+- **Image descriptions are asked for, not required.** Post stays enabled without them; each image without one shows "Add a description" and the composer says why once.
+- **Posting to an account that can't take images sends the text only**, and its result says "Posted without images". The warning under the From row offers to remove that account first.
+- **Character counting follows each server's rules**: on Mastodon-API servers a link counts as 23 characters and a mention counts only its user name, as Mastodon does; elsewhere every character counts.
+- **A shared selection is posted as a quote in text** (the selection in quotation marks, then the link). Native quote posts are a later composer follow-up, as in the web app's roadmap.
+- **No notifications in 1.0.** A post left in the outbox is finished on the next launch and listed in Recent. Asking for notification permission just for that isn't worth it.
+- **Shortcuts actions ship in 1.0** (they are cheap with App Intents) but are not part of onboarding. Handoff of a draft ships if it stays a small `NSUserActivity`; it is cut first if time is short.
+- **To verify on device:** whether the iOS Share extension can open the app; how Safari on iPhone and iPad shows an extension's per-tab icon; whether a content script can take over `web+` link clicks in Safari (it has no `registerProtocolHandler`).
+
+### Owner decisions (2026-12-21)
+
+- **Price: US$9**, the one-time universal purchase. App Store Connect offers round price points alongside the .99 ones; if US$9.00 isn't offered for the US storefront, use US$8.99. Other storefronts follow Apple's automatic equalisation.
+- **License: MIT**, in `LICENSE` at the repository root, covering the web app and the native apps.
+- **iCloud sync of the account list is on by default**, with a setting to turn it off.
+- **App Store name: FediTap.** The mark is the connected five-armed ⁂ from `tools/icons/`.
 
 ## User flows
 
