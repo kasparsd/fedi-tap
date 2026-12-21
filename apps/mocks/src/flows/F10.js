@@ -25,7 +25,7 @@ export default {
       next: "Tap Connect in FediTap in the card",
       advanceWhen: (w) => w.ui.host === "feditap",
       notes: [
-        "UX: The account’s own card says “Session ended” with one button, Connect in FediTap, and its avatar carries a badge; the post stays visible above it (nothing about the link was lost) and your other accounts’ cards keep working (F8). No half-sent state: what you started is kept.",
+        "UX: The account’s own card ends in one card notice, “Your session ended.” with a Connect in FediTap action (red symbol: the person has to act), and its avatar carries a badge; the post stays visible above it (nothing about the link was lost) and your other accounts’ cards keep working (F8). No half-sent state: what you started is kept.",
         "UX: The only way forward is in the app: connecting never happens in an extension.",
         "SwiftUI: `FediTapKit` returns `.sessionEnded(account)`; the extension writes `{url, action}` to the app group, then offers the open-app path (F3 notes).",
       ],

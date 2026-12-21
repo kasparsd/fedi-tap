@@ -38,7 +38,7 @@ export default {
       },
       next: "Scroll down to the Bluesky card",
       notes: [
-        "UX: A fourth account, on another network, is one more card. The post is a Mastodon post, so the Bluesky card says “Not on Bluesky.” with the reason and Post Link, and has no Like to press. The other cards are unchanged. The full Bluesky flow is F17.",
+        "UX: A fourth account, on another network, is not a card when it can’t act on the link. The post is a Mastodon post, so the Bluesky account is one compact row in an “Other Accounts” section after the cards, with the reason once in the section footer and Post Link once, and nothing to press for Like. The cards above are unchanged. The full Bluesky flow is F17.",
         "UX: Each card names its service after the handle for non-Mastodon accounts (“@mira.pds.example · Bluesky”, “blog.example · WordPress”), so different buttons per card are explained.",
         "SwiftUI: the card asks its account’s backend to resolve the link (`backend(for: account).resolve(link)`) and renders `.unavailable` for a link that backend doesn’t claim; no `if account.network == …` in the view.",
         "Mac: the Post menu’s shortcuts (⌘L Like, ⇧⌘R Repost, ⌘R Reply…) act on the focused account card, which is the top one (the most recently used account) until another is focused; the Account menu’s ⌘1…⌘4 move focus between the cards. The menu items disable themselves when that card’s account can’t do the action (Bookmark on Bluesky).",
@@ -53,7 +53,7 @@ export default {
       },
       next: "(wait: each card finishes by itself)",
       notes: [
-        "UX: Each card resolves the post through its own server, so cards load one by one: a skeleton with “Looking up on blog.example…” in the cards still waiting, the buttons in the card that has answered. The post card shows as soon as the public fetch or any lookup succeeds, so the sheet never waits for the slowest server.",
+        "UX: Each card resolves the post through its own server, so cards load one by one: a skeleton and a card notice, “Looking up on blog.example…”, in the cards still waiting, the buttons in the card that has answered. The post card shows as soon as the public fetch or any lookup succeeds, so the sheet never waits for the slowest server.",
         "SwiftUI: `.task(id: account.id)` per card (cancelled when the sheet closes); the skeleton is the real layout with `.redacted(reason: .placeholder)`, so nothing jumps when the answer arrives.",
         "Risk: Three servers answer at three speeds; a card that takes over 15 seconds becomes “Couldn’t reach …” with Retry (below).",
       ],

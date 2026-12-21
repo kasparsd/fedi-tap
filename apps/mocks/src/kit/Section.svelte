@@ -1,19 +1,26 @@
 <script>
   // SwiftUI: Section(header:footer:) inside List { } with .listStyle(.insetGrouped).
-  /** @type {{ header?: string, footer?: string, children?: import('svelte').Snippet, footerContent?: import('svelte').Snippet, label?: string }} */
-  let { header = "", footer = "", children, footerContent, label = "" } = $props();
+  // The footer is the SectionFooter notice (about the whole section / composer); `error` adds a first red line.
+  import SectionFooter from "./SectionFooter.svelte";
+  /** @type {{ header?: string, footer?: string|string[], error?: string, flush?: boolean, children?: import('svelte').Snippet, footerContent?: import('svelte').Snippet, label?: string }} */
+  let { header = "", footer = "", error = "", flush = false, children, footerContent, label = "" } = $props();
+  const lines = $derived((Array.isArray(footer) ? footer : [footer]).filter(Boolean));
 </script>
 
-<section class="section" aria-label={label || header || undefined}>
+<section class="section" class:flush aria-label={label || header || undefined}>
   {#if header}<h2 class="header">{header}</h2>{/if}
   <div class="group">{@render children?.()}</div>
-  {#if footer}<p class="footer">{footer}</p>{/if}
-  {#if footerContent}<div class="footer">{@render footerContent()}</div>{/if}
+  {#if error}<SectionFooter error lines={[error]} />{/if}
+  <SectionFooter {lines} />
+  {#if footerContent}<SectionFooter>{@render footerContent()}</SectionFooter>{/if}
 </section>
 
 <style>
   .section {
-    margin: 0 0 1.6em;
+    margin: 0 0 var(--section-gap);
+  }
+  .section.flush {
+    margin-bottom: 0;
   }
   .header {
     margin: 0 0 0.45em;
@@ -49,16 +56,7 @@
     font-size: 0.92em;
     padding: 0 calc(var(--inset) + 0.3em);
   }
-  :global([data-idiom="mac"]) .footer {
-    padding: 0 calc(var(--inset) + 0.3em);
-  }
   :global([data-idiom="mac"]) .group {
     box-shadow: 0 0 0 0.5px var(--sep);
-  }
-  .footer {
-    margin: 0.5em 0 0;
-    padding: 0 calc(var(--inset) + 0.9em);
-    font-size: 0.82em;
-    color: var(--label2);
   }
 </style>

@@ -113,6 +113,7 @@
   --control-radius: 2em;
   --row-h: 2.6em;
   --inset: 1.25em;
+  --section-gap: 1.3em; /* between cards, sections and footers' next section: the one spacing value */
 }
 [data-idiom="mac"] {
   font-size: calc(13px * var(--dt, 1));
@@ -120,6 +121,7 @@
   --control-radius: 0.5em;
   --row-h: 2.1em;
   --inset: 1em;
+  --section-gap: 1.1em;
   --radius-card: 0.7em;
   --radius-sheet: 0.9em;
 }

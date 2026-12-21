@@ -1,6 +1,7 @@
 <script>
   // The post being reacted to: author, text, image thumbnails, time and server. Shown first, then one action card per
-  // account (Follow lives in those cards, as the author's state differs per account).
+  // account (Follow lives in those cards, as the author's state differs per account). How the post was found ("Found on this
+  // page.") is the SectionFooter under the card, not a line inside it.
   // SwiftUI: a VStack in a grouped Section/GroupBox; remote text is plain Text (never rendered as HTML). The author row is a
   // Button (or Link) that opens the app on the account: it states where it goes with the trailing arrow.up.forward.app
   // symbol, with no confirmation alert (opening an app destroys nothing).
@@ -37,7 +38,7 @@
     </div>
   {/if}
   <footer>
-    <span class="meta">{a.server} · Public{#if w.sourceLine(target.id)}<br /><span class="src"><Icon name="checkmark.seal" size="0.95em" /> {w.sourceLine(target.id)}</span>{/if}</span>
+    <span class="meta">{a.server} · Public</span>
   </footer>
 </article>
 
@@ -68,9 +69,6 @@
     font: inherit;
     color: inherit;
     text-align: left;
-  }
-  .src {
-    color: var(--label2);
   }
   .go {
     color: var(--label3);

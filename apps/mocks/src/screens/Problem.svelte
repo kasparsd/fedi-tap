@@ -20,7 +20,7 @@
       <Button variant="bordered" icon="arrow.clockwise" onclick={() => w.loadShared()}>Try again</Button>
     </ContentUnavailable>
   {:else if kind === "refused"}
-    <ContentUnavailable icon="exclamationmark.triangle" tone="warn" title="{host} didn’t answer" description="The server may be down or may not allow this link. Nothing was sent.">
+    <ContentUnavailable icon="exclamationmark.triangle" title="{host} didn’t answer" description="The server may be down or may not allow this link. Nothing was sent.">
       <Button variant="bordered" icon="arrow.clockwise" onclick={() => w.loadShared()}>Try again</Button>
       <Button variant="plain" onclick={onwrite}>Write a Post with This Link</Button>
     </ContentUnavailable>
@@ -33,11 +33,11 @@
       <Button variant="borderedProminent" icon="square.and.pencil" onclick={onwrite}>Write a Post with This Link</Button>
     </ContentUnavailable>
   {:else if kind === "unsupported"}
-    <ContentUnavailable icon="exclamationmark.triangle" tone="warn" title="This server isn’t supported" description="{host} doesn’t offer a way for apps to act on its posts.">
+    <ContentUnavailable icon="exclamationmark.triangle" title="This server isn’t supported" description="{host} doesn’t offer a way for apps to act on its posts.">
       <Button variant="plain" onclick={onwrite}>Write a Post with This Link</Button>
     </ContentUnavailable>
   {:else}
-    <ContentUnavailable icon="lock" tone="warn" title="Your session ended" description="{w.full(w.active)} was signed out on this device. FediTap keeps {w.pending ? `your ${w.pending.kind}` : 'what you started'} ready; after you reconnect, tap it to send.">
+    <ContentUnavailable icon="lock" title="Your session ended" description="{w.full(w.active)} was signed out on this device. FediTap keeps {w.pending ? `your ${w.pending.kind}` : 'what you started'} ready; after you reconnect, tap it to send.">
       <Button variant="borderedProminent" onclick={reconnect}>{where === "ext" ? "Connect in FediTap" : "Reconnect"}</Button>
     </ContentUnavailable>
   {/if}

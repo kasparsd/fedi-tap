@@ -2,9 +2,12 @@
   // What a shared link shows once loaded: the post (or profile) first, then one action card per connected account, each
   // resolving the link through its own server. The post shows as soon as the public fetch or any account's lookup
   // succeeds; cards load, fail and reconnect independently. Used by the Share extension and by the app's Open tab.
+  // Notices by scope: how the link was found is a SectionFooter under the post card; each account's own trouble is a
+  // CardNotice in its card; accounts that can't act on this link are one "Other Accounts" section; nothing to show at all
+  // is a ContentUnavailableView (Problem). Everything is separated by the one --section-gap.
   import { useWorld } from "../devices/context.js";
-  import Icon from "../kit/Icon.svelte";
   import Progress from "../kit/Progress.svelte";
+  import SectionFooter from "../kit/SectionFooter.svelte";
   import AccountCards from "./AccountCards.svelte";
   import LinkCard from "./LinkCard.svelte";
   import PostCard from "./PostCard.svelte";
@@ -30,26 +33,31 @@
     <AccountCards targetId={t.id} {where} {onreply} onwrite={(id) => w.openWrite(where, id)} />
   {/snippet}
   {#if known && t.kind === "profile"}
-    <ProfileCard target={t} {cards} />
+    <div class="stack"><ProfileCard target={t} {cards} />{#if !loading && !problem}<StatusLine />{/if}</div>
   {:else}
-    {#if known && t.page}
-      <div class="linkbox">
-        <LinkCard target={t} />
-        <p class="names"><Icon name="checkmark.seal" size="0.95em" /> This page names {w.pageNames(t.id)}.</p>
-      </div>
-      <div class="gap"></div>
-    {:else if known}
-      <PostCard target={t} />
-      <div class="gap"></div>
-    {:else if states.includes("loading")}
-      <div class="loading"><Progress label="Loading post…" /></div>
-    {/if}
-    {@render cards()}
+    <div class="stack">
+      {#if known && t.page}
+        <div>
+          <div class="linkbox"><LinkCard target={t} /></div>
+          <SectionFooter lines={[`This page names ${w.pageNames(t.id)}. Each account acts on its own.`]} />
+        </div>
+      {:else if known}
+        <div>
+          <PostCard target={t} />
+          <SectionFooter lines={w.sourceLine(t.id) ? [`${w.sourceLine(t.id)}.`] : []} />
+        </div>
+      {:else if states.includes("loading")}
+        <div class="loading"><Progress label="Loading post…" /></div>
+      {/if}
+      {@render cards()}
+      {#if !loading && !problem}<StatusLine />{/if}
+    </div>
   {/if}
 {:else if t}
-  <div class="linkbox"><LinkCard target={t} /></div>
+  <div class="stack"><div class="linkbox"><LinkCard target={t} /></div><StatusLine /></div>
+{:else}
+  <StatusLine />
 {/if}
-{#if !loading && !problem}<StatusLine />{/if}
 
 <style>
   .loading {
@@ -57,14 +65,10 @@
     place-items: center;
     padding: 3em 0 2em;
   }
-  .gap {
-    height: 0.9em;
-  }
-  .names {
-    margin: 0;
-    padding: 0 1em 0.9em 4.2em;
-    font-size: 0.82em;
-    color: var(--label2);
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--section-gap);
   }
   .linkbox {
     margin: 0 var(--inset);

@@ -4,11 +4,10 @@
   // Continue trailing and prominent).
   // SwiftUI: Form { Section { TextField("Server or handle", text:) .keyboardType(.URL) .textContentType(.URL)
   // .textInputAutocapitalization(.never) .autocorrectionDisabled() .submitLabel(.go) } Section("Suggestions") { Button … } }
-  // and ASWebAuthenticationSession for the consent step. Errors name the problem and the next step.
+  // and ASWebAuthenticationSession for the consent step. Errors name the problem and the next step, as the red first line of the section footer (SectionFooter).
   import { useWorld } from "../devices/context.js";
   import { SERVERS } from "../model/fixtures.js";
   import Button from "../kit/Button.svelte";
-  import Icon from "../kit/Icon.svelte";
   import List from "../kit/List.svelte";
   import NavigationBar from "../kit/NavigationBar.svelte";
   import Row from "../kit/Row.svelte";
@@ -38,7 +37,7 @@
     </NavigationBar>
   {/if}
   <List label="Connect">
-    <Section footer="Enter a server like social.example, a handle like @you@social.example or you.bsky.social, or a did:. FediTap signs you in on your account’s own page. It never sees your password.">
+    <Section error={err ? messages[err.kind](err.host) : ""} footer="Enter a server like social.example, a handle like @you@social.example or you.bsky.social, or a did:. FediTap signs you in on your account’s own page. It never sees your password.">
       <div class="field">
         <TextField
           plain
@@ -47,15 +46,12 @@
           placeholder="Server or handle"
           inputmode="url"
           invalid={!!err}
-          describedby={err ? "connect-err" : undefined}
+          
           bind:value={w.ui.connectField}
           onsubmit={go}
         />
       </div>
     </Section>
-    {#if err}
-      <p id="connect-err" class="err" role="alert"><Icon name="exclamationmark.triangle" /> {messages[err.kind](err.host)}</p>
-    {/if}
     <Section header="Suggestions">
       {#each matches as s}
         <Row title={s.host} subtitle={s.software} onclick={() => { w.ui.connectField = s.host; w.beginConnect(s.host); }} />
@@ -85,12 +81,6 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-  }
-  .err {
-    margin: -0.8em var(--inset) 1.4em;
-    padding: 0 0.9em;
-    font-size: var(--t-footnote, 0.82em);
-    color: var(--red);
   }
   .go {
     display: flex;

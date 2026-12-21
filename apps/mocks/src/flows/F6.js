@@ -151,7 +151,7 @@ export default {
       },
       next: "(the first four are attached)",
       notes: [
-        "UX: Never fail silently: the notice says how many were attached and why. The person can still remove one.",
+        "UX: Never fail silently: the footer under the pictures says how many were attached and why. The person can still remove one.",
         "Q: Offer “Make a thread with the rest”? Out of scope for 1.0.",
       ],
     },

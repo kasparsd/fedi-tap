@@ -13,6 +13,7 @@
   const a = $derived(/** @type {import('../model/fixtures.js').Author} */ (target.author));
 </script>
 
+<div class="profile">
 <div class="prof">
   <Avatar name={a.name} hue={a.hue} size="4.4em" />
   <h2>{a.name}</h2>
@@ -21,15 +22,16 @@
 </div>
 {@render cards?.()}
 {#if !compact}
-<Section header="Recent posts">
+<Section header="Recent posts" footer={w.ui.share === "ext" ? "The card shows the latest few posts. Browse them in the app." : ""}>
   {#each target.recent ?? [] as p}
     <div class="post"><p>{p.text}</p><time>{p.time}</time></div>
   {/each}
   {#if w.ui.share === "ext"}
-    <Row title="Open in FediTap" subtitle="The card shows the latest few posts. Browse them in the app." icon="arrow.up.forward.app" tint onclick={() => w.openInApp(target.id)} />
+    <Row title="Open in FediTap" icon="arrow.up.forward.app" tint onclick={() => w.openInApp(target.id)} />
   {/if}
 </Section>
 {/if}
+</div>
 
 <style>
   .prof {
@@ -38,7 +40,7 @@
     align-items: center;
     text-align: center;
     gap: 0.35em;
-    padding: 0.4em var(--inset) 1.4em;
+    padding: 0.4em var(--inset) 0;
   }
   h2 {
     margin: 0.3em 0 0;
@@ -53,8 +55,10 @@
     margin: 0.4em 0;
     max-width: 24em;
   }
-  .prof + :global(.cards) {
-    margin-bottom: 1.6em;
+  .profile {
+    display: flex;
+    flex-direction: column;
+    gap: var(--section-gap);
   }
   .post {
     padding: 0.7em 1em;

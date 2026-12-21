@@ -6,6 +6,10 @@
   // headline and the toolbar badge, with a text alternative. One group of rows per connected account (no account picker): each
   // shows that account's own state, and loads, fails or says "Session ended" on its own. Requests go to the native handler in the app bundle
   // (`SafariWebExtensionHandler`, native messaging), which reads the shared Keychain; tokens never enter this JavaScript.
+  // Notices follow the same four scopes as the native cards, drawn in HTML: an account's own trouble is a notice row at the
+  // bottom of its group (divider, symbol, one footnote sentence, one plain action), accounts that can't act on the link are
+  // one "Other Accounts" group with the reason once in a footer and Post Link once, how the page was found is a footer under the
+  // card, and nothing to show at all is a centred symbol, title, sentence and one action.
   // Credit: the resolution states follow FediFox (github.com/pfefferle/fedifox) and the ActivityPub HTML discovery link
   // (`<link rel="alternate" type="application/activity+json">`).
   import { useWorld } from "../devices/context.js";
@@ -19,26 +23,29 @@
   const a = $derived(t?.author);
   const res = $derived(w.resolution(id));
   const who = $derived(a ? addr(a) : "");
-  const found = $derived(w.foundWords(id));
   const status = $derived(w.ui.status);
   const accounts = $derived(w.cardAccounts);
+  const checking = $derived(w.ui.sx.checking);
+  const found = $derived(w.foundWords(id));
+  const hasPost = $derived((res === "found-on-page" || res === "from-link" || res === "found-via-server") && !!a);
   const headline = $derived(
-    w.ui.sx.checking
-      ? "Checking this page…"
-      : res === "found-on-page" && t?.page
-        ? `${found === "Both" ? "Both found on this page: " : "Found on this page: "}${w.pageNames(id)}.`
-        : res === "found-on-page"
-          ? `${found} by ${who}. Found on this page.`
-          : res === "from-link"
-            ? `${found} by ${who}. Found from the link.`
-            : res === "found-via-server"
-              ? `${found} by ${who}. Found through ${w.active?.server}.`
-              : res === "author-only"
-                ? `This article isn’t on the Fediverse. Its author is: ${t?.creator}.`
-                : res === "none"
-                  ? "Nothing to act on here."
-                  : `Couldn’t check this page. ${w.network === "offline" ? "You’re offline." : `${w.active?.server} didn’t answer.`}`,
+    checking ? "Checking this page…" : t?.page ? `This page names ${w.pageNames(id)}.` : hasPost ? `${found} by ${who}` : res === "author-only" ? `Written by ${t?.creator}` : "",
   );
+  /** How the post was found: the footer under the card. */
+  const how = $derived(
+    res === "found-on-page" ? "Found on this page." : res === "from-link" ? "Found from the link." : res === "found-via-server" ? `Found through ${w.active?.server}.` : res === "author-only" ? "This article isn’t on the Fediverse, but its author is." : "",
+  );
+  /** Nothing to show at all: a ContentUnavailableView. */
+  const cu = $derived(
+    res === "none"
+      ? { icon: "globe", title: "Nothing to act on here", text: "There is no post or profile on this page. You can still share it.", action: "Write a Post with This Link" }
+      : res === "failed"
+        ? { icon: w.network === "offline" ? "wifi.slash" : "exclamationmark.triangle", title: "Couldn’t check this page", text: w.network === "offline" ? "You’re offline." : `${w.active?.server} didn’t answer.`, action: "Try Again" }
+        : null,
+  );
+  const cards = $derived(accounts.filter((x) => w.cardState(x.id) !== "unavailable"));
+  const others = $derived(accounts.filter((x) => w.cardState(x.id) === "unavailable"));
+  const theirs = $derived(NETWORKS[t?.on?.[0] ?? "fediverse"]);
   /** The foreign server's Follow dialog opens the popup with the account cards scrolled to Follow. */
   let el = $state(/** @type {HTMLElement|null} */ (null));
   $effect(() => {
@@ -62,38 +69,37 @@
 {/snippet}
 
 <div class="popup" role="dialog" aria-label="FediTap" bind:this={el}>
-  {#if w.ui.sx.weblink}<p class="via">Opened from a <code>web+activitypub:</code> link.</p>{/if}
-  <p class="head" class:bad={res === "failed" && !w.ui.sx.checking} role="status">{headline}</p>
+  {#if headline}<p class="head" role="status">{headline}</p>{/if}
 
-  {#if !w.ui.sx.checking}
-    {#if (res === "found-on-page" || res === "from-link" || res === "found-via-server") && a}
-      <div class="card">
-        {#if t?.page}
-          <strong>{t.title}</strong>
-          <span class="h">{t.site}</span>
-        {:else}
-          <strong>{a.name}</strong>
-          <span class="h">{who}</span>
-          {#if t?.text}<p>{t.text}</p>{/if}
-        {/if}
-        {#if t?.kind === "profile" && t.author?.bio}<p>{t.author.bio}</p>{/if}
+  {#if !checking}
+    {#if hasPost}
+      <div>
+        <div class="card">
+          {#if t?.page}
+            <strong>{t.title}</strong>
+            <span class="h">{t.site}</span>
+          {:else}
+            <strong>{a?.name}</strong>
+            <span class="h">{who}</span>
+            {#if t?.text}<p>{t.text}</p>{/if}
+          {/if}
+          {#if t?.kind === "profile" && t.author?.bio}<p>{t.author.bio}</p>{/if}
+        </div>
+        {#if how}<p class="foot">{how}</p>{/if}
       </div>
-      {#each accounts as acc (acc.id)}
+      {#each cards as acc (acc.id)}
         {@const st = w.cardState(acc.id)}
+        {@const acts = w.actsOn(id, acc)}
         <section class="acct" aria-label="Actions as {w.full(acc)}">
-          <h2><Avatar name={acc.name} hue={acc.hue} size="1.9em" /><span>{w.full(acc)}{acc.serverKind === "Mastodon" ? "" : ` · ${acc.serverKind}`}</span></h2>
+          <h2><Avatar name={acc.name} hue={acc.hue} size="1.9em" /><span>{w.full(acc)}{acts || acc.serverKind !== "Mastodon" ? ` · ${acts || acc.serverKind}` : ""}</span></h2>
           <div class="list">
             {#if st === "loading"}
-              <p class="note" role="status">Looking up on {acc.server}…</p>
+              <p class="cn" role="status"><span class="sym"><Icon name="arrow.clockwise" size="1.05em" /></span><span class="txt">Looking up on {acc.server}…</span></p>
             {:else if st === "failed"}
-              <p class="note bad" role="alert">Couldn’t reach {acc.server}. <button class="retry" onclick={() => w.retryLookup(acc.id)}>Retry</button></p>
+              <p class="cn" role="alert"><span class="sym bad"><Icon name="exclamationmark.triangle" size="1.05em" /></span><span class="txt">Couldn’t reach {acc.server}.</span><button class="retry" onclick={() => w.retryLookup(acc.id)}>Retry</button></p>
             {:else if st === "ended"}
-              <p class="note bad" role="alert">Session ended <button class="retry" onclick={() => w.reconnect(acc.id, "ext")}>Connect in FediTap</button></p>
-            {:else if st === "unavailable"}
-              <p class="note" role="status">Not on {NETWORKS[acc.network].name}. This link is a {NETWORKS[t?.on?.[0] ?? "fediverse"].post}.</p>
-              <button class="row" onclick={() => w.openWrite("ext", acc.id)}><Icon name="square.and.pencil" /><span>Post Link</span></button>
+              <p class="cn" role="alert"><span class="sym bad"><Icon name="lock" size="1.05em" /></span><span class="txt">Your session ended.</span><button class="retry" onclick={() => w.reconnect(acc.id, "ext")}>Connect in FediTap</button></p>
             {:else if t?.kind === "post"}
-              {#if w.actsOn(id, acc)}<p class="note on">Acts on the {w.actsOn(id, acc)}</p>{/if}
               {#each ["like", "repost", "bookmark"] as k}
                 {#if w.can(acc, /** @type {'like'|'repost'|'bookmark'} */ (k))}{@render toggle(/** @type {'like'|'repost'|'bookmark'} */ (k), acc.id)}{/if}
               {/each}
@@ -103,24 +109,50 @@
               <div data-follow>{@render follow(acc.id)}</div>
               {#if w.can(acc, "reply")}<button class="row" onclick={() => w.openMention(acc.id)}><Icon name="at" /><span>Mention</span></button>{/if}
             {/if}
+            {#if status && status.accountId === acc.id}
+              <p class="cn" role={status.tone === "bad" ? "alert" : "status"}>
+                <span class="sym" class:bad={status.tone === "bad"}><Icon name={status.tone === "bad" ? "exclamationmark.triangle" : "checkmark.circle"} size="1.05em" /></span>
+                <span class="txt">{status.text}</span>
+                {#if status.retry}<button class="retry" onclick={() => w.retryStatus()}>Retry</button>{/if}
+              </p>
+            {/if}
           </div>
         </section>
       {/each}
+      {#if others.length}
+        <section class="acct" aria-label="Other accounts">
+          <h2><span>Other Accounts</span></h2>
+          <div class="list">
+            {#each others as acc (acc.id)}
+              <div class="mini"><Avatar name={acc.name} hue={acc.hue} size="1.6em" /><span class="mh">{w.full(acc)}</span><span class="svc">{acc.serverKind}</span></div>
+            {/each}
+            {#if t?.url}<button class="row" onclick={() => w.openWrite("ext", others[0].id)}><Icon name="square.and.pencil" /><span>Post Link</span></button>{/if}
+          </div>
+          <p class="foot">This link is a {theirs.post}. {others.length === 1 ? "This account isn’t" : "These accounts aren’t"} on {theirs.name}, so {others.length === 1 ? "it" : "they"} can’t like, reply or follow here{t?.url ? ", but any of them can post the link" : ""}.</p>
+        </section>
+      {/if}
     {:else if res === "author-only"}
-      <div class="list">
-        <button class="row"><Icon name="person.badge.plus" /><span>Follow</span></button>
-        <button class="row"><Icon name="at" /><span>Mention</span></button>
-        <button class="row"><Icon name="square.and.pencil" /><span>Write a Post with This Link</span></button>
+      <div>
+        <div class="list">
+          <button class="row"><Icon name="person.badge.plus" /><span>Follow</span></button>
+          <button class="row"><Icon name="at" /><span>Mention</span></button>
+          <button class="row"><Icon name="square.and.pencil" /><span>Write a Post with This Link</span></button>
+        </div>
+        <p class="foot">{how}</p>
       </div>
-    {:else if res === "none"}
-      <div class="list"><button class="row"><Icon name="square.and.pencil" /><span>Write a Post with This Link</span></button></div>
-    {:else}
-      <div class="list"><button class="row"><Icon name="arrow.clockwise" /><span>Try Again</span></button></div>
+    {:else if cu}
+      <div class="cu" role="group" aria-label={cu.title}>
+        <span class="cui"><Icon name={cu.icon} size="2.2em" /></span>
+        <strong>{cu.title}</strong>
+        <span class="h">{cu.text}</span>
+        <button class="retry big"><Icon name={cu.action === "Try Again" ? "arrow.clockwise" : "square.and.pencil"} /> {cu.action}</button>
+      </div>
     {/if}
   {/if}
-  {#if status}
-    <p class="status" role="status" class:bad={status.tone === "bad"}>{status.text}{#if status.retry} <button class="retry" onclick={() => w.retryStatus()}>Retry</button>{/if}</p>
+  {#if status && !status.accountId}
+    <p class="foot" role="status">{status.text}</p>
   {/if}
+  {#if w.ui.sx.weblink}<p class="foot">Opened from a <code>web+activitypub:</code> link.</p>{/if}
 </div>
 
 <style>
@@ -135,7 +167,7 @@
     color: var(--label);
     display: flex;
     flex-direction: column;
-    gap: 0.8em;
+    gap: var(--section-gap);
   }
   .acct {
     display: flex;
@@ -153,33 +185,11 @@
     color: var(--label2);
     overflow-wrap: anywhere;
   }
-  .note {
-    margin: 0;
-    padding: 0.7em 0.9em;
-    min-height: 2.9em;
-    box-sizing: border-box;
-    font-size: 0.92em;
-    color: var(--label2);
-  }
-  .note.on {
-    min-height: 0;
-    padding-bottom: 0.2em;
-  }
-  .note.bad {
-    color: var(--label2);
-  }
-  .via {
-    font-size: 0.85em;
-    color: var(--label2);
-    margin: 0;
-  }
   .head {
     margin: 0;
     font-weight: 600;
   }
-  .head.bad {
-    color: var(--label);
-  }
+
   .card {
     border-radius: 0.8em;
     background: var(--cell);
@@ -223,20 +233,91 @@
   .row:active {
     background: var(--fill);
   }
-  .status {
-    margin: 0;
-    font-size: 0.85em;
-    color: var(--label2);
-  }
-  .status.bad {
-    color: var(--label2);
-  }
   .retry {
     border: 0;
     background: none;
     color: var(--tint);
     font: inherit;
     padding: 0.6em 0.3em;
+  }
+  /* CardNotice, in HTML: divider, symbol column as wide as the avatar, one footnote sentence, one plain action. */
+  .cn {
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    margin: 0;
+    min-height: 2.9em;
+    padding: 0.4em 0.9em;
+    box-sizing: border-box;
+    border-top: 0.5px solid var(--sep);
+    font-size: 0.85em;
+    line-height: 1.3;
+    color: var(--label2);
+  }
+  .cn:first-child {
+    border-top: 0;
+  }
+  .cn .sym {
+    flex: none;
+    width: 1.6em;
+    display: inline-flex;
+    justify-content: center;
+  }
+  .cn .sym.bad {
+    color: var(--red);
+  }
+  .cn .txt {
+    flex: 1;
+    min-width: 0;
+  }
+  .cn .retry {
+    flex: none;
+    padding: 0.5em 0 0.5em 0.4em;
+    font-size: 1.05em;
+  }
+  /* SectionFooter: footnote, secondary label, no box. */
+  .foot {
+    margin: 0.45em 0 0;
+    padding: 0 0.9em;
+    font-size: 0.82em;
+    line-height: 1.35;
+    color: var(--label2);
+  }
+  /* Compact rows of the "Other Accounts" group. */
+  .mini {
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    min-height: 2.5em;
+    padding: 0.2em 0.9em;
+    border-top: 0.5px solid var(--sep);
+  }
+  .mini:first-child {
+    border-top: 0;
+  }
+  .mh {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .svc {
+    color: var(--label2);
+    font-size: 0.88em;
+  }
+  /* ContentUnavailableView in HTML. */
+  .cu {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.35em;
+    padding: 1em 0.5em;
+  }
+  .cui {
+    color: var(--label2);
+  }
+  .retry.big {
+    margin-top: 0.4em;
   }
   code {
     font-size: 0.9em;

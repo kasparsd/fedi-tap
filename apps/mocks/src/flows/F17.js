@@ -84,7 +84,7 @@ export default {
       next: "Tap Like in the Bluesky card",
       advanceWhen: (w) => w.reaction("bsky", "mira-bsky").liked,
       notes: [
-        "UX: A `bsky.app` link is read from Bluesky’s public view with no sign-in, so the post shows at once (“Read from the link”). Each account’s card then asks its own backend: the Bluesky card has Like, Repost, Reply and Follow, and no Bookmark (the lexicon isn’t stable yet); the Fediverse cards say “Not on the Fediverse.”, why, and offer Post Link.",
+        "UX: A `bsky.app` link is read from Bluesky’s public view with no sign-in, so the post shows at once (“Read from the link”). Each account’s card then asks its own backend: the Bluesky card has Like, Repost, Reply and Follow, and no Bookmark (the lexicon isn’t stable yet); the Fediverse accounts are not cards but compact rows in one “Other Accounts” section after it, with the reason once in the footer and Post Link once. “Read from the link” is the footer under the post card.",
         "UX: The Bluesky card names its service after the handle (“@mira.pds.example · Bluesky”), so a different button set is explained. It is first because it can act; the order is still most recently used first.",
         `${SDK}: \`Backend.capabilities\` gives \`actions: [.like, .repost, .reply, .follow]\`; the card renders whatever the capabilities list and never asks which protocol it is. A post's \`id\` is an \`at://\` URI with a \`cid\`; \`link\` is the page. A post is found by the author's DID, not the handle, and the answer must name that DID as its author.`,
       ],
@@ -110,8 +110,8 @@ export default {
       next: "Tap Like in the Bluesky card",
       advanceWhen: (w) => w.reaction("both", "mira-bsky").liked || w.reaction("both", "mira").liked,
       notes: [
-        "UX: The page carries an ActivityPub object (`rel=\"alternate\"`) and a Bluesky post (`at:alternate`, or a `site.standard.document` whose record names one). The card under the page says what it found (“This page names a Fediverse post and a Bluesky post”); each account’s card acts on its own network’s object and says so, because it differs from the page: “Acts on the Fediverse post”, “Acts on the Bluesky post”.",
-        "UX: A page that names only a Bluesky post (see F16) gives Fediverse cards “Not on the Fediverse.”; a page with a document link but no post is “Nothing to act on here”.",
+        "UX: The page carries an ActivityPub object (`rel=\"alternate\"`) and a Bluesky post (`at:alternate`, or a `site.standard.document` whose record names one). The footer under the page’s link card says what it found (“This page names a Fediverse post and a Bluesky post. Each account acts on its own.”); each account’s card acts on its own network’s object and says so in its header (“Fediverse post”, “Bluesky post”), because it differs from the page.",
+        "UX: A page that names only a Bluesky post (see F16) lists the Fediverse accounts under “Other Accounts”; a page with a document link but no post is “Nothing to act on here”.",
         `${SDK}: each backend's \`resolve(link)\` returns its own target; the card holds that target, not the page. Bridged posts (Bridgy Fed) are not mixed in: acting on the other network's copy from a card is a possible later feature, and per-card resolution leaves room for it.`,
         "Risk: The page's tags are read from the page itself and need CORS-free access on the web; in the app and extension there is no CORS, but fetching an arbitrary page still has to follow the same privacy rule: only the links you share or open.",
       ],
@@ -127,7 +127,7 @@ export default {
       next: "Tap Post",
       advanceWhen: (w) => w.ui.extView === "target",
       notes: [
-        "UX: The reply composer is the same one: the original post as the same card, the text area, “Replying as @mira.pds.example” under it, then Cancel and Post. No @name is prefilled, because a Bluesky reply is threaded by reference, not by a mention.",
+        "UX: The reply composer is the same one: the original post as the same card, the text area, “Replying as @mira.pds.example” under it as the footer, with Cancel and Post in the navigation bar. No @name is prefilled, because a Bluesky reply is threaded by reference, not by a mention.",
         "UX: Bluesky posts are always public, so there is no visibility menu; the note under the text says so. The counter is graphemes against 300 (an emoji or an accented letter is one), shown in the bar.",
         `${SDK}: \`Backend.compose\` takes \`{ text, visibility, images, language, replyTo }\`; for atproto \`replyTo\` becomes \`root\` and \`parent\` references (\`uri\` and \`cid\`) read from the post being answered. \`capabilities.visibilities == [.public]\` removes the menu; \`counting == .graphemes\` picks \`String.count\`-style counting (Swift's \`Character\` is a grapheme cluster).`,
         "Risk: Facets. Links and mentions in an atproto post are byte ranges (UTF-8) in the text, built when the post is sent; a link typed in the editor must be turned into a facet and a mention resolved to a DID first. In SwiftUI the editor stays plain text and `FediTapKit` detects links and mentions with `NSDataDetector` and a handle resolver on send; hashtags too.",
@@ -184,7 +184,7 @@ export default {
       next: "Tap Done",
       advanceWhen: (w) => w.ui.app.sheet === null,
       notes: [
-        "UX: One result per account, with Posted and a check; Done sits where Cancel and Post were. The posts show in Recent.",
+        "UX: One result per account, with Posted and a check; Done takes Post’s place in the navigation bar. The posts show in Recent.",
         `${SDK}: the Bluesky post is a record in \`app.bsky.feed.post\`; its web link (\`bsky.app/profile/<handle>/post/<rkey>\`) is what Recent opens.`,
       ],
     },

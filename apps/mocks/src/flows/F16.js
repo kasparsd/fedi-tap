@@ -67,8 +67,8 @@ export default {
       next: "Tap Like in your account’s group",
       advanceWhen: (w) => w.reaction("post").liked,
       notes: [
-        "UX: State 2: the page links to its ActivityPub object (discovery link), or the address is one. Icon: accent with a badge that says what was found: F (Fediverse post), B (Bluesky post), FB (both) or @ (a profile). Popup: “Fediverse post by @noor@pixel.example. Found on this page.”",
-        "UX: Same actions as the Share card, as toggles (pressing again undoes) in one group of rows per connected account (header: avatar and handle), so there is no account menu in the popup; each group loads, fails or says “Session ended” on its own. It is HTML, not SwiftUI, so it is built to look like system controls: system font and colours, `color-scheme`, grouped inset rows of at least 44 px stacked vertically (not three cramped buttons), `prefers-reduced-motion`. There is no wordmark or “Icon: …” line: Safari already shows the extension’s name and icon, and the icon state is in the headline and the badge (with an accessible name).",
+        "UX: State 2: the page links to its ActivityPub object (discovery link), or the address is one. Icon: accent with a badge that says what was found: F (Fediverse post), B (Bluesky post), FB (both) or @ (a profile). Popup: the headline “Fediverse post by @noor@pixel.example” and, as the footer under the post card, “Found on this page.”",
+        "UX: Same actions as the Share card, as toggles (pressing again undoes) in one group of rows per connected account (header: avatar and handle), so there is no account menu in the popup; each group loads, fails or says “Your session ended.” on its own, as a notice row at the bottom of the group (divider, symbol, one sentence, one action). It is HTML, not SwiftUI, so it is built to look like system controls: system font and colours, `color-scheme`, grouped inset rows of at least 44 px stacked vertically (not three cramped buttons), `prefers-reduced-motion`. There is no wordmark or “Icon: …” line: Safari already shows the extension’s name and icon, and the icon state is in the headline and the badge (with an accessible name).",
         "Risk: The popup is JavaScript and talks to a native handler in the app bundle (`SafariWebExtensionHandler`, native messaging). Tokens never enter the JavaScript or the page.",
         "Q: Share the Svelte components with the web app (`src/components`) and swap `fetch` for native messaging? That keeps wording identical.",
         CREDIT,
@@ -103,7 +103,7 @@ export default {
       advanceWhen: (w) => w.reaction("bsky", "mira-bsky").liked,
       notes: [
         "UX: A bsky.app address is recognised from the address alone (the web app’s `claims`), so the popup says “Bluesky post by @noor.pds.example. Found from the link.” without asking anyone; the post itself is then read from Bluesky’s public view. The icon badge is B.",
-        "UX: One group per account again. The Bluesky account’s group has Like, Repost, Reply and Follow (no Bookmark); the Mastodon account’s group says “Not on the Fediverse. This link is a Bluesky post.” with Post Link. Each group is the account’s own backend answering.",
+        "UX: One group per account again. The Bluesky account’s group has Like, Repost, Reply and Follow (no Bookmark); the Mastodon account is not a group but a row in one “Other Accounts” group after them, with the reason once in the footer (“This link is a Bluesky post…”) and Post Link once. Each group is the account’s own backend answering.",
         "WebExtension: the same native message (`resolve`, per account); the detection of the address is the shared `claims` list, so a new network adds an entry, not a branch.",
         CREDIT,
       ],
@@ -119,8 +119,8 @@ export default {
       next: "Tap Like in either group",
       advanceWhen: (w) => w.reaction("both", "mira").liked || w.reaction("both", "mira-bsky").liked,
       notes: [
-        "UX: A blog post can carry an ActivityPub object (`rel=\"alternate\"`) and a Bluesky post (`at:alternate`, `site.standard.document`) at once. Headline: “Both found on this page: a Fediverse post and a Bluesky post.” Badge: FB.",
-        "UX: Each account’s group acts on its own network’s object and says so when it differs from the page: “Acts on the Fediverse post”, “Acts on the Bluesky post”. A like from the Bluesky group never touches the Mastodon post and the reverse. Bridged posts (Bridgy Fed) are not mixed in; a later version could offer the other network’s object.",
+        "UX: A blog post can carry an ActivityPub object (`rel=\"alternate\"`) and a Bluesky post (`at:alternate`, `site.standard.document`) at once. Headline: “This page names a Fediverse post and a Bluesky post.” Badge: FB.",
+        "UX: Each account’s group acts on its own network’s object and says so in its header when it differs from the page (“Fediverse post”, “Bluesky post”). A like from the Bluesky group never touches the Mastodon post and the reverse. Bridged posts (Bridgy Fed) are not mixed in; a later version could offer the other network’s object.",
         "Risk: Only head tags the page itself serves are read passively; the post behind them is read when the popup opens.",
         CREDIT,
       ],
@@ -136,7 +136,7 @@ export default {
       next: "Tap Repost in the Bluesky group",
       advanceWhen: (w) => w.reaction("blogBsky", "mira-bsky").reposted,
       notes: [
-        "UX: The page has only `at:alternate`. The Bluesky group acts on that post (“Acts on the Bluesky post”); the Mastodon group says “Not on the Fediverse.” and offers Post Link. A page with only a `site.standard.document` link and no Bluesky post would be “Nothing to act on here”.",
+        "UX: The page has only `at:alternate`. The Bluesky group acts on that post (its header says “Bluesky post”); the Mastodon account is listed under “Other Accounts” with Post Link. A page with only a `site.standard.document` link and no Bluesky post would be “Nothing to act on here”.",
         CREDIT,
       ],
     },
@@ -167,7 +167,7 @@ export default {
       set: (w) => popup(w, "article"),
       next: "(Follow, Mention or Write a Post with This Link)",
       notes: [
-        "UX: State 4: `fediverse:creator` names an author but the page isn’t a post. Icon: half accent. Popup: “This article isn’t on the Fediverse. Its author is: @priya@social.example.” with Follow, Mention, Write a Post with This Link.",
+        "UX: State 4: `fediverse:creator` names an author but the page isn’t a post. Icon: half accent. Popup: “Written by @priya@social.example” with Follow, Mention, Write a Post with This Link, and the footer “This article isn’t on the Fediverse, but its author is.”",
         "UX: Follows F5; the composer opens in the popup or hands over to the Share card’s composer.",
       ],
     },
@@ -287,7 +287,7 @@ export default {
       next: "Tap Follow in the account you want",
       advanceWhen: (w) => ["mira", "lumen", "mira-tiny"].some((id) => w.reaction("remote", id).follow !== "no"),
       notes: [
-        "UX: The popup is the usual one for a profile: a group of rows per account (header: avatar and handle), scrolled so the first Follow is in view; the account to follow as is chosen by tapping its Follow. A Bluesky account would say “Not on the Fediverse.” here, as in the Share card.",
+        "UX: The popup is the usual one for a profile: a group of rows per account (header: avatar and handle), scrolled so the first Follow is in view; the account to follow as is chosen by tapping its Follow. A Bluesky account would be listed under “Other Accounts” here, as in the Share card.",
         "UX: Locked accounts answer “Follow Requested”, as everywhere.",
         "WebExtension: the content script only posts the banner’s click to the popup (`browser.runtime.sendMessage`); the popup does the per-account work, so the page never learns which accounts exist.",
       ],

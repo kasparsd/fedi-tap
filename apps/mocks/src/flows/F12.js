@@ -62,7 +62,7 @@ export default {
       },
       next: "Tap Retry",
       notes: [
-        "UX: A failed action is an inline line in that account’s card, under its actions, with the reason and a Retry button (like Mail’s connection status), never a dialog or a toast; the buttons stay as they were. A server that fails to answer when the card opens is the card’s own state instead (F8). Reserve an `.alert` for failures that need a decision.",
+        "UX: A failed action is a card notice at the bottom of that account’s card, under its actions: a red symbol, one plain sentence and a Retry button (the only red is for an error the person can act on), never a dialog or a toast; the buttons stay as they were. A server that fails to answer when the card opens is the card’s own state instead (F8). Reserve an `.alert` for failures that need a decision.",
         "SwiftUI: a `Label` row with a `Button(\"Retry\")`, `.sensoryFeedback(.error, trigger:)`, announced with `AccessibilityNotification.Announcement`.",
       ],
     },

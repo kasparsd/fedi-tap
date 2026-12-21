@@ -1,16 +1,19 @@
 <script>
-  // The one composer, used for Reply, Write a Post with a link, Share photos and New Post in the app.
+  // The one composer, used for Reply, Mention, Write a Post with a link, Share photos and New Post in the app.
   // The editor first, the secondary controls (photos, who can see it, language, the characters left) in the bar above
   // the keyboard, which iPhone always shows while composing (so it is drawn). On iPad and the Mac the same bar sits at the
-  // bottom of the sheet. Cancel and Post are not in the navigation bar: they are one row directly below the text area
-  // (after the attachments), just above that bar and the keyboard: Cancel bordered and leading, Post the one prominent
-  // button, trailing (Esc and ⌘↩ on iPad and the Mac). The navigation bar has only the title. On the result list one Done
-  // takes the row's place. A reply or mention shows the post or profile it is about, as the same card as in the Share
-  // card, and says "Replying as …" under the text. Cancel with text asks: Delete Draft / Save Draft.
-  // SwiftUI: NavigationStack { List/ScrollView { … } .safeAreaInset(edge: .bottom) { HStack { Button("Cancel", role: .cancel)
-  // .keyboardShortcut(.cancelAction); Spacer(); Button("Post") .buttonStyle(.borderedProminent) .keyboardShortcut(.defaultAction) } } } with
-  // ToolbarItemGroup(placement: .keyboard) { PhotosPicker; Menu { Picker("Who Can See It") }; Menu { Picker("Language") };
-  // Spacer(); Text(remaining) }, TextEditor, and .confirmationDialog on Cancel. From and Description are pushed screens.
+  // bottom of the sheet. Cancel (leading) and Post (trailing, the one prominent button) are in the navigation bar, where the
+  // system puts them, as in Mail and Messages: the owner would rather have them near the keyboard but chose the convention
+  // over the reach (Esc and ⌘↩ on iPad and the Mac, shown on the buttons). On the result list Done takes Post's place. A
+  // reply or mention shows the post or profile it is about, as the same card as in the Share card, and says "Replying as …"
+  // in the footer under the text. What the composer has to say (can't-do notes, "always public", too long, a failed post)
+  // are SectionFooters under the text, never boxes. Cancel with text asks: Delete Draft / Save Draft.
+  // With the keyboard up, a reply starts with the post card fully visible; the list scrolls only when the text grows.
+  // SwiftUI: NavigationStack { List { … } .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) }
+  // ToolbarItem(placement: .confirmationAction) { Button("Post") } } } (.confirmationAction is prominent on iOS 26;
+  // .keyboardShortcut(.cancelAction) / .defaultAction on iPad and Mac) with ToolbarItemGroup(placement: .keyboard) { PhotosPicker;
+  // Menu { Picker("Who Can See It") }; Menu { Picker("Language") }; Spacer(); Text(remaining) }, TextEditor inside a
+  // Section(footer:), ScrollViewReader to keep the caret visible, and .confirmationDialog on Cancel. From and Description are pushed screens.
   import { useDevice, useWorld } from "../devices/context.js";
   import { LANGUAGES, TARGETS, VISIBILITIES } from "../model/fixtures.js";
   import Alert from "../kit/Alert.svelte";
@@ -26,6 +29,7 @@
   import ProfileCard from "./ProfileCard.svelte";
   import Row from "../kit/Row.svelte";
   import Section from "../kit/Section.svelte";
+  import SectionFooter from "../kit/SectionFooter.svelte";
   import TextEditor from "../kit/TextEditor.svelte";
   import Thumb from "../kit/Thumb.svelte";
   import FromPage from "./FromPage.svelte";
@@ -46,16 +50,22 @@
   const target = $derived(
     where === "ext" ? w.target(w.ui.shareTarget) : (Object.values(TARGETS).find((t) => draft.link && t.url === draft.link) ?? null),
   );
-  /** With the keyboard up, the text area scrolls into view (the card above it scrolls off the top, as UIKit does). */
+  /** The list scrolls only when the text grows (UIKit keeps the caret visible); it never starts scrolled, so a reply opens with the post card fully visible. */
   let root = $state(/** @type {HTMLElement|null} */ (null));
+  let before = -1;
   $effect(() => {
-    void [draft.about, w.ui.fromOpen, w.ui.alt];
-    const list = root?.querySelector(".list");
-    if (list && draft.about) list.scrollTop = list.scrollHeight;
+    const n = draft.text.length;
+    const was = before;
+    before = n;
+    if (was >= 0 && n > was) root?.querySelector("textarea")?.scrollIntoView({ block: "nearest" });
   });
   /** What a reply or mention is about: the same card as above the account cards. */
   const about = $derived(draft.about ? w.target(draft.about) : null);
   const left = $derived(lim.limit - lim.used);
+  const textFooter = $derived([
+    ...(reply || about ? [`${reply ? "Replying" : "Posting"} as ${w.fromAccounts(draft).map((a) => w.full(a)).join(", ")}`] : []),
+    ...w.gaps(draft).map((g) => g.text),
+  ]);
   const over = $derived(left < 0);
   const canPost = $derived((draft.text.trim().length > 0 || draft.images.length > 0) && !over && !draft.sending);
   const title = $derived(reply ? "Reply" : draft.mode === "link" ? "Write a Post" : "New Post");
@@ -111,7 +121,18 @@
   {:else if w.ui.alt !== null && draft.images[w.ui.alt]}
     <ImageDescription {draft} index={w.ui.alt} {keyboard} />
   {:else}
-    <NavigationBar {title} sheet />
+    <NavigationBar {title} sheet>
+      {#snippet leading()}
+        {#if !results}<Button variant="glass" tone="label" title={keys ? "Cancel (esc)" : undefined} onclick={() => w.cancelCompose(draft, close)}>Cancel{#if keys}<kbd>esc</kbd>{/if}</Button>{/if}
+      {/snippet}
+      {#snippet trailing()}
+        {#if results}
+          <Button variant="glassProminent" disabled={!settled} onclick={() => w.finishResults(draft, where)}>Done</Button>
+        {:else}
+          <Button variant="glassProminent" disabled={!canPost} busy={draft.sending} title={keys ? "Post (⌘↩)" : undefined} onclick={post}>Post{#if keys}<kbd>⌘↩</kbd>{/if}</Button>
+        {/if}
+      {/snippet}
+    </NavigationBar>
 
     <List label="Composer">
       {#if results}
@@ -124,7 +145,7 @@
                 {#snippet trailing()}
                   {#if r.state === "sending"}<Progress size="1.2em" />
                   {:else if r.state === "posted"}<span class="ok"><Icon name="checkmark.circle" /></span>
-                  {:else}<Button variant="bordered" size="small" icon="arrow.clockwise" onclick={() => w.retry(draft, r.accountId)}>Retry</Button>{/if}
+                  {:else}<Button variant="plain" onclick={() => w.retry(draft, r.accountId)}>Retry</Button>{/if}
                 {/snippet}
               </Row>
             {/if}
@@ -146,9 +167,7 @@
         {#if !reply && w.here.length > 1 && !about}
           <FromRow {draft} />
         {/if}
-        {#if w.gaps(draft).length}<p class="gapnote" role="status"><Icon name="info.circle" size="1em" /> {w.gaps(draft).map((g) => g.text).join(" ")}</p>{/if}
-
-        <Section>
+        <Section footer={textFooter} error={draft.error ? draft.error.message : over ? `${-left} characters too many${several ? ` for ${lim.server}` : ""}.` : ""}>
           <TextEditor bind:value={draft.text} rows={keyboard ? 4 : 6} placeholder={reply ? "Write your reply" : "What’s on your mind?"} />
           {#if mentionHere}
             <div class="chiprow"><Button variant="bordered" size="small" icon="at" onclick={addMention}>Mention {draft.mention}</Button></div>
@@ -163,14 +182,8 @@
           {#if draft.mode === "link" && target}<LinkCard {target} />{/if}
         </Section>
 
-        {#if reply || about}
-          <p class="as" role="status"><Avatar name={w.fromAccounts(draft)[0]?.name ?? ""} size="1.9em" /> {reply ? "Replying" : "Posting"} as {w.fromAccounts(draft).map((a) => w.full(a)).join(", ")}</p>
-        {/if}
-        {#if draft.imageNotice}
-          <p class="notice" role="status"><Icon name="info.circle" /> {draft.imageNotice}</p>
-        {/if}
         {#if draft.images.length}
-          <div class="strip" role="list" aria-label="Pictures">
+          <div class="attach"><div class="strip" role="list" aria-label="Pictures">
             {#each draft.images as img, i}
               <div class="att" role="listitem">
                 <div class="th"><Thumb hue={img.hue} scene={img.scene} label={img.alt || `Picture ${i + 1}, no description`} radius="0.7em" /></div>
@@ -179,30 +192,13 @@
               </div>
             {/each}
           </div>
-          {#if missingAlt}<p class="gapnote">Descriptions help everyone follow a picture, including people who use a screen reader.</p>{/if}
-        {/if}
-
-        {#if draft.error}
-          <div class="error" role="alert">
-            <Icon name="exclamationmark.triangle" />
-            <div><strong>{draft.error.title}</strong><span>{draft.error.message}</span></div>
+          <SectionFooter lines={[draft.imageNotice, missingAlt ? "Descriptions help everyone follow a picture, including people who use a screen reader." : ""].filter(Boolean)} />
           </div>
         {/if}
-        {#if over}
-          <p class="overnote" role="status">{-left} characters too many{several ? ` for ${lim.server}` : ""}.</p>
-        {/if}
+
       {/if}
     </List>
 
-    <div class="actions" role="group" aria-label={results ? "Finish" : "Post or cancel"}>
-      {#if results}
-        <span class="sp"></span>
-        <Button variant="borderedProminent" disabled={!settled} onclick={() => w.finishResults(draft, where)}>Done</Button>
-      {:else}
-        <Button variant="bordered" title={keys ? "Cancel (esc)" : undefined} onclick={() => w.cancelCompose(draft, close)}>Cancel{#if keys}<kbd>esc</kbd>{/if}</Button>
-        <Button variant="borderedProminent" disabled={!canPost} busy={draft.sending} title={keys ? "Post (⌘↩)" : undefined} onclick={post}>Post{#if keys}<kbd>⌘↩</kbd>{/if}</Button>
-      {/if}
-    </div>
     {#if !results}
       <div class="bar" role="toolbar" aria-label="Post options">
         <Button variant="plain" iconOnly icon="photo" label="Add Photo" disabled={draft.images.length >= 4} onclick={addPhoto} />
@@ -255,30 +251,10 @@
     --list-bottom: 1em;
   }
   .about {
-    margin-bottom: 0.9em;
+    margin-bottom: var(--section-gap);
   }
-  .as {
-    display: flex;
-    align-items: center;
-    gap: 0.6em;
-    margin: -0.2em var(--inset) 1em;
-    padding: 0 0.9em;
-    min-height: 2em;
-    font-size: var(--t-footnote, 0.82em);
-    color: var(--label2);
-    overflow-wrap: anywhere;
-  }
-  .actions {
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.6em;
-    padding: 0.55em var(--inset);
-    background: var(--sheet);
-  }
-  .sp {
-    flex: 1;
+  .attach {
+    margin-bottom: var(--section-gap);
   }
   .chiprow {
     display: flex;
@@ -320,8 +296,7 @@
     display: flex;
     gap: 0.6em;
     overflow-x: auto;
-    padding: 0.3em var(--inset) 0.3em;
-    margin-bottom: 0.4em;
+    padding: 0.3em var(--inset) 0;
   }
   .att {
     position: relative;
@@ -362,40 +337,6 @@
     color: var(--label2);
     display: grid;
     place-items: start end;
-  }
-  .gapnote,
-  .notice {
-    margin: 0 var(--inset) 1em;
-    padding: 0 0.9em;
-    font-size: var(--t-footnote, 0.82em);
-    color: var(--label2);
-  }
-  .notice {
-    color: var(--label2);
-  }
-  .error {
-    display: flex;
-    gap: 0.7em;
-    margin: 0 var(--inset) 1em;
-    padding: 0.8em 1em;
-    border-radius: var(--radius-card);
-    background: var(--cell);
-    color: var(--label);
-  }
-  .error :global(svg) {
-    color: var(--red);
-    margin-top: 0.15em;
-  }
-  .error div {
-    display: flex;
-    flex-direction: column;
-    font-size: 0.92em;
-  }
-  .overnote {
-    margin: 0 var(--inset);
-    padding: 0 0.9em;
-    font-size: var(--t-footnote, 0.82em);
-    color: var(--red);
   }
   .ok {
     color: var(--tint);
