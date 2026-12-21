@@ -39,7 +39,7 @@ A shared link is not always a post. It can be a post or profile of its own netwo
 | An ActivityPub post or profile (or a Mastodon page that answers ActivityPub) | `activitypub` claims every HTTPS link and asks it for ActivityPub | The account's server fetches it |
 | A page with `<link rel="alternate" type="application/activity+json">` | The same, through the object it names (`src/lib/activitypub/page.js`) | An ActivityPub account opens that object, found by asking the page what it is (`openLink`) |
 | A Bluesky post or profile (`bsky.app`, `at://`) | `atproto` claims it and reads the public AppView | An atproto account reads the same |
-| A page with `at:alternate`, or a `site.standard.document` whose record has `bskyPostRef` | The Bluesky post it names, with the page as its link (`src/lib/atproto/page.js`), when no Fediverse object answers first | An atproto account opens that post |
+| A page whose `at:alternate` is an `app.bsky.feed.post`, or a `site.standard.document` whose record has `bskyPostRef` | The Bluesky post it names, with the page as its link (`src/lib/atproto/page.js`), when no Fediverse object answers first | An atproto account opens that post |
 | A page with only a `site.standard.document` that has no Bluesky post | Nothing to act on: the plain card | "No Bluesky post to act on" |
 | A front page with only `site.standard.publication` | The account that publishes it | An atproto account opens that account |
 | A page that names both | The Fediverse object (the backend that claims the address goes first) | The account's own network decides |

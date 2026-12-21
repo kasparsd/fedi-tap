@@ -18,14 +18,21 @@ const AT_URI = /^at:\/\/(did:[a-z0-9:]+)\/([A-Za-z0-9.]+)\/([A-Za-z0-9._:~-]+)$/
  * own account (what a front page names).
  */
 export function pageRecords(tags) {
-  const meta = (name) =>
-    tags.find((tag) => tag.tag === "meta" && tag.name === name && AT_URI.test(tag.content ?? ""))
-      ?.content;
+  // Sites differ in what they put in a tag (Leaflet names its publication in `at:alternate`), so an
+  // address counts only when its collection is the one looked for.
+  const meta = (name, collection) =>
+    tags.find(
+      (tag) =>
+        tag.tag === "meta" &&
+        tag.name === name &&
+        AT_URI.exec(tag.content ?? "")?.[2] === collection,
+    )?.content;
   const link = (rel, pattern) =>
     tags.find((tag) => hasRel(tag, rel) && pattern.test(tag.href ?? ""))?.href;
   return {
-    alternate: meta("at:alternate"),
-    document: link("site.standard.document", AT_URI) ?? meta("at:canonical"),
+    alternate: meta("at:alternate", "app.bsky.feed.post"),
+    document:
+      link("site.standard.document", AT_URI) ?? meta("at:canonical", "site.standard.document"),
     publication: link("site.standard.publication", AT_URI),
   };
 }

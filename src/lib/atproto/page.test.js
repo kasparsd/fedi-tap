@@ -31,6 +31,16 @@ describe("headTags and pageRecords", () => {
     });
   });
 
+  it("takes a tag's record only when it is of the kind looked for", () => {
+    const publication = `at://${did}/site.standard.publication/3kpublication`;
+    const leaflet = `<meta name="at:canonical" content="${document}">
+<meta name="at:alternate" content="${publication}">`;
+    expect(pageRecords(headTags(leaflet))).toMatchObject({ alternate: undefined, document });
+    expect(
+      pageRecords(headTags(`<meta name="at:canonical" content="${publication}">`)),
+    ).toMatchObject({ document: undefined });
+  });
+
   it("ignores addresses that aren't records, and pages that name none", () => {
     const none = { alternate: undefined, document: undefined, publication: undefined };
     expect(
@@ -94,6 +104,12 @@ describe("previewPage", () => {
     const target = await previewPage("https://blog.example/hello/");
     expect(target.id).toBe(post);
     expect(fetcher.mock.calls.map(([url]) => new URL(url).hostname)).toContain("pds.example");
+  });
+
+  it("follows the document when `at:alternate` names the publication", async () => {
+    serve({ page: head.replace(post, `at://${did}/site.standard.publication/3kpublication`) });
+    const target = await previewPage("https://blog.example/hello/");
+    expect(target.id).toBe(post);
   });
 
   it("says so when the page is published to atproto but not shared as a post", async () => {
