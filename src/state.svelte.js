@@ -1575,6 +1575,13 @@ export async function findPeople(query) {
   }
 }
 
+/** Whether an account's network can be searched as a handle is typed. */
+export const suggestsPeople = (account) => backendFor(account)?.typeahead === true;
+
+/** People on an account's network matching `query`, for the suggestions under a handle's field. */
+export const suggestPeople = (actor, query, signal) =>
+  withSession(actor, (own, renew) => backendFor(own).people(own, query, renew, signal));
+
 /** Uses a person found for the handle being replaced, and closes the dialog. */
 export async function choosePerson(handle) {
   const current = app.finder;

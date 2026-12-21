@@ -66,6 +66,17 @@ test.describe("post to several accounts", () => {
     await expect(box(page, "alice.test")).toHaveValue("Thanks @bob.test!");
   });
 
+  test("people are suggested while a handle is typed", async ({ page }) => {
+    const bluesky = lane(page, "alice.test");
+    await page.locator("#post-text").fill("Thanks @dana@social.example!");
+    const field = bluesky.getByLabel("Mention @dana@social.example as");
+    await field.pressSequentially("@bo");
+    await bluesky.locator('.suggestions [data-handle="@bob.test"]').click();
+    await expect(box(page, "alice.test")).toHaveValue("Thanks @bob.test!");
+    await expect(field).toBeFocused();
+    await expect(bluesky.locator(".suggestions")).toHaveCount(0);
+  });
+
   test("an account can customize its words, pull the shared ones back, and keep in sync", async ({
     page,
   }) => {

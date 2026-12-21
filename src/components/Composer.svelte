@@ -26,7 +26,6 @@
     mentionHandle,
     mentionNote,
     mentionRows,
-    openFinder,
     onComposeInput,
     accountIssues,
     accountOver,
@@ -42,7 +41,6 @@
     setLanguage,
     setPostAccount,
     syncText,
-    setSwap,
     setVisibility,
     shrinkImage,
     visibilityChoices,
@@ -54,6 +52,7 @@
   import Avatar from "./Avatar.svelte";
   import BusyLabel from "./BusyLabel.svelte";
   import ImageThumb from "./ImageThumb.svelte";
+  import MentionField from "./MentionField.svelte";
   import Messages from "./Messages.svelte";
 
   let { mode } = $props();
@@ -391,23 +390,7 @@
               </div>
             {/if}
             {#each swaps as swap (swap.handle)}
-              <div class="handle-swap" data-unresolved={swap.replacement ? undefined : ""}>
-                <label for="swap-{account.actor}-{swap.handle}">Mention {swap.handle} as</label>
-                <div class="field">
-                  <input
-                    id="swap-{account.actor}-{swap.handle}"
-                    type="text"
-                    autocapitalize="none"
-                    autocorrect="off"
-                    spellcheck="false"
-                    placeholder="{swap.example} or a link"
-                    value={swap.replacement}
-                    oninput={(event) => setSwap(account.actor, swap.handle, event.currentTarget.value)}
-                  >
-                  <button type="button" onclick={() => openFinder(account.actor, swap.handle)}>Find</button>
-                </div>
-                <button type="button" onclick={() => setSwap(account.actor, swap.handle, swap.handle)}>Keep as text</button>
-              </div>
+              <MentionField {account} {swap} />
             {/each}
             {#if row.own && swaps.length}<p class="quiet">Handles chosen here are put in when you sync.</p>{/if}
             {#if images.length && !takesImagesFor(account)}<p class="quiet">Text only: no image upload.</p>{/if}
