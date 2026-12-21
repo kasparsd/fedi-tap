@@ -200,11 +200,21 @@ test.describe("atproto", () => {
     await expect(page.locator("#target-excerpt")).toHaveText("Hello from the mock Bluesky.");
   });
 
+  test("an author with no posts says so where the list would be", async ({ page }) => {
+    await signInWithHandle(page, "@alice.test");
+    await openLink(page, "/profile/bob.test");
+    await page.getByText("More from @bob.test").click();
+    await expect(page.locator("#outbox-empty")).toHaveText("No posts to show.");
+  });
+
   test("a Bluesky handle opens its profile, ready to follow", async ({ page }) => {
     await signInWithHandle(page, "@bob.test");
     await page.fill("#post-url", "@alice.test");
     await page.click("#open-link");
     await expect(page.locator("#target-name")).toHaveText("Alice");
     await expect(action(page, "Follow")).toBeEnabled();
+    await action(page, "Follow").click();
+    await expect(action(page, "Follow")).toContainText("Following");
+    await expect(page.getByText("Followed as @bob.test.").first()).toBeAttached();
   });
 });

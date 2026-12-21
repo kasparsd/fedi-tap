@@ -57,6 +57,8 @@ export const ACTIONS = {
     undone: "Follow undone",
     noun: "Follow request",
     verb: "follow",
+    // For a network where a follow takes effect at once, with no one to approve it.
+    immediate: { done: "Following", sent: "Followed", noun: "Follow" },
   },
 };
 

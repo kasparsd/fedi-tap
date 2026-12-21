@@ -24,7 +24,8 @@ const tab = (page, name) => page.getByRole("tab", { name });
 const selected = (page, name) => expect(tab(page, name)).toHaveAttribute("aria-selected", "true");
 
 test.describe("contextual mentions", () => {
-  const mention = (page) => page.getByRole("button", { name: "Mention", exact: true });
+  const mention = (page) =>
+    page.locator("#reply-controls").getByRole("button", { name: "Mention", exact: true });
 
   test("a reply toggles an editable author prefix next to Add images", async ({ page }) => {
     await signIn(page, "mario");
@@ -59,7 +60,7 @@ test.describe("contextual mentions", () => {
   }) => {
     await signIn(page, "alice");
     await openLink(page, "/users/zed");
-    const opener = page.getByRole("button", { name: "Mention @zed@localhost", exact: true });
+    const opener = page.locator('[data-action="mention"]');
     await opener.click();
     const field = page.locator("#reply-text");
     await expect(field).toHaveAccessibleName("Your post");

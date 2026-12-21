@@ -68,7 +68,7 @@ export async function act(account, action, target, renew) {
     if (!target.author)
       throw new Error("The author couldn’t be verified, so there is no one to follow.");
     const made = await create(account, renew, FOLLOW, { subject: target.author });
-    return { undo: true, action, ...made };
+    return { undo: true, immediate: true, action, ...made };
   }
   if (target.isActor) throw new Error("Only Follow is available for a profile.");
   if (action !== "like" && action !== "repost") {

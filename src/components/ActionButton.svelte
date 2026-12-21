@@ -63,8 +63,8 @@
   <ActionIcon {name} />
   <BusyLabel
     {key}
-    idle={sent ? doneLabel(name) : actionLabel(name)}
+    idle={sent ? doneLabel(name, sent) : actionLabel(name)}
     busy={ACTIONS[name].doing}
-    reserve={[actionLabel(name), doneLabel(name), "Undoing…"]}
+    reserve={[actionLabel(name), doneLabel(name, sent), "Undoing…"]}
   />
 </button>

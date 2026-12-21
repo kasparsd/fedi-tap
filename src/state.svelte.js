@@ -224,9 +224,13 @@ export function actionLabel(name) {
   return ACTIONS[name].idle;
 }
 
+/** The labels of an action, as what it returned words them: a follow is either a request or done. */
+const labelsFor = (name, result) =>
+  result?.immediate ? { ...ACTIONS[name], ...ACTIONS[name].immediate } : ACTIONS[name];
+
 /** What the button reads once the action is sent. */
-export function doneLabel(name) {
-  return ACTIONS[name].done ?? ACTIONS[name].idle;
+export function doneLabel(name, result) {
+  return labelsFor(name, result).done ?? ACTIONS[name].idle;
 }
 
 const accountOf = (actor) => app.accounts.find((account) => account.actor === actor) ?? null;
@@ -927,7 +931,7 @@ async function loadOutbox(cursor) {
       if (app.cardActor !== actorId || app.resolved !== target) return;
       const kept = cursor && app.outbox?.owner === owner ? app.outbox.items : [];
       app.outbox = { owner, items: [...kept, ...page.items], next: page.next };
-      return kept.length + page.items.length ? "" : "No posts to show.";
+      return kept.length + page.items.length || page.next ? "" : "No posts to show.";
     },
     { key: "outbox", busyLabel: "Loading…", title: "Couldn’t load the posts" },
   );
@@ -973,8 +977,9 @@ export async function perform(actorId, action) {
         backendFor(account).act(account, action, object, renew),
       );
       app.done = { ...app.done, [activityKey(actorId, object, action)]: result };
-      if (targetOf(actorId) !== object) return `${labels.noun} sent for the earlier link.`;
-      const message = `${labels.sent} as @${handle}.`;
+      const worded = labelsFor(action, result);
+      if (targetOf(actorId) !== object) return `${worded.noun} sent for the earlier link.`;
+      const message = `${worded.sent} as @${handle}.`;
       // The button now reads as done and presses back to undo; say so only when it can't.
       return result.undo ? message : `${message} This server doesn’t allow undo from here.`;
     },

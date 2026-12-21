@@ -408,7 +408,7 @@ button[aria-pressed="true"]:active:not([aria-disabled="true"]) {
 .byline button {
   white-space: nowrap;
 }
-/* A lone button spans the row, and its label may wrap: it can carry a long handle ("Mention @…"). */
+/* A lone button spans the row, and its label may wrap. */
 .actions[data-count="1"] {
   grid-template-columns: 1fr;
 }

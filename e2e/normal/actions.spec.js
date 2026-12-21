@@ -31,9 +31,7 @@ test("opens a post and shows its author, text and source", async ({ page }) => {
 test("a profile offers Follow and Mention, not post reactions", async ({ page }) => {
   await openLink(page, "/users/zed");
   await expect(action(page, "Follow")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Mention @zed@localhost", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mention", exact: true })).toBeVisible();
   for (const name of ["Like", "Repost", "Reply"]) {
     await expect(action(page, name)).toHaveCount(0);
   }

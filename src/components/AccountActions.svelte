@@ -24,8 +24,9 @@
   const replyUnknown = $derived(object && !profile && !object.visibility);
   const grouped = $derived(object ? serverActions(account, object).length > 0 : false);
   // How many buttons are showing, which sets how they are laid out.
+  const mentionable = $derived(profile && Boolean(object.author && object.mention));
   const count = $derived(
-    profile ? 1 : 3 + (bookmarkable ? 1 : 0) + (object?.author ? 1 : 0),
+    profile ? 1 + (mentionable ? 1 : 0) : 3 + (bookmarkable ? 1 : 0) + (object?.author ? 1 : 0),
   );
 </script>
 
@@ -68,7 +69,7 @@
         {#if bookmarkable}<ActionButton {account} name="bookmark" />{/if}
       {/if}
       <ActionButton {account} name="follow" />
-      {#if profile && object.author && object.mention}
+      {#if mentionable}
         <button
           type="button"
           data-action="mention"
@@ -76,7 +77,7 @@
           aria-controls={app.replyFor === account.actor ? "reply-form" : undefined}
           disabled={app.busy}
           onclick={() => openReply(account.actor)}
-        ><ActionIcon name="mention" />Mention {object.mention}</button>
+        ><ActionIcon name="mention" />Mention</button>
       {/if}
     </div>
     {#if replyUnknown}
