@@ -26,6 +26,8 @@
     mentionNote,
     mentionRows,
     onComposeInput,
+    accountOver,
+    overAccounts,
     overLimit,
     oversize,
     postRow,
@@ -80,10 +82,8 @@
   const languages = languageOptions(navigator.language);
   let picker = $state();
   const takesImagesFor = (account) => can(account, "images");
-  // The first account the post goes to keeps the usual ids (`post-text`); the others are numbered.
-  const firstOn = $derived(app.accounts.findIndex((account) => postRow(account).on));
-  const fieldId = (index) => (index === firstOn ? "post-text" : `post-text-${index}`);
   const anyOver = $derived(several && overLimit("post"));
+  const overList = $derived(several ? overAccounts("post") : []);
   const lengthOf = (account) => {
     const own = characters("post", account);
     if (!own.max) return `${own.used} ${own.used === 1 ? "character" : "characters"}`;
@@ -234,69 +234,6 @@
   <fieldset id="{mode}-controls" disabled={app.busy}>
     <legend>{reply ? "Write a reply" : "Write a post"}</legend>
     {#if contextual}<h3 class="group-label">{reply ? "Your reply" : "Your post"}</h3>{/if}
-    {#if several}
-      {#each app.accounts as account, index (account.actor)}
-        {@const row = postRow(account)}
-        {@const swaps = mentionRows(account)}
-        <fieldset class="lane" data-named data-account={account.actor} data-on={row.on ? "" : undefined}>
-          <legend class="lane-name">
-            <label class="pick">
-              <input
-                type="checkbox"
-                aria-label="Post to @{account.handle}"
-                checked={row.on}
-                disabled={Boolean(row.reason)}
-                onchange={(event) => setPostAccount(account.actor, event.currentTarget.checked)}
-              >
-              <Avatar {account} letters={letters[index]} />
-              <AccountName handle={account.handle} />
-            </label>
-          </legend>
-          {#if row.reason}
-            <p class="notice">{row.reason}</p>
-          {:else if row.on}
-            <div class="box">
-              <textarea
-                id={fieldId(index)}
-                aria-label="Your post as @{account.handle}"
-                aria-describedby="post-count-{index}"
-                placeholder="What’s on your mind?"
-                value={row.text}
-                oninput={(event) => setAccountText(account.actor, event.currentTarget.value)}
-              ></textarea>
-              <div class="bar">
-                <p id="post-count-{index}" class="quiet" data-over={characters("post", account).max && characters("post", account).used > characters("post", account).max ? "" : undefined}>{lengthOf(account)}</p>
-              </div>
-            </div>
-            <div class="row">
-              <button type="button" aria-pressed={row.own} onclick={() => separateText(account.actor, !row.own)}>
-                  {row.own ? "Use the shared words" : "Customize for this account"}
-                </button>
-            </div>
-            {#each swaps as swap (swap.handle)}
-              <div class="setting">
-                <label for="swap-{index}-{swap.handle}">Use instead of {swap.handle}</label>
-                <input
-                  id="swap-{index}-{swap.handle}"
-                  type="text"
-                  autocapitalize="none"
-                  autocorrect="off"
-                  spellcheck="false"
-                  placeholder={swap.example}
-                  value={swap.replacement}
-                  oninput={(event) => setSwap(account.actor, swap.handle, event.currentTarget.value)}
-                >
-              </div>
-            {/each}
-            {#if images.length && !takesImagesFor(account)}<p class="quiet">Words only: no image upload.</p>{/if}
-          {/if}
-        </fieldset>
-      {/each}
-      <div class="box">
-        {@render imageList()}
-        {@render bar(false)}
-      </div>
-    {:else}
     <div class="box">
       <textarea
         id="{mode}-text"
@@ -312,7 +249,11 @@
 
       {@render bar(true)}
     </div>
-    {/if}
+    {#each overList as account (account.actor)}
+      <p class="notice" role="status">
+        Over the limit of {account.limits.characters} for @{account.handle}. Shorten the words, customize them for that account, or turn it off.
+      </p>
+    {/each}
     <p id="{mode}-image-note" class={note.unseen ? "sr" : "notice"} role="status">{note.text}</p>
     {#if mentionHint}<p id="{mode}-mention-note" class="notice">{mentionHint}</p>{/if}
     <!-- Told once when the limit is crossed, not on every character. -->
@@ -363,6 +304,67 @@
         <button type="button" id="{mode}-discard" onclick={() => ask(true)}>Discard draft</button>
       {/if}
     </div>
+    {#if several}
+      <h3 class="group-label">Post to</h3>
+      {#each app.accounts as account, index (account.actor)}
+        {@const row = postRow(account)}
+        {@const swaps = mentionRows(account)}
+        <fieldset class="lane" data-named data-account={account.actor} data-on={row.on ? "" : undefined}>
+          <legend class="lane-name">
+            <label class="pick">
+              <input
+                type="checkbox"
+                aria-label="Post to @{account.handle}"
+                checked={row.on}
+                disabled={Boolean(row.reason)}
+                onchange={(event) => setPostAccount(account.actor, event.currentTarget.checked)}
+              >
+              <Avatar {account} letters={letters[index]} />
+              <AccountName handle={account.handle} />
+            </label>
+          </legend>
+          {#if row.reason}
+            <p class="notice">{row.reason}</p>
+          {:else if row.on}
+            <p id="post-count-{index}" class="quiet" data-over={accountOver(account) ? "" : undefined}>
+              {lengthOf(account)}{row.own ? " · customized" : ""}
+            </p>
+            {#if row.own}
+              <div class="box">
+                <textarea
+                  id="post-text-{index}"
+                  aria-label="Your post as @{account.handle}"
+                  aria-describedby="post-count-{index}"
+                  value={row.text}
+                  oninput={(event) => setAccountText(account.actor, event.currentTarget.value)}
+                ></textarea>
+              </div>
+            {/if}
+            {#each swaps as swap (swap.handle)}
+              <div class="setting">
+                <label for="swap-{index}-{swap.handle}">Use instead of {swap.handle}</label>
+                <input
+                  id="swap-{index}-{swap.handle}"
+                  type="text"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
+                  placeholder={swap.example}
+                  value={swap.replacement}
+                  oninput={(event) => setSwap(account.actor, swap.handle, event.currentTarget.value)}
+                >
+              </div>
+            {/each}
+            {#if images.length && !takesImagesFor(account)}<p class="quiet">Words only: no image upload.</p>{/if}
+            <div class="row">
+              <button type="button" aria-pressed={row.own} onclick={() => separateText(account.actor, !row.own)}>
+                {row.own ? "Use the shared words" : "Customize for this account"}
+              </button>
+            </div>
+          {/if}
+        </fieldset>
+      {/each}
+    {/if}
     <Messages section={mode} />
     <!-- One button per line: the main one first, then Cancel. -->
     <button

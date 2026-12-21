@@ -18,13 +18,13 @@ test.describe("post to several accounts", () => {
     await page.getByRole("tab", { name: "Post" }).click();
   });
 
-  test("each account has a box, and typing in one fills the others", async ({ page }) => {
-    const boxes = page.locator("fieldset.lane[data-account] textarea[id^=post-text]");
-    await expect(boxes).toHaveCount(2);
-    await boxes.first().fill("Hello everyone");
-    await expect(boxes.nth(1)).toHaveValue("Hello everyone");
-    await boxes.nth(1).fill("Hello again");
-    await expect(boxes.first()).toHaveValue("Hello again");
+  test("one writing box at the top, and the accounts below opt in", async ({ page }) => {
+    await expect(page.locator("textarea[name=text]")).toHaveCount(1);
+    await expect(lane(page, "alice.test").getByRole("checkbox")).toBeChecked();
+    await page.locator("#post-text").fill("Hello everyone");
+    await expect(page.locator("#post-count")).toHaveText("14 of 300");
+    await lane(page, "alice.test").getByRole("checkbox").uncheck();
+    await expect(page.locator("#post-count")).toHaveText("14 characters");
   });
 
   test("a handle of the other network can be replaced for one account only", async ({ page }) => {
@@ -33,22 +33,31 @@ test.describe("post to several accounts", () => {
     await page.locator("#post-text").fill("Thanks @dana@social.example!");
     await expect(fediverse.getByLabel(/Use instead of/)).toHaveCount(0);
     await bluesky.getByLabel("Use instead of @dana@social.example").fill("@dana.bsky.social");
-    await expect(bluesky.locator("textarea[id^=post-text]")).toHaveValue(
-      "Thanks @dana.bsky.social!",
-    );
-    await expect(fediverse.locator("textarea[id^=post-text]")).toHaveValue(
-      "Thanks @dana@social.example!",
-    );
+    await bluesky.getByRole("button", { name: "Customize for this account" }).click();
+    await expect(bluesky.locator("textarea")).toHaveValue("Thanks @dana.bsky.social!");
+    await expect(page.locator("#post-text")).toHaveValue("Thanks @dana@social.example!");
   });
 
   test("an account can customize its words and go back to the shared ones", async ({ page }) => {
     const bluesky = lane(page, "alice.test");
-    const fediverse = lane(page, "app.feditap-e2e.dev");
     await page.locator("#post-text").fill("Same words");
     await bluesky.getByRole("button", { name: "Customize for this account" }).click();
-    await bluesky.locator("textarea[id^=post-text]").fill("Only here");
-    await expect(fediverse.locator("textarea[id^=post-text]")).toHaveValue("Same words");
+    await bluesky.locator("textarea").fill("Only here");
+    await expect(page.locator("#post-text")).toHaveValue("Same words");
+    await page.locator("#post-text").fill("Changed shared");
+    await expect(bluesky.locator("textarea")).toHaveValue("Only here");
     await bluesky.getByRole("button", { name: "Use the shared words" }).click();
-    await expect(bluesky.locator("textarea[id^=post-text]")).toHaveValue("Same words");
+    await expect(bluesky.locator("textarea")).toHaveCount(0);
+  });
+
+  test("words over one account's limit are said so, and customizing fixes it", async ({ page }) => {
+    const bluesky = lane(page, "alice.test");
+    await page.locator("#post-text").fill("x".repeat(320));
+    await expect(page.getByText(/Over the limit of 300 for @alice.test/)).toBeVisible();
+    await expect(page.locator("#post-send")).toBeDisabled();
+    await bluesky.getByRole("button", { name: "Customize for this account" }).click();
+    await bluesky.locator("textarea").fill("short");
+    await expect(page.getByText(/Over the limit of 300/)).toHaveCount(0);
+    await expect(page.locator("#post-send")).toBeEnabled();
   });
 });

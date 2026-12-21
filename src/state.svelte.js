@@ -1322,11 +1322,27 @@ function lengthFor(mode, account) {
  */
 export function characters(mode, account) {
   if (account) return lengthFor(mode, account);
-  const counts = composerAccounts(mode).map((each) => lengthFor(mode, each));
+  // The shared words are counted against the accounts that use them: one with words of its own has its own count.
+  const sharing = composerAccounts(mode).filter(
+    (each) => mode !== "post" || app.drafts.post.texts[each.actor] === undefined,
+  );
+  const counts = (sharing.length ? sharing : composerAccounts(mode)).map((each) =>
+    lengthFor(mode, each),
+  );
   if (!counts.length) return { used: countGraphemes(app.drafts[mode].text.trim()), max: null };
   const room = (count) => (count.max ? count.max - count.used : Number.POSITIVE_INFINITY);
   return counts.reduce((least, each) => (room(each) < room(least) ? each : least));
 }
+
+/** Whether this account's outgoing words are past what its server takes. */
+export function accountOver(account) {
+  const { used, max } = lengthFor("post", account);
+  return max ? used > max : false;
+}
+
+/** The accounts the new post goes to whose server takes fewer characters than it has. */
+export const overAccounts = (mode) =>
+  composerAccounts(mode).filter((account) => accountOver(account));
 
 /** Whether a draft is past what an account's server takes, so sending it would only be refused. */
 export function overLimit(mode) {
