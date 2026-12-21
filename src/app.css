@@ -1015,12 +1015,13 @@ dialog.sheet {
 }
 .preview > .remove {
   position: absolute;
-  inset-block-start: var(--space-1);
-  inset-inline-end: var(--space-1);
+  inset-block-start: var(--space-half);
+  inset-inline-end: var(--space-half);
   inline-size: var(--target);
   block-size: var(--target);
   margin: 0;
   padding: 0;
+  border-radius: calc(var(--radius) - var(--space-half));
   background: Canvas;
 }
 .preview > .remove:active:not([aria-disabled="true"]) {
@@ -1033,7 +1034,12 @@ dialog.sheet {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1);
-  padding: var(--space-1);
+  /* As in a field and the tabs: a small inset, and the buttons' corners are the box's less that inset. */
+  padding: var(--space-half);
+}
+.bar button {
+  padding-inline: var(--space-1);
+  border-radius: calc(var(--radius) - var(--space-half));
 }
 .compose-tools {
   display: flex;
