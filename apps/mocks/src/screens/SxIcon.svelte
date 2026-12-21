@@ -1,6 +1,6 @@
 <script>
-  // The FediTap toolbar button in Safari (Mac, iPad). States: grey (not checked / not on the Fediverse), pulsing grey
-  // (checking), accent with a P or @ badge (found on the page), accent (found through your server), half accent
+  // The FediTap toolbar button in Safari (Mac, iPad). States: grey (not checked / nothing to act on), pulsing grey
+  // (checking), accent with an F, B or FB badge for a Fediverse post, a Bluesky post or both, or @ for a profile (found on the page), accent (found through your server), half accent
   // (only the author), grey with ! (couldn’t check), ✓ badge (already acted on). Words live in the popup.
   // WebExtension: `browser.action.setIcon` / `setBadgeText` per tab. The icon state is never the only signal.
   import { useWorld } from "../devices/context.js";
@@ -70,16 +70,16 @@
     box-sizing: border-box;
     border-radius: 0.6em;
     background: var(--tint);
-    color: #fff;
+    color: var(--on-tint);
     font-size: 0.62em;
     font-weight: 700;
     display: grid;
     place-items: center;
   }
   .badge.bad {
-    background: var(--orange);
+    background: var(--red);
   }
   .badge.ok {
-    background: var(--green);
+    background: var(--tint);
   }
 </style>

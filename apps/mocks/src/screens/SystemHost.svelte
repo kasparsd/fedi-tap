@@ -149,7 +149,7 @@
   em {
     font-style: normal;
     color: var(--tint);
-    background: var(--tint-soft);
+    background: var(--fill3);
     padding: 0.05em 0.5em;
     border-radius: 0.5em;
   }
@@ -158,7 +158,7 @@
     display: flex;
     align-items: center;
     gap: 0.5em;
-    color: var(--green);
+    color: var(--tint);
   }
   .ctl {
     display: flex;

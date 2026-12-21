@@ -110,13 +110,13 @@
   :global([data-idiom="mac"]) .item.hot,
   :global([data-idiom="mac"]) .item:hover:not(:disabled) {
     background: var(--tint);
-    color: #fff;
+    color: var(--on-tint);
   }
   :global([data-idiom="mac"]) .item.hot .kbd,
   :global([data-idiom="mac"]) .item:hover .kbd,
   :global([data-idiom="mac"]) .item.hot .mark,
   :global([data-idiom="mac"]) .item:hover .mark {
-    color: #fff;
+    color: var(--on-tint);
   }
   :global([data-idiom="mac"]) .txt {
     white-space: nowrap;

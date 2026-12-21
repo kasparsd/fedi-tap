@@ -8,7 +8,7 @@ Interactive HTML mocks of the native FediTap apps (iPhone, iPad, Mac). They sett
 cd apps/mocks
 npm install
 npm run dev          # http://localhost:5190
-npm run check        # svelte-check, no warnings allowed
+npm run check        # colour-literal check, then svelte-check (no warnings allowed)
 npm run build        # static site in dist/ (relative URLs, host it anywhere)
 npm run screenshots  # one PNG per flow step into docs/native/mocks/ and docs/native/mocks.md
 ```
@@ -25,13 +25,15 @@ src/
   kit/       native component kit; each header comment names its SwiftUI counterpart
   devices/   frames (IPhone, IPad, Mac desktop with menu bar and Dock; Pane for Split View) + context.js (device, idiom, sizeClass, world)
   screens/   FediTap's own screens, written once; they read size class and idiom from context
-  flows/     F1…F16: metadata + ordered steps (state, "next", notes)
+  flows/     F1…F17: metadata + ordered steps (state, "next", notes)
   gallery/   the shell: router (URL hash), Stage (a device + a step), notes, screens index
-tools/       screenshots.js, optimize-images.py
+tools/       screenshots.js, check-colors.js, optimize-images.py
 ```
 
-- **One model.** `World` holds accounts (the iCloud list; each has a `network`, a `serverKind` and a `caps` object that the screens read: the action cards list `caps.actions`, never a protocol name), per-device connected tokens, reactions, drafts, Recent, network condition, ended sessions and all UI state. Mutations are plain methods (`act`, `send`, `beginConnect`, …). It is an instance, not a singleton, so the Screens index can hold one per step. Timers are simulated and skipped with `instant=1`.
+- **One model.** `World` holds accounts (the iCloud list; each has a `network`, a `serverKind`, an optional `acct` (how a handle-style address is written, `@mira.pds.example`) and a `caps` object that the screens read: the action cards list `caps.actions`, never a protocol name), per-device connected tokens, reactions, drafts, Recent, network condition, ended sessions and all UI state. Mutations are plain methods (`act`, `send`, `beginConnect`, …). It is an instance, not a singleton, so the Screens index can hold one per step. Timers are simulated and skipped with `instant=1`.
 - **Action cards.** Under a post or profile, `AccountCards` shows one `AccountCard` per connected account (most recently used first), each resolving the link through its own account (`World.cardState`: loading, ok, failed, ended, unavailable) with its own per-account state (`World.reaction(target, account)`). There is no account switcher; the composer's From row is the only account picker.
+- **Several networks.** The Bluesky account (`BLUESKY` in the fixtures) is not in the default account list: flows about it, and the several-accounts flows, add it with `w.addBluesky()`. A target says which networks it exists on (`on`); a blog post that names an object on each network is a `page` with `objects`, and each card acts on its own network's object and says so (`World.actsOn`). A card whose account's network is not in `on` is `unavailable` ("Not on the Fediverse." with Post Link). The Connect field is parsed by `World.parseConnect` (server, `@you@server`, handle, `did:`).
+- **Colours.** Only Apple's semantic system colours, defined once in `src/kit/tokens.css` with their exact light and dark values (iOS names on touch, the AppKit ones on the Mac idiom): label levels, system and grouped backgrounds, separator, fills, grays, the blue tint, red for errors and destructive actions only (systemGreen exists for the iOS switch alone). No other colour literals in `kit/` or `screens/`; `tools/check-colors.js` (run by `npm run check`) fails on them, except fixture photos, device frames, the Mac desktop, system keyboard and other apps' screens. Action buttons are plain tint, the on state is the filled symbol and the changed label, avatars are grey monograms, status text is secondary label.
 - **Scene.** `screens/Scene.svelte` turns `world.ui` into pixels: the host app behind (Safari, Photos, the FediTap app, system screens), then what is presented over it (system share sheet, the Share extension, sign-in). Flows never draw anything; they set state.
 - **Screens adapt, they don't branch.** A screen reads `useDevice()` (`sizeClass: compact|regular`, `idiom: touch|mac`) and never the device name for content. Tokens are scoped by `[data-idiom]` in `kit/tokens.css`, so Mac controls can differ without touching screens. Sizes are in `em`; the frame's font size is the body size times the Dynamic Type scale.
 - **Kit components** name their SwiftUI API in the header comment (`NavigationBar`, `List/Section/Row`, `Button`, `Menu`, `Sheet`, `Alert`, `TextEditor`, `Picker`, `Toggle`, `TabBar`, `Sidebar`, `ContentUnavailable`, `SystemShareSheet`, `AuthSession`, …). The Safari extension popup is the one exception: it is HTML, styled like the web app.
@@ -54,4 +56,4 @@ tools/       screenshots.js, optimize-images.py
 
 ## State of the work
 
-Every flow F1–F16 is complete on iPhone, iPad and Mac, through the same adaptive screens. iPad (regular size class) has the sidebar split view, centred form-sheet Share extension, context menus, keyboard shortcuts (⌘N, ⌘↩) and a Split View scene (Safari + FediTap side by side, drag a link across in F11). The Mac is a 1280×800 macOS 26 desktop: menu bar with FediTap menus, Dock (with Handoff), app window with a source-list sidebar and unified toolbar, window-attached sheets, a Settings window (⌘, with Accounts/General/Safari/About panes), Safari with the Share menu and extension popover, Services, `web+` links and hover states. Slide Over, several FediTap windows and Stage Manager are not mocked. The app icon and Safari toolbar glyphs come from `public/icons/` (generated by the icon tooling).
+Every flow F1–F17 is complete on iPhone, iPad and Mac, through the same adaptive screens. iPad (regular size class) has the sidebar split view, centred form-sheet Share extension, context menus, keyboard shortcuts (⌘N, ⌘↩) and a Split View scene (Safari + FediTap side by side, drag a link across in F11). The Mac is a 1280×800 macOS 26 desktop: menu bar with FediTap menus, Dock (with Handoff), app window with a source-list sidebar and unified toolbar, window-attached sheets, a Settings window (⌘, with Accounts/General/Safari/About panes), Safari with the Share menu and extension popover, Services, `web+` links and hover states. Slide Over, several FediTap windows and Stage Manager are not mocked. The app icon and Safari toolbar glyphs come from `public/icons/` (generated by the icon tooling).

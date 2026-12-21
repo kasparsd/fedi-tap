@@ -1,8 +1,9 @@
 <script>
-  // Account picture: a coloured circle with initials (no remote images in the mocks).
+  // Account picture without a photo: the Contacts monogram, a systemGray gradient with white initials (no per-person colours,
+  // no remote images in the mocks). `hue` is accepted and ignored.
   // SwiftUI counterpart: AsyncImage in a Circle() clip, with this as the placeholder.
-  /** @type {{ name: string, hue: number, size?: string, ring?: boolean, badge?: string }} */
-  let { name, hue, size = "2.4em", ring = false, badge = "" } = $props();
+  /** @type {{ name: string, hue?: number, size?: string, ring?: boolean, badge?: string }} */
+  let { name, hue = 0, size = "2.4em", ring = false, badge = "" } = $props();
   const initials = $derived(
     name
       .split(/\s+/)
@@ -18,8 +19,7 @@
   class:ring
   style:width={size}
   style:height={size}
-  style:background="linear-gradient(145deg, hsl({hue} 65% 62%), hsl({(hue + 30) % 360} 60% 42%))"
-  aria-hidden="true"
+    aria-hidden="true"
 >
   {initials}
   {#if badge}<span class="badge">{badge}</span>{/if}
@@ -32,7 +32,8 @@
     display: inline-grid;
     place-items: center;
     border-radius: 50%;
-    color: #fff;
+    background: linear-gradient(180deg, var(--gray2), var(--gray));
+    color: var(--on-tint);
     font-weight: 600;
     font-size: 0.82em;
     letter-spacing: 0.02em;

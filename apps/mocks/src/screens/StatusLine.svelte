@@ -39,7 +39,7 @@
     display: none;
   }
   .bad {
-    color: var(--orange);
+    color: var(--red);
     display: inline-flex;
   }
   .txt {

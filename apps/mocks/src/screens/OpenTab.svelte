@@ -1,5 +1,5 @@
 <script>
-  // Open a Link: paste a Fediverse link and react to it in the app. After sign-in from the Share sheet it opens on the same
+  // Open a Link: paste a link to a post or profile and react to it in the app. After sign-in from the Share sheet it opens on the same
   // link. The title bar holds New Post (and Drafts) and, once a link is open, the standard back button (no account menu: each account has its own action card under the post).
   // SwiftUI: NavigationStack { List { TextField + Buttons } .navigationTitle("Open a Link") .toolbar { New Post } }
   // with NavigationLink(value:) to TargetView.

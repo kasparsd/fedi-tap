@@ -26,7 +26,7 @@
     color: var(--label2);
   }
   .ic.warn {
-    color: var(--orange);
+    color: var(--label2);
   }
   h2 {
     margin: 0;

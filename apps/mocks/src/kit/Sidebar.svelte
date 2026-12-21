@@ -104,7 +104,7 @@
     background: var(--hover);
   }
   .item.sel {
-    background: var(--tint-soft);
+    background: var(--fill3);
     font-weight: 600;
   }
   .mac .item {

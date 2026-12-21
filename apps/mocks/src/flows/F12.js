@@ -6,7 +6,7 @@ export default {
   title: "Problems",
   group: "System",
   devices: ["iphone", "ipad", "mac"],
-  summary: "No network, a server that refuses, a link that isn’t on the Fediverse, a server that isn’t supported.",
+  summary: "No network, a server that refuses, a link with nothing to act on, a server that isn’t supported.",
   base(w) {
     signedIn(w);
   },
@@ -68,7 +68,7 @@ export default {
     },
     {
       id: "plain",
-      title: "Not on the Fediverse",
+      title: "Nothing to act on here",
       set: (w) => {
         inSafari(w, "plain");
         inExtension(w, "plain");

@@ -3,6 +3,7 @@
   // resolving the link through its own server. The post shows as soon as the public fetch or any account's lookup
   // succeeds; cards load, fail and reconnect independently. Used by the Share extension and by the app's Open tab.
   import { useWorld } from "../devices/context.js";
+  import Icon from "../kit/Icon.svelte";
   import Progress from "../kit/Progress.svelte";
   import AccountCards from "./AccountCards.svelte";
   import LinkCard from "./LinkCard.svelte";
@@ -17,7 +18,7 @@
   const t = $derived(w.target(targetId));
   const states = $derived(w.cardAccounts.map((a) => w.cardState(a.id)));
   /** The post can be shown: the page itself carried it, or an account's server returned it. */
-  const known = $derived(t?.resolution === "found-on-page" || states.includes("ok"));
+  const known = $derived(t?.resolution === "found-on-page" || t?.resolution === "from-link" || states.includes("ok"));
 </script>
 
 {#if loading}
@@ -31,7 +32,13 @@
   {#if known && t.kind === "profile"}
     <ProfileCard target={t} {cards} />
   {:else}
-    {#if known}
+    {#if known && t.page}
+      <div class="linkbox">
+        <LinkCard target={t} />
+        <p class="names"><Icon name="checkmark.seal" size="0.95em" /> This page names {w.pageNames(t.id)}.</p>
+      </div>
+      <div class="gap"></div>
+    {:else if known}
       <PostCard target={t} />
       <div class="gap"></div>
     {:else if states.includes("loading")}
@@ -52,6 +59,12 @@
   }
   .gap {
     height: 0.9em;
+  }
+  .names {
+    margin: 0;
+    padding: 0 1em 0.9em 4.2em;
+    font-size: 0.82em;
+    color: var(--label2);
   }
   .linkbox {
     margin: 0 var(--inset);

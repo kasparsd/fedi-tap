@@ -93,9 +93,9 @@ export default {
       next: "Tap Liked again to unlike (or press another action)",
       advanceWhen: (w) => !w.reaction("post").liked,
       notes: [
-        "UX: The button itself says it: the heart fills and turns pink, the label becomes “Liked”. It is never the loud blue pill; no toast, no Undo button (HIG Feedback: status next to the item it describes). The card already names the account, so there is no “Liked as @mira…” caption; a state line appears only when it adds something (“Follow requested, waiting for approval”, a failure with Retry).",
+        "UX: The button itself says it: the heart fills and the label becomes “Liked”, both in the accent colour, with no background fill and no per-action colour; no toast, no Undo button (HIG Feedback: status next to the item it describes). The card already names the account, so there is no “Liked as @mira…” caption; a state line appears only when it adds something (“Follow requested, waiting for approval”, a failure with Retry).",
         "UX: Haptic: `.sensoryFeedback(.success, trigger:)`. VoiceOver: each button’s label includes the account (“Liked, as @mira@social.example”) and `AccessibilityNotification.Announcement(\"Liked\")` confirms.",
-        "SwiftUI: `Toggle(isOn:)` with `.toggleStyle(.button)` and `.tint(.pink)` only while on; `.contentTransition(.symbolEffect(.replace))` and `.symbolEffect(.bounce, value:)`; the optional state line is a `Text` in `.footnote`, secondary.",
+        "SwiftUI: `Toggle(isOn:)` with `.toggleStyle(.button)` and the symbol variant `.fill` only while on (the tint is the app’s accent); `.contentTransition(.symbolEffect(.replace))` and `.symbolEffect(.bounce, value:)`; the optional state line is a `Text` in `.footnote`, secondary.",
       ],
     },
     {

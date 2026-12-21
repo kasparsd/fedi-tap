@@ -120,7 +120,7 @@ export default {
       },
       next: "Tap Done",
       advanceWhen: (w) => w.ui.extView === "target",
-      notes: ["UX: With results to acknowledge, Done takes Post’s place in the toolbar (trailing, prominent); there is no large Done button at the bottom. Done clears the draft; the three posts show in Recent in the app."],
+      notes: ["UX: With results to acknowledge, one Done (prominent, trailing) takes the Cancel and Post row’s place below the results, not in the navigation bar. Done clears the draft; the three posts show in Recent in the app."],
     },
     {
       id: "partial",

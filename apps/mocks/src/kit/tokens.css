@@ -14,25 +14,44 @@
   --radius-card: 1.05em;
 }
 
+/* Colours. Only Apple's semantic system colours, with their exact values, are defined here (this file is the one place
+   with colour literals; `npm run check` fails on literals elsewhere in kit/ and screens/). Names map to UIKit's:
+   --label/--label2/--label3/--label4 = label…quaternaryLabel, --bg/--bg2 = systemBackground/secondarySystemBackground,
+   --bg-grouped/--cell/--cell3 = systemGroupedBackground and the secondary and tertiary grouped ones, --sep/--sep-opaque =
+   separator/opaqueSeparator, --fill…--fill4 = systemFill…quaternarySystemFill, --gray…--gray6 = systemGray…systemGray6,
+   --tint = systemBlue (the accent), --red = systemRed (errors and destructive only), --green = systemGreen (the iOS
+   switch only). The Mac block below re-maps the same names to AppKit's: labelColor…, windowBackgroundColor,
+   controlBackgroundColor, underPageBackgroundColor, separatorColor, controlAccentColor, selectedContentBackgroundColor.
+   Below them: system materials, shadows and the keyboard, which are chrome and not colours a screen chooses. */
 [data-theme="light"] {
   color-scheme: light;
+  --label: #000000;
+  --label2: rgba(60, 60, 67, 0.6);
+  --label3: rgba(60, 60, 67, 0.3);
+  --label4: rgba(60, 60, 67, 0.18);
   --bg: #ffffff;
+  --bg2: #f2f2f7;
   --bg-grouped: #f2f2f7;
   --cell: #ffffff;
+  --cell3: #f2f2f7;
   --sheet: #f2f2f7;
-  --label: #000000;
-  --label2: rgba(60, 60, 67, 0.62);
-  --label3: rgba(60, 60, 67, 0.32);
-  --sep: rgba(60, 60, 67, 0.2);
-  --fill: rgba(120, 120, 128, 0.16);
-  --fill2: rgba(120, 120, 128, 0.1);
-  --tint: #0088ff;
-  --tint-soft: rgba(0, 136, 255, 0.14);
+  --sep: rgba(60, 60, 67, 0.29);
+  --sep-opaque: #c6c6c8;
+  --fill: rgba(120, 120, 128, 0.2);
+  --fill2: rgba(120, 120, 128, 0.16);
+  --fill3: rgba(120, 120, 128, 0.12);
+  --fill4: rgba(120, 120, 128, 0.08);
+  --gray: #8e8e93;
+  --gray2: #aeaeb2;
+  --gray3: #c7c7cc;
+  --gray4: #d1d1d6;
+  --gray5: #e5e5ea;
+  --gray6: #f2f2f7;
+  --tint: #007aff;
   --on-tint: #ffffff;
-  --red: #ff383c;
-  --pink: #ff2d55;
+  --red: #ff3b30;
   --green: #34c759;
-  --orange: #ff8d28;
+  --selected: rgba(120, 120, 128, 0.2);
   --glass: rgba(255, 255, 255, 0.58);
   --glass-strong: rgba(255, 255, 255, 0.78);
   --glass-edge: rgba(255, 255, 255, 0.9);
@@ -47,23 +66,33 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
+  --label: #ffffff;
+  --label2: rgba(235, 235, 245, 0.6);
+  --label3: rgba(235, 235, 245, 0.3);
+  --label4: rgba(235, 235, 245, 0.18);
   --bg: #000000;
+  --bg2: #1c1c1e;
   --bg-grouped: #000000;
   --cell: #1c1c1e;
+  --cell3: #2c2c2e;
   --sheet: #1c1c1e;
-  --label: #ffffff;
-  --label2: rgba(235, 235, 245, 0.62);
-  --label3: rgba(235, 235, 245, 0.32);
-  --sep: rgba(84, 84, 88, 0.55);
+  --sep: rgba(84, 84, 88, 0.6);
+  --sep-opaque: #38383a;
   --fill: rgba(120, 120, 128, 0.36);
-  --fill2: rgba(120, 120, 128, 0.24);
-  --tint: #0091ff;
-  --tint-soft: rgba(0, 145, 255, 0.22);
+  --fill2: rgba(120, 120, 128, 0.32);
+  --fill3: rgba(118, 118, 128, 0.24);
+  --fill4: rgba(118, 118, 128, 0.18);
+  --gray: #8e8e93;
+  --gray2: #636366;
+  --gray3: #48484a;
+  --gray4: #3a3a3c;
+  --gray5: #2c2c2e;
+  --gray6: #1c1c1e;
+  --tint: #0a84ff;
   --on-tint: #ffffff;
-  --red: #ff4245;
-  --pink: #ff375f;
+  --red: #ff453a;
   --green: #30d158;
-  --orange: #ff9230;
+  --selected: rgba(120, 120, 128, 0.36);
   --glass: rgba(60, 60, 64, 0.55);
   --glass-strong: rgba(50, 50, 54, 0.8);
   --glass-edge: rgba(255, 255, 255, 0.16);
@@ -95,16 +124,27 @@
   --radius-sheet: 0.9em;
 }
 
-/* macOS 26: window background, grouped form cells and separators differ from iOS. */
+/* macOS: the same names, AppKit's values. --bg windowBackgroundColor, --cell controlBackgroundColor, --bg-grouped
+   underPageBackgroundColor, --selected selectedContentBackgroundColor (sidebar and list selection). */
 [data-idiom="mac"][data-theme="light"] {
-  --bg: #f6f6f6;
-  --bg-grouped: #f1f1f2;
+  --label: rgba(0, 0, 0, 0.85);
+  --label2: rgba(0, 0, 0, 0.5);
+  --label3: rgba(0, 0, 0, 0.25);
+  --label4: rgba(0, 0, 0, 0.1);
+  --bg: #ececec;
+  --bg2: #ececec;
+  --bg-grouped: #e5e5e5;
   --cell: #ffffff;
-  --sheet: #f6f6f6;
+  --cell3: #ffffff;
+  --sheet: #ececec;
   --sep: rgba(0, 0, 0, 0.1);
-  --fill: rgba(0, 0, 0, 0.07);
-  --fill2: rgba(0, 0, 0, 0.045);
-  --tint: #0a7aff;
+  --sep-opaque: #d9d9d9;
+  --fill: rgba(0, 0, 0, 0.1);
+  --fill2: rgba(0, 0, 0, 0.08);
+  --fill3: rgba(0, 0, 0, 0.05);
+  --fill4: rgba(0, 0, 0, 0.03);
+  --tint: #007aff;
+  --selected: #0063e1;
   --push: #ffffff;
   --push-edge: rgba(0, 0, 0, 0.16);
   --hover: rgba(0, 0, 0, 0.06);
@@ -112,14 +152,24 @@
   --menu: rgba(248, 248, 250, 0.82);
 }
 [data-idiom="mac"][data-theme="dark"] {
-  --bg: #1e1e20;
-  --bg-grouped: #1a1a1c;
-  --cell: #2a2a2d;
-  --sheet: #242426;
+  --label: rgba(255, 255, 255, 0.85);
+  --label2: rgba(255, 255, 255, 0.55);
+  --label3: rgba(255, 255, 255, 0.25);
+  --label4: rgba(255, 255, 255, 0.1);
+  --bg: #323232;
+  --bg2: #323232;
+  --bg-grouped: #282828;
+  --cell: #1e1e1e;
+  --cell3: #1e1e1e;
+  --sheet: #323232;
   --sep: rgba(255, 255, 255, 0.1);
+  --sep-opaque: #424242;
   --fill: rgba(255, 255, 255, 0.1);
-  --fill2: rgba(255, 255, 255, 0.06);
+  --fill2: rgba(255, 255, 255, 0.08);
+  --fill3: rgba(255, 255, 255, 0.05);
+  --fill4: rgba(255, 255, 255, 0.03);
   --tint: #0a84ff;
+  --selected: #0059d1;
   --push: rgba(255, 255, 255, 0.14);
   --push-edge: rgba(255, 255, 255, 0.12);
   --hover: rgba(255, 255, 255, 0.09);

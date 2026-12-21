@@ -4,26 +4,27 @@
   // SwiftUI: a VStack in a grouped Section/GroupBox; remote text is plain Text (never rendered as HTML). The author row is a
   // Button (or Link) that opens the app on the account: it states where it goes with the trailing arrow.up.forward.app
   // symbol, with no confirmation alert (opening an app destroys nothing).
+  import { addr } from "../model/fixtures.js";
   import { useWorld } from "../devices/context.js";
   import Avatar from "../kit/Avatar.svelte";
   import Icon from "../kit/Icon.svelte";
   import Thumb from "../kit/Thumb.svelte";
 
-  /** @type {{ target: import('../model/fixtures.js').Target }} */
-  let { target } = $props();
+  /** @type {{ target: import('../model/fixtures.js').Target, plain?: boolean }} */
+  let { target, plain = false } = $props();
   const w = useWorld();
   const a = $derived(/** @type {import('../model/fixtures.js').Author} */ (target.author));
 </script>
 
 <article class="card" aria-label="Post by {a.name}">
   <header>
-    <button class="author" disabled={w.ui.share !== "ext"} aria-label="{a.name}, {w.ui.share === 'ext' ? 'Open in FediTap' : 'author'}" onclick={() => w.openInApp(target.id)}>
+    <button class="author" disabled={plain || w.ui.share !== "ext"} aria-label="{a.name}, {!plain && w.ui.share === 'ext' ? 'Open in FediTap' : 'author'}" onclick={() => w.openInApp(target.id)}>
       <Avatar name={a.name} hue={a.hue} size="2.8em" />
       <span class="who">
         <strong>{a.name}</strong>
-        <span class="handle">@{a.handle}@{a.server}</span>
+        <span class="handle">{addr(a)}</span>
       </span>
-      {#if w.ui.share === "ext"}<span class="go"><Icon name="arrow.up.forward.app" size="1em" /></span>{/if}
+      {#if !plain && w.ui.share === "ext"}<span class="go"><Icon name="arrow.up.forward.app" size="1em" /></span>{/if}
     </button>
     <time>{target.time}</time>
   </header>

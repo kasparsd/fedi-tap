@@ -58,9 +58,9 @@
         <span class="mi">Open Link in New Tab</span>
         <span class="mi">Copy Link</span>
         <hr />
-        <button class="mi hot" role="menuitem" onclick={() => { sx.context = false; w.act("like", w.ui.hostTarget); }}>Like on the Fediverse</button>
-        <button class="mi hot" role="menuitem" onclick={() => { sx.context = false; w.act("repost", w.ui.hostTarget); }}>Repost on the Fediverse</button>
-        <button class="mi hot" role="menuitem" onclick={() => (sx.context = false)}>Copy Fediverse link</button>
+        <button class="mi hot" role="menuitem" onclick={() => { sx.context = false; w.act("like", w.ui.hostTarget); }}>Like with FediTap</button>
+        <button class="mi hot" role="menuitem" onclick={() => { sx.context = false; w.act("repost", w.ui.hostTarget); }}>Repost with FediTap</button>
+        <button class="mi hot" role="menuitem" onclick={() => (sx.context = false)}>Copy Link with FediTap</button>
       </div>
     {/if}
   {:else}

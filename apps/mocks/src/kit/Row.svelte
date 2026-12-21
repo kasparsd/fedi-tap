@@ -104,7 +104,7 @@
     width: 1.75em;
     height: 1.75em;
     border-radius: 0.4em;
-    color: #fff;
+    color: var(--on-tint);
     flex: none;
   }
   .ic.plain {

@@ -29,7 +29,7 @@
     <div class="hero">
       <div class="mark"><AppIcon size="5em" /></div>
       <h1>Welcome to FediTap</h1>
-      <p class="sub">Connect an account to like, repost, bookmark and reply from the Share sheet.</p>
+      <p class="sub">Connect a Mastodon or Bluesky account to like, repost and reply from the Share sheet.</p>
     </div>
     <Connect chrome="page" />
   </div>
@@ -113,7 +113,7 @@
     width: 1.9em;
     height: 1.9em;
     border-radius: 50%;
-    background: var(--tint-soft);
+    background: var(--fill3);
     color: var(--tint);
     display: grid;
     place-items: center;

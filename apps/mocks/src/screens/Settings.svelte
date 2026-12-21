@@ -47,13 +47,13 @@
   {:else if route === "safari"}
     {#if !mac}<NavigationBar title="Safari Extension" onback={back} />{/if}
     <List label="Safari extension">
-      <Section header="Detect Fediverse Pages" footer="Off by default. When on, Safari asks to let FediTap read pages on all websites. FediTap looks only at the page itself (its Fediverse link and author tag) and never asks your server what you’re reading until you open the popup. The page address and tags are not stored or sent anywhere else.">
-        <Row title="Detect Fediverse Pages" icon="eye">
-          {#snippet trailing()}<Toggle label="Detect Fediverse Pages" checked={w.sxDetect} onchange={(v) => { if (v) w.ui.sx.perm = true; else w.sxDetect = false; }} />{/snippet}
+      <Section header="Detect Posts on Pages" footer="Off by default. When on, Safari asks to let FediTap read pages on all websites. FediTap looks only at the page itself (its links to a Fediverse or Bluesky post, and its author tag) and never asks your server what you’re reading until you open the popup. The page address and tags are not stored or sent anywhere else.">
+        <Row title="Detect Posts on Pages" icon="eye">
+          {#snippet trailing()}<Toggle label="Detect Posts on Pages" checked={w.sxDetect} onchange={(v) => { if (v) w.ui.sx.perm = true; else w.sxDetect = false; }} />{/snippet}
         </Row>
       </Section>
       <Section header="Without Detection" footer="FediTap still works from its toolbar button on any page. It reads the page’s address only when you open it.">
-        <Row title="Takes Over Follow Dialogs" subtitle="On other servers: “Follow with FediTap as @mira”. Needs detection." icon="person.badge.plus" />
+        <Row title="Takes Over Follow Dialogs" subtitle="On other servers’ Follow pages: “Follow with FediTap…”. Needs detection." icon="person.badge.plus" />
       </Section>
     </List>
   {:else if route === "shortcuts"}

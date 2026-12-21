@@ -2,6 +2,7 @@
   // The web page the person is looking at in Safari (made up). Not a FediTap screen; it exists so the mocks
   // can show the Share sheet opening on a real-looking source: a post page, a profile, an article, a recipe.
   import { useWorld } from "../devices/context.js";
+  import { addr } from "../model/fixtures.js";
   import Mark from "../kit/Mark.svelte";
   import Avatar from "../kit/Avatar.svelte";
   import Thumb from "../kit/Thumb.svelte";
@@ -11,16 +12,20 @@
   const w = useWorld();
   const t = $derived(w.target(targetId));
   const failing = $derived(t?.kind === "failing");
+  const followed = $derived(w.accounts.some((x) => w.reaction(targetId, x.id).follow !== "no"));
   const a = $derived(t?.author ?? { name: "Sam Weaver", handle: "sam", server: "down.example", hue: 25 });
 </script>
 
 <div class="page" data-kind={t?.kind}>
-  {#if t?.kind === "article" || t?.kind === "plain"}
+  {#if t?.kind === "article" || t?.kind === "plain" || t?.page}
     <div class="site">{t.site}</div>
     <h1>{t.title}</h1>
     {#if t.byline}<div class="by">By {t.byline} · 6 min read</div>{/if}
     <div class="hero"><Thumb hue={t.kind === "plain" ? 25 : 215} scene={t.kind === "plain" ? "food" : "sky"} radius="0.6em" ratio="16 / 8" /></div>
-    {#if t.kind === "article"}
+    {#if t.page}
+      <p>{t.summary}</p>
+      <p>Pick seed heads when they rattle, dry them on paper for a week and write the date on the envelope before anything else.</p>
+    {:else if t.kind === "article"}
       <p class:sel={w.ui.selection}>{t.selection}</p>
       <p>Most of what we build competes for a few seconds of someone’s day. A calmer approach starts from a different question: what would this do if it never needed you to come back?</p>
       <p>That means saving state without being asked, saying plainly what happened, and leaving things alone when they are done.</p>
@@ -32,35 +37,31 @@
     <div class="srv">{a.server}</div>
     {#if w.sxDetect && w.active}
       <div class="sxbar" role="region" aria-label="FediTap">
-        <span><strong><Mark size="1.1em" /> FediTap</strong> Follow with FediTap as <strong>{w.full(w.active)}</strong></span>
-        {#if w.reaction("profile").follow === "no"}
-          <button onclick={() => w.act("follow", "profile")}>Follow</button>
-        {:else}
-          <span class="fin">{w.reaction("profile").follow === "requested" ? "Follow requested" : "Following"} <button class="u" onclick={() => w.act("follow", "profile")}>Unfollow</button></span>
-        {/if}
+        <span><strong><Mark size="1.1em" /> FediTap</strong> {followed ? "Following with FediTap" : "Follow with FediTap…"}</span>
+        <button onclick={() => (w.ui.sx.popup = true)}>{followed ? "Manage…" : "Follow…"}</button>
       </div>
     {/if}
     <h1>Follow {a.name}</h1>
-    <div class="prof"><Avatar name={a.name} hue={a.hue} size="3em" /><div><strong>{a.name}</strong><span>@{a.handle}@{a.server}</span></div></div>
+    <div class="prof"><Avatar name={a.name} hue={a.hue} size="3em" /><div><strong>{a.name}</strong><span>{addr(a)}</span></div></div>
     <p>You are not signed in on {a.server}. Enter your username@domain to follow from your own server:</p>
     <div class="fake">you@your.server</div>
     <div class="fakebtn">Proceed to follow</div>
   {:else if t?.kind === "profile"}
-    <div class="srv">{a.server}</div>
-    <div class="prof"><Avatar name={a.name} hue={a.hue} size="4em" /><div><h1>{a.name}</h1><span>@{a.handle}@{a.server}</span></div></div>
+    <div class="srv">{t?.on?.[0] === "atproto" ? "bsky.app" : a.server}</div>
+    <div class="prof"><Avatar name={a.name} hue={a.hue} size="4em" /><div><h1>{a.name}</h1><span>{addr(a)}</span></div></div>
     <p>{t.author?.bio}</p>
     {#each t.recent ?? [] as p}<div class="post"><p>{p.text}</p><span>{p.time}</span></div>{/each}
   {:else}
-    <div class="srv">{a.server}</div>
+    <div class="srv">{t?.on?.[0] === "atproto" ? "bsky.app" : a.server}</div>
     <div class="post big">
-      <div class="prof"><Avatar name={a.name} hue={a.hue} size="3em" /><div><strong>{a.name}</strong><span>@{a.handle}@{a.server}</span></div></div>
+      <div class="prof"><Avatar name={a.name} hue={a.hue} size="3em" /><div><strong>{a.name}</strong><span>{addr(a)}</span></div></div>
       <p>{failing ? "Server maintenance tonight, back in an hour. Thanks for your patience." : t?.text}</p>
       {#if t?.images?.length}
         <div class="imgs">{#each t.images as img}<Thumb hue={img.hue} scene={img.scene} radius="0.4em" label={img.alt} />{/each}</div>
       {/if}
       <span class="time">{failing ? "1h" : t?.time} · Public</span>
     </div>
-    <p class="login">Log in to reply or follow from your own server.</p>
+    <p class="login">{t?.on?.[0] === "atproto" ? "Sign in to reply, like or follow." : "Log in to reply or follow from your own server."}</p>
   {/if}
 </div>
 
@@ -140,7 +141,7 @@
     margin-bottom: 1em;
     border: 1px solid var(--tint);
     border-radius: 0.5em;
-    background: var(--tint-soft);
+    background: var(--fill3);
     font-size: 0.9em;
   }
   .sxbar button {
@@ -151,12 +152,6 @@
     padding: 0.35em 0.8em;
     font: inherit;
     font-weight: 600;
-  }
-  .sxbar .u {
-    border: 0;
-    background: none;
-    text-decoration: underline;
-    padding: 0;
   }
   .fake,
   .fakebtn {

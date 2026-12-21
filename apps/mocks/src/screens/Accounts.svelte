@@ -41,7 +41,7 @@
   {#if w.sync && w.elsewhere.length}
     <Section header="From iCloud" footer="Your account list syncs through iCloud. Sign-in stays on each device.">
       {#each w.elsewhere as a}
-        <Row title={a.name} subtitle={w.full(a)} onclick={() => (pane ? openAccount(a.id) : w.beginConnect(a.server, a.id))}>
+        <Row title={a.name} subtitle={w.full(a)} onclick={() => (pane ? openAccount(a.id) : w.beginConnect(w.connectInput(a), a.id))}>
           {#snippet leading()}<Avatar name={a.name} hue={a.hue} size="2.5em" />{/snippet}
           {#snippet trailing()}<span class="connect">Connect</span>{/snippet}
         </Row>

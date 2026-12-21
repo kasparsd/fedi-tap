@@ -48,7 +48,7 @@
     font-variant-numeric: tabular-nums;
   }
   .count.near {
-    color: var(--orange);
+    color: var(--label);
   }
   .count.over {
     color: var(--red);

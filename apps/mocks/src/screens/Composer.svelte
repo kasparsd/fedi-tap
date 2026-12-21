@@ -1,10 +1,14 @@
 <script>
   // The one composer, used for Reply, Write a Post with a link, Share photos and New Post in the app.
-  // Layout follows Mail and Messages: the editor first, the secondary controls (photos, who can see it, language, the
-  // characters left) in the bar above the keyboard, which iPhone always shows while composing (so it is drawn). On iPad
-  // and the Mac the same bar sits at the bottom of the sheet. Cancel leading, Post trailing and prominent; on the
-  // result list Done alone (trailing) takes Post's place and Cancel goes. Cancel with text asks: Delete Draft / Save Draft.
-  // SwiftUI: NavigationStack { List/ScrollView { … } .toolbar { Cancel / Post } } with
+  // The editor first, the secondary controls (photos, who can see it, language, the characters left) in the bar above
+  // the keyboard, which iPhone always shows while composing (so it is drawn). On iPad and the Mac the same bar sits at the
+  // bottom of the sheet. Cancel and Post are not in the navigation bar: they are one row directly below the text area
+  // (after the attachments), just above that bar and the keyboard: Cancel bordered and leading, Post the one prominent
+  // button, trailing (Esc and ⌘↩ on iPad and the Mac). The navigation bar has only the title. On the result list one Done
+  // takes the row's place. A reply or mention shows the post or profile it is about, as the same card as in the Share
+  // card, and says "Replying as …" under the text. Cancel with text asks: Delete Draft / Save Draft.
+  // SwiftUI: NavigationStack { List/ScrollView { … } .safeAreaInset(edge: .bottom) { HStack { Button("Cancel", role: .cancel)
+  // .keyboardShortcut(.cancelAction); Spacer(); Button("Post") .buttonStyle(.borderedProminent) .keyboardShortcut(.defaultAction) } } } with
   // ToolbarItemGroup(placement: .keyboard) { PhotosPicker; Menu { Picker("Who Can See It") }; Menu { Picker("Language") };
   // Spacer(); Text(remaining) }, TextEditor, and .confirmationDialog on Cancel. From and Description are pushed screens.
   import { useDevice, useWorld } from "../devices/context.js";
@@ -18,6 +22,8 @@
   import Menu from "../kit/Menu.svelte";
   import NavigationBar from "../kit/NavigationBar.svelte";
   import Progress from "../kit/Progress.svelte";
+  import PostCard from "./PostCard.svelte";
+  import ProfileCard from "./ProfileCard.svelte";
   import Row from "../kit/Row.svelte";
   import Section from "../kit/Section.svelte";
   import TextEditor from "../kit/TextEditor.svelte";
@@ -40,6 +46,15 @@
   const target = $derived(
     where === "ext" ? w.target(w.ui.shareTarget) : (Object.values(TARGETS).find((t) => draft.link && t.url === draft.link) ?? null),
   );
+  /** With the keyboard up, the text area scrolls into view (the card above it scrolls off the top, as UIKit does). */
+  let root = $state(/** @type {HTMLElement|null} */ (null));
+  $effect(() => {
+    void [draft.about, w.ui.fromOpen, w.ui.alt];
+    const list = root?.querySelector(".list");
+    if (list && draft.about) list.scrollTop = list.scrollHeight;
+  });
+  /** What a reply or mention is about: the same card as above the account cards. */
+  const about = $derived(draft.about ? w.target(draft.about) : null);
   const left = $derived(lim.limit - lim.used);
   const over = $derived(left < 0);
   const canPost = $derived((draft.text.trim().length > 0 || draft.images.length > 0) && !over && !draft.sending);
@@ -90,24 +105,13 @@
 
 <svelte:window onkeydown={key} />
 
-<div class="composer">
+<div class="composer" bind:this={root}>
   {#if w.ui.fromOpen}
     <FromPage {draft} />
   {:else if w.ui.alt !== null && draft.images[w.ui.alt]}
     <ImageDescription {draft} index={w.ui.alt} {keyboard} />
   {:else}
-    <NavigationBar {title} sheet>
-      {#snippet leading()}
-        {#if !results}<Button variant="glass" tone="label" onclick={() => w.cancelCompose(draft, close)}>Cancel</Button>{/if}
-      {/snippet}
-      {#snippet trailing()}
-        {#if results}
-          <Button variant="glassProminent" disabled={!settled} onclick={() => w.finishResults(draft, where)}>Done</Button>
-        {:else}
-          <Button variant="glassProminent" disabled={!canPost} busy={draft.sending} title={keys ? "Post (⌘↩)" : undefined} onclick={post}>Post{#if keys}<kbd>⌘↩</kbd>{/if}</Button>
-        {/if}
-      {/snippet}
-    </NavigationBar>
+    <NavigationBar {title} sheet />
 
     <List label="Composer">
       {#if results}
@@ -134,17 +138,15 @@
             </Row>
           </Section>
         {/if}
-        {#if reply && target?.author}
-          <Section>
-            <Row title="Reply to {target.author.name}" subtitle="Replying as {w.fromAccounts(draft).map((a) => w.full(a)).join(', ')}">
-              {#snippet leading()}<Icon name="arrowshape.turn.up.left" />{/snippet}
-              <span class="orig">{target.text}</span>
-            </Row>
-          </Section>
-        {:else if !reply && w.here.length > 1}
-          <FromRow {draft} />
-          {#if w.gaps(draft).length}<p class="gapnote" role="status">{w.gaps(draft).map((g) => g.text).join(" ")}</p>{/if}
+        {#if about?.kind === "post"}
+          <div class="about"><PostCard target={about} plain /></div>
+        {:else if about?.kind === "profile"}
+          <div class="about"><ProfileCard target={about} compact /></div>
         {/if}
+        {#if !reply && w.here.length > 1 && !about}
+          <FromRow {draft} />
+        {/if}
+        {#if w.gaps(draft).length}<p class="gapnote" role="status"><Icon name="info.circle" size="1em" /> {w.gaps(draft).map((g) => g.text).join(" ")}</p>{/if}
 
         <Section>
           <TextEditor bind:value={draft.text} rows={keyboard ? 4 : 6} placeholder={reply ? "Write your reply" : "What’s on your mind?"} />
@@ -161,6 +163,9 @@
           {#if draft.mode === "link" && target}<LinkCard {target} />{/if}
         </Section>
 
+        {#if reply || about}
+          <p class="as" role="status"><Avatar name={w.fromAccounts(draft)[0]?.name ?? ""} size="1.9em" /> {reply ? "Replying" : "Posting"} as {w.fromAccounts(draft).map((a) => w.full(a)).join(", ")}</p>
+        {/if}
         {#if draft.imageNotice}
           <p class="notice" role="status"><Icon name="info.circle" /> {draft.imageNotice}</p>
         {/if}
@@ -189,9 +194,19 @@
       {/if}
     </List>
 
+    <div class="actions" role="group" aria-label={results ? "Finish" : "Post or cancel"}>
+      {#if results}
+        <span class="sp"></span>
+        <Button variant="borderedProminent" disabled={!settled} onclick={() => w.finishResults(draft, where)}>Done</Button>
+      {:else}
+        <Button variant="bordered" title={keys ? "Cancel (esc)" : undefined} onclick={() => w.cancelCompose(draft, close)}>Cancel{#if keys}<kbd>esc</kbd>{/if}</Button>
+        <Button variant="borderedProminent" disabled={!canPost} busy={draft.sending} title={keys ? "Post (⌘↩)" : undefined} onclick={post}>Post{#if keys}<kbd>⌘↩</kbd>{/if}</Button>
+      {/if}
+    </div>
     {#if !results}
       <div class="bar" role="toolbar" aria-label="Post options">
         <Button variant="plain" iconOnly icon="photo" label="Add Photo" disabled={draft.images.length >= 4} onclick={addPhoto} />
+        {#if vis.length > 1}
         <Menu label="Who Can See It" up align="start" items={vis.map((v) => ({ label: v.label, subtitle: v.hint, icon: visIcon[/** @type {keyof typeof visIcon} */ (v.id)], checked: v.id === draft.visibility, onselect: () => (draft.visibility = v.id) }))}>
           {#snippet trigger({ toggle, open })}
             <button class="chip" aria-haspopup="menu" aria-expanded={open} aria-label="Who can see it: {w.visibilityLabel(draft.visibility)}" onclick={toggle}>
@@ -200,6 +215,7 @@
             </button>
           {/snippet}
         </Menu>
+        {/if}
         <Menu label="Language" up align="start" items={langItems}>
           {#snippet trigger({ toggle, open })}
             <button class="chip" aria-haspopup="menu" aria-expanded={open} aria-label="Language: {w.languageLabel(draft.language)}" onclick={toggle}>
@@ -208,7 +224,7 @@
             </button>
           {/snippet}
         </Menu>
-        <span class="count" class:over class:near={left >= 0 && left < 20} role="status" aria-label="{left < 0 ? `${-left} characters over` : `${left} characters left`}{lim.several ? ` on ${lim.server}` : ''}">{left}</span>
+        <span class="count" class:over class:near={left >= 0 && left < 20} role="status" aria-label="{left < 0 ? `${-left} characters over` : `${left} characters left`}{lim.several ? ` on ${lim.server}` : ''}">{#if lim.several}{lim.used} of {lim.limit}, {lim.server}{:else}{left}{/if}</span>
       </div>
     {/if}
     {#if keyboard && !results && !draft.sending}<Keyboard />{/if}
@@ -238,6 +254,32 @@
   .composer :global(.list) {
     --list-bottom: 1em;
   }
+  .about {
+    margin-bottom: 0.9em;
+  }
+  .as {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    margin: -0.2em var(--inset) 1em;
+    padding: 0 0.9em;
+    min-height: 2em;
+    font-size: var(--t-footnote, 0.82em);
+    color: var(--label2);
+    overflow-wrap: anywhere;
+  }
+  .actions {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6em;
+    padding: 0.55em var(--inset);
+    background: var(--sheet);
+  }
+  .sp {
+    flex: 1;
+  }
   .chiprow {
     display: flex;
     align-items: center;
@@ -255,15 +297,6 @@
   }
   .chiprow :global(.btn) {
     max-width: 100%;
-  }
-  .orig {
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    font-size: var(--t-subhead, 0.88em);
-    color: var(--label2);
   }
   .quote {
     margin: 0 1em 0.8em;
@@ -308,14 +341,14 @@
     padding: 0 0.5em;
     border: 0;
     border-radius: 0.5em;
-    background: color-mix(in srgb, var(--orange) 88%, #000);
-    color: #fff;
+    background: var(--gray);
+    color: var(--on-tint);
     font-size: 0.7em;
     font-weight: 700;
     letter-spacing: 0.03em;
   }
   .alt.has {
-    background: rgba(0, 0, 0, 0.6);
+    background: var(--tint);
   }
   .rm {
     position: absolute;
@@ -326,10 +359,9 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: rgba(60, 60, 67, 0.85);
+    color: var(--label2);
     display: grid;
     place-items: start end;
-    filter: drop-shadow(0 0 0.1em rgba(255, 255, 255, 0.9));
   }
   .gapnote,
   .notice {
@@ -339,7 +371,7 @@
     color: var(--label2);
   }
   .notice {
-    color: var(--orange);
+    color: var(--label2);
   }
   .error {
     display: flex;
@@ -347,7 +379,7 @@
     margin: 0 var(--inset) 1em;
     padding: 0.8em 1em;
     border-radius: var(--radius-card);
-    background: color-mix(in srgb, var(--red) 12%, var(--cell));
+    background: var(--cell);
     color: var(--label);
   }
   .error :global(svg) {
@@ -366,7 +398,7 @@
     color: var(--red);
   }
   .ok {
-    color: var(--green);
+    color: var(--tint);
     display: inline-flex;
   }
   /* The accessory bar above the keyboard (or at the bottom of the sheet): controls for this post, a glass strip. */
@@ -389,7 +421,7 @@
     padding: 0 0.7em;
     border: 0;
     border-radius: 2em;
-    background: var(--fill2);
+    background: transparent;
     font-size: var(--t-subhead, 0.88em);
     color: var(--tint);
     font-weight: 500;
@@ -402,7 +434,7 @@
     font-variant-numeric: tabular-nums;
   }
   .count.near {
-    color: var(--orange);
+    color: var(--label);
   }
   .count.over {
     color: var(--red);

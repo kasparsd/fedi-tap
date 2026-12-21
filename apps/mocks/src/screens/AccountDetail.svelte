@@ -1,8 +1,8 @@
 <script>
-  // One account: its details, whether it is the one for one-tap actions, reconnect when the session ended, sign out on this
+  // One account: its details, reconnect when the session ended, sign out on this
   // device, and the destructive Remove Account… at the bottom (with a confirmation dialog). The same screen is the right
   // half of the Mac's Accounts pane.
-  // SwiftUI: Form { Section { LabeledContent … } Section { Toggle("Use for One-Tap Actions") } Section { Button("Sign Out on This iPhone",
+  // SwiftUI: Form { Section { LabeledContent … } Section { Button("Sign Out on This iPhone",
   // role: .destructive) } Section(footer:) { Button("Remove Account…", role: .destructive) } }; also .swipeActions and .contextMenu
   // on the list row with the same two actions.
   import { useWorld } from "../devices/context.js";
@@ -11,7 +11,6 @@
   import NavigationBar from "../kit/NavigationBar.svelte";
   import Row from "../kit/Row.svelte";
   import Section from "../kit/Section.svelte";
-  import Toggle from "../kit/Toggle.svelte";
 
   /** @type {{ pane?: boolean }} */
   let { pane = false } = $props();
@@ -30,23 +29,17 @@
         <strong>{a.name}</strong>
         <span>{w.full(a)}</span>
       </div>
-      <Section footer={a.caps.actions.includes("bookmark") ? "" : "This server has no Bookmark."}>
+      <Section footer={a.caps.actions.includes("bookmark") ? "" : `${a.serverKind} has no Bookmark.`}>
         <Row title="Server" value={a.server} />
         <Row title="Software" value={a.serverKind} />
       </Section>
       {#if ended}
         <Section footer="Reconnect to use {w.full(a)} on this {w.deviceName}. What you started is kept.">
-          <Row title="Reconnect…" icon="exclamationmark.triangle" tint onclick={() => w.beginConnect(a.server, a.id)} />
+          <Row title="Reconnect…" icon="exclamationmark.triangle" tint onclick={() => w.beginConnect(w.connectInput(a), a.id)} />
         </Section>
-      {:else if here}
-        <Section footer="One-tap actions and replies use the current account. Press and hold an action to use another.">
-          <Row title="Use for One-Tap Actions">
-            {#snippet trailing()}<Toggle label="Use for One-Tap Actions" checked={a.id === w.active?.id} onchange={(v) => { if (v) w.switchAccount(a.id); }} />{/snippet}
-          </Row>
-        </Section>
-      {:else}
+      {:else if !here}
         <Section footer="Your account list syncs through iCloud. Sign-in stays on each device.">
-          <Row title="Connect on This {w.deviceName}…" tint onclick={() => w.beginConnect(a.server, a.id)} />
+          <Row title="Connect on This {w.deviceName}…" tint onclick={() => w.beginConnect(w.connectInput(a), a.id)} />
         </Section>
       {/if}
       {#if here}

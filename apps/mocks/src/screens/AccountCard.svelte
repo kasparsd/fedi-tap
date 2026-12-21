@@ -2,7 +2,7 @@
   // One account's card under the post: who acts (avatar, name, handle), then the actions that account's server supports
   // (its `caps.actions`, never a check on the protocol), with that account's own state for this post. The card resolves
   // the post through its own account's backend, so it loads, fails, says "Session ended" or "Not available to this
-  // account" (the link is on another network) on its own; the other cards keep working.
+  // network" (the link is on another network) on its own; the other cards keep working.
   // Actions are icon-over-label buttons in one row (as in Mail's and Photos' action rows); at accessibility text sizes
   // they reflow to icon-beside-label rows. Each is a toggle: the symbol fills, the label changes ("Liked") and it takes
   // its colour only while on; pressing again undoes. Every target is at least 44 pt tall.
@@ -15,6 +15,7 @@
   import Avatar from "../kit/Avatar.svelte";
   import Icon from "../kit/Icon.svelte";
   import Progress from "../kit/Progress.svelte";
+  import { NETWORKS } from "../model/fixtures.js";
 
   /**
    * @type {{
@@ -35,14 +36,14 @@
   const followWords = $derived(r.follow === "yes" ? "Following" : r.follow === "requested" ? "Follow Requested" : "Follow");
   const followIcon = $derived(r.follow === "requested" ? "person.badge.clock" : "person.fill.checkmark");
 
-  /** @typedef {{ kind: 'like'|'repost'|'bookmark'|'follow'|'reply'|'mention', off: string, on?: string, icon: string, onIcon?: string, color?: string }} Act */
+  /** @typedef {{ kind: 'like'|'repost'|'bookmark'|'follow'|'reply'|'mention', off: string, on?: string, icon: string, onIcon?: string }} Act */
   /** @type {Act[]} */
   const all = $derived([
-    { kind: "like", off: "Like", on: "Liked", icon: "heart", color: "var(--pink)" },
-    { kind: "repost", off: "Repost", on: "Reposted", icon: "arrow.2.squarepath", color: "var(--green)" },
-    { kind: "bookmark", off: "Bookmark", on: "Bookmarked", icon: "bookmark", color: "var(--orange)" },
+    { kind: "like", off: "Like", on: "Liked", icon: "heart" },
+    { kind: "repost", off: "Repost", on: "Reposted", icon: "arrow.2.squarepath" },
+    { kind: "bookmark", off: "Bookmark", on: "Bookmarked", icon: "bookmark" },
     { kind: "reply", off: "Reply", icon: "arrowshape.turn.up.left" },
-    { kind: "follow", off: "Follow", on: followWords, icon: "person.badge.plus", onIcon: followIcon, color: "var(--tint)" },
+    { kind: "follow", off: "Follow", on: followWords, icon: "person.badge.plus", onIcon: followIcon },
   ]);
   const actions = $derived(
     profile
@@ -58,7 +59,11 @@
           ? "Follow requested, waiting for approval"
           : "",
   );
-  const reason = $derived(`This link is on the ${t?.on?.[0] === "atproto" ? "AT Protocol" : "Fediverse"}, and ${account.server} is on the ${account.network === "atproto" ? "AT Protocol" : "Fediverse"}.`);
+  /** What this card acts on when the shared page differs from it ("Bluesky post"). */
+  const actsOn = $derived(w.actsOn(targetId, account));
+  const mine = $derived(NETWORKS[account.network]);
+  const theirs = $derived(NETWORKS[t?.on?.[0] ?? "fediverse"]);
+  const reason = $derived(`This link is a ${theirs.post}.`);
 
   /** @param {Act} a */
   function press(a) {
@@ -92,12 +97,13 @@
       <button class="link" onclick={() => w.reconnect(account.id, where)}>{where === "ext" ? "Connect in FediTap" : "Reconnect"}</button>
     </p>
   {:else if state === "unavailable"}
-    <p class="problem" role="status">
-      <span class="warn"><Icon name="info.circle" /></span>
-      <span class="txt"><strong class="plainstrong">Not available to this account.</strong> {reason}</span>
+    <p class="problem stack" role="status">
+      <span class="info"><Icon name="info.circle" /></span>
+      <span class="txt"><strong class="plainstrong">Not on {mine.name}.</strong> {reason}</span>
       {#if t?.url}<button class="link" onclick={() => onwrite(account.id)}><Icon name="square.and.pencil" /> Post Link</button>{/if}
     </p>
   {:else}
+    {#if actsOn}<p class="on">Acts on the {actsOn}</p>{/if}
     <div class="acts" role="group" aria-label="Actions as {who}">
       {#each actions as a (a.kind)}
         {@const toggle = !!a.on}
@@ -107,7 +113,6 @@
           class="act"
           class:on
           class:ready={ready === a.kind}
-          style:--c={a.color}
           aria-pressed={toggle ? on : undefined}
           aria-label="{on ? a.on : a.off}, as {who}"
           aria-busy={busy || undefined}
@@ -124,6 +129,7 @@
     </div>
     {#if line}
       <p class="line" class:bad={status?.tone === "bad"} role="status">
+        {#if status?.tone === "bad"}<span class="warn"><Icon name="exclamationmark.triangle" /></span>{/if}
         <span class="txt">{line}</span>
         {#if status?.retry}<button class="link" onclick={() => w.retryStatus()}><Icon name="arrow.clockwise" /> Retry</button>{/if}
       </p>
@@ -172,6 +178,12 @@
   .handle.solo {
     font-size: 0.88em;
   }
+  .on {
+    margin: 0;
+    padding: 0 0.65em;
+    font-size: 0.8em;
+    color: var(--label2);
+  }
   .acts {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(max(3.7em, 44px), 1fr));
@@ -198,10 +210,6 @@
     text-align: center;
     overflow-wrap: break-word;
   }
-  .act.on {
-    color: var(--c, var(--tint));
-    background: color-mix(in srgb, var(--c, var(--tint)) 13%, transparent);
-  }
   .act.on .lbl {
     font-weight: 600;
   }
@@ -213,9 +221,6 @@
   }
   .act:hover {
     background: var(--hover);
-  }
-  .act.on:hover {
-    background: color-mix(in srgb, var(--c, var(--tint)) 20%, transparent);
   }
   /* Narrow card or large text: icon beside label, two columns, then one. */
   @container (max-width: 17em) {
@@ -269,7 +274,10 @@
     color: var(--label2);
   }
   .line.bad {
-    color: var(--orange);
+    color: var(--label2);
+  }
+  .line .warn {
+    flex: none;
   }
   .txt {
     flex: 1;
@@ -285,8 +293,18 @@
     gap: 0.2em 0.6em;
     font-size: 0.92em;
   }
+  .problem.stack .txt {
+    flex: 1 1 calc(100% - 2em);
+  }
+  .problem.stack .link {
+    margin-left: 1.6em;
+  }
   .warn {
-    color: var(--orange);
+    color: var(--red);
+    display: inline-flex;
+  }
+  .info {
+    color: var(--label2);
     display: inline-flex;
   }
   .link {

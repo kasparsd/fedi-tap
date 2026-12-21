@@ -2,10 +2,13 @@
 // like in the iPhone Share sheet shows as Liked in the iPad app (same `World`).
 // `World` is an instance (not a module singleton) so the gallery's "Screens" index can hold one
 // world per step. Screens get theirs from context (see ../devices/context.js).
-import { ACCOUNTS, LANGUAGES, TARGETS, UNSUPPORTED_SERVERS, VISIBILITIES } from "./fixtures.js";
+import { ACCOUNTS, BLUESKY, LANGUAGES, NETWORKS, SERVERS, TARGETS, UNSUPPORTED_SERVERS, VISIBILITIES, addr } from "./fixtures.js";
 
 /** Timing for simulated network work; `instant` makes everything synchronous (screenshots, tests). */
 export const timing = { instant: false, slow: 1600, normal: 450 };
+
+/** Length in user-perceived characters (atproto counts graphemes, so an emoji or an accented letter is one). @param {string} text */
+const graphemes = (text) => [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(text)].length;
 
 /** @param {() => void} fn @param {number} ms */
 function later(fn, ms) {
@@ -29,6 +32,8 @@ export const emptyDraft = () => ({
   visibility: "public",
   language: "en",
   images: /** @type {{ id: string, hue: number, scene: string, alt: string }[]} */ ([]),
+  /** The post or profile this reply or mention is about (a fixture id); shown above the text as the same card as in the Share card. */
+  about: "",
   /** Mention suggested from the page's fediverse:creator, until the person removes it. */
   mention: "",
   /** Selected text quoted in the post. */
@@ -67,7 +72,7 @@ const freshUi = () => ({
   /** Inline status: shown in the account's card when it has an `accountId` ("Reply sent", a failed action with Retry), else under the cards. No toast. */
   status: /** @type {null|{ id: string, text: string, tone?: 'ok'|'bad', accountId?: string, retry?: { kind: ActionKind, targetId: string, accountId: string } }} */ (null),
   /** Sign-in: system alert, then the server's browser page. */
-  auth: /** @type {null|{ stage: 'alert'|'browser'|'finishing', host: string, accountId: string }} */ (null),
+  auth: /** @type {null|{ stage: 'alert'|'browser'|'finishing', host: string, accountId: string, network?: 'fediverse'|'atproto', handle?: string, service?: string }} */ (null),
   app: {
     tab: /** @type {'open'|'recent'|'settings'} */ ("open"),
     /** Mac: the destination the main window shows while the Settings window is in front. */
@@ -112,6 +117,8 @@ const freshUi = () => ({
   /** Prefill for Connect after a failed attempt. */
   connectError: /** @type {null|{ kind: 'notfound'|'unsupported'|'denied'|'offline', host: string }} */ (null),
   connectField: "",
+  /** The account card the Mac's Post menu and shortcuts act on (empty: the top card). */
+  focusId: "",
   /** Shortcuts / system screens. */
   system: /** @type {null|'shortcuts-list'|'shortcuts-action'|'control-gallery'|'action-button'|'macmenu'|'macservices'|'weblink'} */ (null),
 });
@@ -198,13 +205,46 @@ export class World {
     return this.here.find((a) => a.id === this.activeId) ?? this.here[0] ?? null;
   }
 
+  /** The account card that has focus (Mac menus and shortcuts act on it); the top card, the most recently used account, until another is focused. */
+  get focused() {
+    return this.here.find((a) => a.id === this.ui.focusId) ?? this.cardAccounts[0] ?? null;
+  }
+
+  /** Add the made-up Bluesky account to the iCloud list (flows about it, and several accounts, call this). */
+  addBluesky() {
+    if (!this.accounts.some((a) => a.id === BLUESKY.id)) this.accounts.push(structuredClone(BLUESKY));
+  }
+
+  /** What a page names for each network, as words: "a Fediverse post and a Bluesky post". Empty when the page is the post itself. @param {string} targetId */
+  pageNames(targetId) {
+    const t = TARGETS[targetId];
+    if (!t?.page || !t.objects) return "";
+    const names = Object.values(t.objects).map((o) => `a ${o.label}`);
+    return names.join(" and ");
+  }
+
+  /** The object an account's card acts on when the shared page differs from it ("Bluesky post"), else "". @param {string} targetId @param {import('./fixtures.js').Account} a */
+  actsOn(targetId, a) {
+    const t = TARGETS[targetId];
+    return t?.page ? (t.objects?.[a.network]?.label ?? "") : "";
+  }
+
+  /** A word for what a link is on: "Fediverse post", "Bluesky post", or "Both". @param {string} targetId */
+  foundWords(targetId) {
+    const t = TARGETS[targetId];
+    const on = t?.on ?? ["fediverse"];
+    const noun = t?.kind === "profile" || t?.kind === "remote" ? "profile" : "post";
+    if (on.length > 1) return "Both";
+    return `${NETWORKS[on[0]].short} ${noun}`;
+  }
+
   get signedIn() {
     return this.here.length > 0;
   }
 
   /** @param {import('./fixtures.js').Account|null} a */
   full(a) {
-    return a ? `@${a.handle}@${a.server}` : "";
+    return a ? addr(a) : "";
   }
 
   /** @param {string} targetId @param {string} [accountId] */
@@ -345,12 +385,17 @@ export class World {
       this.closeShare();
       this.ui.host = "feditap";
     }
-    this.beginConnect(this.account(id)?.server ?? "", id);
+    this.beginConnect(this.connectInput(this.account(id)), id);
   }
 
-  /** Make an account the one Shortcuts and the Mac menus use. @param {string} id */
-  switchAccount(id) {
-    this.activeId = id;
+  /** What to type to sign an account in again: its handle when it has one, else its server. @param {import('./fixtures.js').Account|undefined} a */
+  connectInput(a) {
+    return a?.acct ? a.acct.slice(1) : (a?.server ?? "");
+  }
+
+  /** Focus an account's card: the Mac's Post menu and its shortcuts act on it. @param {string} id */
+  focusCard(id) {
+    this.ui.focusId = id;
   }
 
   /** @param {string} id */
@@ -431,8 +476,8 @@ export class World {
     const t = TARGETS[where === "ext" ? this.ui.shareTarget : (this.ui.app.openTarget ?? "")];
     this.ui.status = null;
     this.ui.fromOpen = false;
-    const d = { ...emptyDraft(), mode: /** @type {const} */ ("reply"), from: [accountId], visibility: this.defaults.visibility, language: this.defaults.language };
-    if (t?.author) d.text = `@${t.author.handle}@${t.author.server} `;
+    const d = { ...emptyDraft(), mode: /** @type {const} */ ("reply"), about: t?.id ?? "", from: [accountId], visibility: this.defaults.visibility, language: this.defaults.language };
+    if (t?.author && this.account(accountId)?.caps.mentionInReply !== false) d.text = `${addr(t.author)} `;
     this[this.draftFor(where)] = d;
     if (where === "ext") this.ui.extView = "reply";
     else this.ui.app.sheet = "compose";
@@ -442,7 +487,7 @@ export class World {
   openMention(accountId = this.active?.id ?? "") {
     const t = TARGETS[this.ui.shareTarget];
     this.ui.fromOpen = false;
-    this.extDraft = { ...emptyDraft(), mode: "post", from: [accountId], visibility: this.defaults.visibility, language: this.defaults.language, text: t?.author ? `@${t.author.handle}@${t.author.server} ` : "" };
+    this.extDraft = { ...emptyDraft(), mode: "post", about: t?.id ?? "", from: [accountId], visibility: this.defaults.visibility, language: this.defaults.language, text: t?.author ? `${addr(t.author)} ` : "" };
     this.ui.extView = "write";
   }
 
@@ -568,7 +613,7 @@ export class World {
     const list = this.fromAccounts(draft);
     // Each server counts its own way (see countFor); the strictest is the one with the least room left.
     const worst = list.reduce((a, b) => (b.caps.limit - this.countFor(draft, b) < a.caps.limit - this.countFor(draft, a) ? b : a), list[0]);
-    return { limit: worst?.caps.limit ?? 500, used: worst ? this.countFor(draft, worst) : draft.text.length, server: worst?.server ?? "", several: list.length > 1 };
+    return { limit: worst?.caps.limit ?? 500, used: worst ? this.countFor(draft, worst) : draft.text.length, server: worst ? (worst.serverKind === "Mastodon" ? worst.server : worst.serverKind) : "", several: list.length > 1 };
   }
 
   /**
@@ -578,11 +623,12 @@ export class World {
    * @param {ReturnType<typeof emptyDraft>} draft @param {import('./fixtures.js').Account} acct
    */
   countFor(draft, acct) {
-    const quote = draft.quote ? draft.quote.length + 4 : 0;
+    const n = acct.caps.counting === "graphemes" ? graphemes : (/** @type {string} */ x) => x.length;
+    const quote = draft.quote ? n(draft.quote) + 4 : 0;
     const link = draft.mode === "link" && draft.link ? 1 + (acct.caps.counting === "mastodon" ? 23 : draft.link.length) : 0;
     let text = draft.text;
     if (acct.caps.counting === "mastodon") text = text.replace(/https?:\/\/\S+/g, "x".repeat(23)).replace(/(^|\s)@([\w.-]+)@[\w.-]+/g, "$1@$2");
-    return text.length + quote + link;
+    return n(text) + quote + link;
   }
 
   /** What a chosen account can't do, said under the From row. @param {ReturnType<typeof emptyDraft>} draft */
@@ -590,6 +636,7 @@ export class World {
     const out = /** @type {{ accountId: string, text: string }[]} */ ([]);
     for (const a of this.fromAccounts(draft)) {
       if (draft.images.length && !a.caps.images && this.fromIds(draft).length > 1) out.push({ accountId: a.id, text: `Images won’t go to ${a.server}.` });
+      if (a.caps.visibilities.length === 1) out.push({ accountId: a.id, text: `${a.serverKind} posts are always public${this.fromIds(draft).length > 1 ? ", so this post is public everywhere" : ""}.` });
     }
     return out;
   }
@@ -734,6 +781,7 @@ export class World {
   sourceLine(targetId) {
     const r = this.resolution(targetId);
     if (r === "found-on-page") return "Found on this page";
+    if (r === "from-link") return "Read from the link";
     if (r === "found-via-server") return `Found through ${this.active?.server ?? "your server"}`;
     return "";
   }
@@ -760,9 +808,28 @@ export class World {
 
   // ---- accounts ---------------------------------------------------------------------------------
 
-  /** Start sign-in for a server (new account) or an existing iCloud account on this device. */
+  /**
+   * What the Connect field means. `@you@server` or a server is a Fediverse server; a handle (`you.bsky.social`,
+   * `mira.pds.example`) or a `did:` is an atproto account, signed in at its PDS; a bare name that is a known server
+   * is tried as a server first and as a handle after, as on the web.
+   * @param {string} input
+   */
+  parseConnect(input) {
+    const raw = input.trim().toLowerCase();
+    const bare = raw.replace(/^@?[^@\s]*@/, "").replace(/^@/, "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    const pds = (/** @type {string} */ h) => (h.endsWith(".bsky.social") ? "bsky.social" : "pds.example");
+    if (raw.startsWith("did:")) return { network: /** @type {const} */ ("atproto"), host: "pds.example", bare: raw, handle: BLUESKY.handle };
+    if (/^@?[^@\s]+@[^@\s]+$/.test(raw)) return { network: /** @type {const} */ ("fediverse"), host: bare, bare, handle: "" };
+    if (/\.(bsky\.social|pds\.example)$/.test(bare) && bare.split(".").length > 2 && !SERVERS.some((s) => s.host === bare))
+      return { network: /** @type {const} */ ("atproto"), host: pds(bare), bare, handle: bare };
+    const net = SERVERS.find((s) => s.host === bare)?.software === "Bluesky" || bare === "bsky.social" ? "atproto" : "fediverse";
+    return { network: /** @type {'fediverse'|'atproto'} */ (net), host: bare, bare, handle: "" };
+  }
+
+  /** Start sign-in for a server, a handle or a DID (new account) or an existing iCloud account on this device. */
   beginConnect(host, accountId = "") {
-    const bare = host.trim().replace(/^@?[^@\s]*@/, "").replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase();
+    const p = this.parseConnect(host);
+    const bare = p.bare;
     this.ui.connectError = null;
     if (!bare) return;
     if (this.network === "offline") {
@@ -773,12 +840,13 @@ export class World {
       this.ui.connectError = { kind: "unsupported", host: bare };
       return;
     }
-    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(bare) || bare.endsWith(".invalid")) {
+    if (!bare.startsWith("did:") && (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(bare) || bare.endsWith(".invalid"))) {
       this.ui.connectError = { kind: "notfound", host: bare };
       return;
     }
-    const known = accountId || this.accounts.find((a) => a.server === bare)?.id || "";
-    this.ui.auth = { stage: "alert", host: bare, accountId: known };
+    const known = accountId || this.accounts.find((a) => (p.handle ? a.handle === p.handle : a.server === bare && a.network === p.network))?.id || "";
+    const service = p.network === "atproto" ? "Bluesky" : (SERVERS.find((s) => s.host === p.host)?.software ?? "Mastodon");
+    this.ui.auth = { stage: "alert", host: p.host, accountId: known, network: p.network, handle: p.handle, service };
     this.ui.app.sheet = null;
   }
 
@@ -801,16 +869,20 @@ export class World {
       if (!id) {
         id = `acct${uid()}`;
         const known = this.accounts.find((x) => x.server === a.host);
-        this.accounts.push({
-          id,
-          handle: "mira",
-          server: a.host,
-          name: "Mira Okafor",
-          network: "fediverse",
-          serverKind: known?.serverKind ?? "Mastodon",
-          hue: 300,
-          caps: { actions: ["like", "repost", "bookmark", "reply", "follow"], images: true, visibilities: ["public", "unlisted", "followers", "direct"], limit: 500, counting: "mastodon" },
-        });
+        this.accounts.push(
+          a.network === "atproto"
+            ? { ...structuredClone(BLUESKY), id, handle: a.handle || BLUESKY.handle, acct: `@${a.handle || BLUESKY.handle}`, server: a.host }
+            : {
+                id,
+                handle: "mira",
+                server: a.host,
+                name: "Mira Okafor",
+                network: "fediverse",
+                serverKind: known?.serverKind ?? "Mastodon",
+                hue: 300,
+                caps: { actions: ["like", "repost", "bookmark", "reply", "follow"], images: true, visibilities: ["public", "unlisted", "followers", "direct"], limit: 500, counting: "mastodon" },
+              },
+        );
       }
       if (!this.connected[this.device].includes(id)) this.connected[this.device].push(id);
       this.ended = this.ended.filter((x) => x !== id);

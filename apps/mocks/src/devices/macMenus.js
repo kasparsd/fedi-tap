@@ -78,15 +78,17 @@ export function menusFor(w) {
         items: (() => {
           const id = w.ui.app.openTarget ?? "";
           const t = id ? w.target(id) : null;
-          const post = t?.kind === "post";
-          const on = (/** @type {any} */ k) => !!id && w.isOn(k, id);
+          // The shortcuts act on the focused account card (the top one, the most recently used account, until another is focused).
+          const f = w.focused;
+          const post = t?.kind === "post" && !!f && w.resolvable(id, f);
+          const on = (/** @type {any} */ k) => !!id && !!f && w.isOn(k, id, f.id);
           return [
-            { label: on("like") ? "Remove Like" : "Like", shortcut: "⌘L", disabled: !post, onselect: () => w.act("like", id) },
-            { label: on("repost") ? "Remove Repost" : "Repost", shortcut: "⇧⌘R", disabled: !post, onselect: () => w.act("repost", id) },
-            { label: on("bookmark") ? "Remove Bookmark" : "Bookmark", shortcut: "⌘B", disabled: !post || !w.active?.caps.actions.includes("bookmark"), onselect: () => w.act("bookmark", id) },
-            { label: on("follow") ? "Unfollow" : "Follow", shortcut: "⇧⌘F", disabled: !t?.author, onselect: () => w.act("follow", id) },
+            { label: on("like") ? "Remove Like" : "Like", shortcut: "⌘L", disabled: !post || !w.can(f, "like"), onselect: () => w.act("like", id, f?.id) },
+            { label: on("repost") ? "Remove Repost" : "Repost", shortcut: "⇧⌘R", disabled: !post || !w.can(f, "repost"), onselect: () => w.act("repost", id, f?.id) },
+            { label: on("bookmark") ? "Remove Bookmark" : "Bookmark", shortcut: "⌘B", disabled: !post || !w.can(f, "bookmark"), onselect: () => w.act("bookmark", id, f?.id) },
+            { label: on("follow") ? "Unfollow" : "Follow", shortcut: "⇧⌘F", disabled: !t?.author || !f || !w.resolvable(id, f) || !w.can(f, "follow"), onselect: () => w.act("follow", id, f?.id) },
             { divider: true },
-            { label: "Reply…", shortcut: "⌘R", disabled: !post, onselect: () => w.openReply("app") },
+            { label: "Reply…", shortcut: "⌘R", disabled: !post || !w.can(f, "reply"), onselect: () => w.openReply("app", f?.id) },
           ];
         })(),
       },
@@ -94,7 +96,8 @@ export function menusFor(w) {
         id: "account",
         label: "Account",
         items: [
-          ...w.here.map((a, i) => ({ label: `${a.name}  ${w.full(a)}`, shortcut: `⌘${i + 1}`, checked: a.id === w.active?.id, onselect: () => w.switchAccount(a.id) })),
+          // Focuses that account's card: the Post menu's shortcuts then act as it.
+          ...w.cardAccounts.map((a, i) => ({ label: `${a.name}  ${w.full(a)}`, shortcut: `⌘${i + 1}`, checked: a.id === w.focused?.id, onselect: () => w.focusCard(a.id) })),
           { divider: true },
           { label: "Add Account…", onselect: () => w.macSettings("accounts") },
         ],

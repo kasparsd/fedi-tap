@@ -104,7 +104,7 @@
     gap: 0.8em;
     border: 0.2em dashed var(--tint);
     border-radius: 1.6em;
-    background: color-mix(in srgb, var(--tint) 9%, transparent);
+    background: var(--fill3);
     color: var(--tint);
     font: inherit;
     font-weight: 600;

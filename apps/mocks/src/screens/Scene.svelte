@@ -3,6 +3,7 @@
   // system screens), then whatever is presented over it (system share sheet, the extension, sign-in).
   // Flows only set state on the World; the Scene turns it into pixels. On the Mac the scene sits in a window.
   import { useDevice, useWorld } from "../devices/context.js";
+  import { CONSENT } from "../model/fixtures.js";
   import Alert from "../kit/Alert.svelte";
   import AuthSession from "../kit/AuthSession.svelte";
   import SystemShareSheet from "../kit/SystemShareSheet.svelte";
@@ -20,7 +21,7 @@
   const ui = $derived(w.ui);
   const shared = $derived(w.target(ui.shareTarget));
   const photoCount = $derived(ui.photosSelected.length);
-  const authHandle = $derived(w.account(ui.auth?.accountId ?? "")?.handle ?? "mira");
+  const authAcct = $derived(ui.auth?.network === "atproto" ? `@${ui.auth.handle || w.account(ui.auth.accountId)?.handle || "mira.pds.example"}` : `@${w.account(ui.auth?.accountId ?? "")?.handle ?? "mira"}`);
 </script>
 
 {#snippet overlays()}
@@ -55,7 +56,9 @@
     <AuthSession
       stage={ui.auth.stage}
       host={ui.auth.host}
-      handle={authHandle}
+      acct={authAcct}
+      consent={CONSENT[ui.auth.service === "Bluesky" ? "Bluesky" : "Mastodon"]}
+      service={ui.auth.service ?? "Mastodon"}
       onContinue={() => w.authContinue()}
       onCancel={() => w.authCancel()}
       onApprove={() => w.authApprove()}

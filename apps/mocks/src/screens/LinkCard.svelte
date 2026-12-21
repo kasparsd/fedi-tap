@@ -1,5 +1,5 @@
 <script>
-  // A link preview for a page that isn't a Fediverse post (title, site, summary).
+  // A link preview for a page that isn't a post itself, or that names its posts on other networks (title, site, summary).
   // SwiftUI: LPLinkView (LinkPresentation) or a GroupBox with the same fields.
   import Icon from "../kit/Icon.svelte";
 

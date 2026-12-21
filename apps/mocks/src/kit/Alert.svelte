@@ -72,7 +72,7 @@
     place-items: center;
   }
   .layer:has(.macalert) .scrim {
-    background: rgba(0, 0, 0, 0.14);
+    background: var(--scrim);
   }
   .layer:has(.macalert) {
     place-items: start center;
@@ -123,7 +123,7 @@
   }
   .mbtn.def {
     background: var(--tint);
-    color: #fff;
+    color: var(--on-tint);
     font-weight: 500;
   }
   .mbtn.destructive {

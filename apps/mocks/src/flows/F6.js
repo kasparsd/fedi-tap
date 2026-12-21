@@ -54,10 +54,10 @@ export default {
       next: "Tap ALT on a picture to describe it",
       advanceWhen: (w) => w.ui.alt !== null,
       notes: [
-        "UX: Pictures sit in a horizontal strip of rounded thumbnails under the editor, each with an x to remove it (44 pt hit region) and an ALT badge, orange while the description is missing and dark once it exists. Photos are added from the bar above the keyboard.",
+        "UX: Pictures sit in a horizontal strip of rounded thumbnails under the editor, each with an x to remove it (44 pt hit region) and an ALT badge, grey while the description is missing and in the accent colour once it exists. Photos are added from the bar above the keyboard.",
         "UX: An image without a description is allowed; one footnote says why descriptions help, once. The From row appears only for a new post with two or more accounts (F15).",
         "SwiftUI: thumbnails via `CGImageSourceCreateThumbnailAtIndex`: don’t decode full photos in an extension (memory).",
-        "UX: Decided: descriptions are asked for, not required. Post stays enabled; the ALT badge of an image without one is orange.",
+        "UX: Decided: descriptions are asked for, not required. Post stays enabled; the ALT badge of an image without one is grey.",
         "SwiftUI: `PhotosPicker(selection:maxSelectionCount: 4, matching: .images)` from the keyboard bar, drag to reorder.",
       ],
     },

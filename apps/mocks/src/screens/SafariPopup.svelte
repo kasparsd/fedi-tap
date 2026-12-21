@@ -11,62 +11,77 @@
   import { useWorld } from "../devices/context.js";
   import Avatar from "../kit/Avatar.svelte";
   import Icon from "../kit/Icon.svelte";
+  import { NETWORKS, addr } from "../model/fixtures.js";
 
   const w = useWorld();
   const id = $derived(w.ui.hostTarget);
   const t = $derived(w.target(id));
   const a = $derived(t?.author);
   const res = $derived(w.resolution(id));
-  const kind = $derived(t?.kind === "profile" || t?.kind === "remote" ? "Profile" : "Post");
-  const who = $derived(a ? `@${a.handle}@${a.server}` : "");
+  const who = $derived(a ? addr(a) : "");
+  const found = $derived(w.foundWords(id));
   const status = $derived(w.ui.status);
   const accounts = $derived(w.cardAccounts);
   const headline = $derived(
     w.ui.sx.checking
       ? "Checking this page…"
-      : res === "found-on-page"
-        ? `${kind} by ${who} on ${a?.server}. Found on this page.`
-        : res === "found-via-server"
-          ? `${kind} by ${who}. Found through ${w.active?.server}.`
-          : res === "author-only"
-            ? `This article isn’t on the Fediverse. Its author is: ${t?.creator}.`
-            : res === "none"
-              ? "Not on the Fediverse."
-              : `Couldn’t check this page. ${w.network === "offline" ? "You’re offline." : `${w.active?.server} didn’t answer.`}`,
+      : res === "found-on-page" && t?.page
+        ? `${found === "Both" ? "Both found on this page: " : "Found on this page: "}${w.pageNames(id)}.`
+        : res === "found-on-page"
+          ? `${found} by ${who}. Found on this page.`
+          : res === "from-link"
+            ? `${found} by ${who}. Found from the link.`
+            : res === "found-via-server"
+              ? `${found} by ${who}. Found through ${w.active?.server}.`
+              : res === "author-only"
+                ? `This article isn’t on the Fediverse. Its author is: ${t?.creator}.`
+                : res === "none"
+                  ? "Nothing to act on here."
+                  : `Couldn’t check this page. ${w.network === "offline" ? "You’re offline." : `${w.active?.server} didn’t answer.`}`,
   );
-  const labels = { like: ["Like", "Liked", "heart", "var(--pink)"], repost: ["Repost", "Reposted", "arrow.2.squarepath", "var(--green)"], bookmark: ["Bookmark", "Bookmarked", "bookmark", "var(--orange)"] };
+  /** The foreign server's Follow dialog opens the popup with the account cards scrolled to Follow. */
+  let el = $state(/** @type {HTMLElement|null} */ (null));
+  $effect(() => {
+    if (t?.kind === "remote" && el) el.querySelector("[data-follow]")?.scrollIntoView({ block: "center" });
+  });
+  const labels = { like: ["Like", "Liked", "heart"], repost: ["Repost", "Reposted", "arrow.2.squarepath"], bookmark: ["Bookmark", "Bookmarked", "bookmark"] };
 </script>
 
 {#snippet toggle(/** @type {'like'|'repost'|'bookmark'} */ k, /** @type {string} */ acc)}
   {@const on = w.isOn(k, id, acc)}
-  <button class="row" aria-pressed={on} style:--c={labels[k][3]} aria-label="{on ? labels[k][1] : labels[k][0]}, as {w.full(w.account(acc) ?? null)}" onclick={() => w.act(k, id, acc)}>
+  <button class="row" aria-pressed={on} aria-label="{on ? labels[k][1] : labels[k][0]}, as {w.full(w.account(acc) ?? null)}" onclick={() => w.act(k, id, acc)}>
     <Icon name={labels[k][2]} filled={on} /><span>{on ? labels[k][1] : labels[k][0]}</span>
   </button>
 {/snippet}
 
 {#snippet follow(/** @type {string} */ acc)}
   {@const fr = w.reaction(id, acc)}
-  <button class="row" aria-pressed={fr.follow !== "no"} style:--c="var(--tint)" onclick={() => w.act("follow", id, acc)}>
+  <button class="row" aria-pressed={fr.follow !== "no"} onclick={() => w.act("follow", id, acc)}>
     <Icon name={fr.follow === "no" ? "person.badge.plus" : fr.follow === "requested" ? "person.badge.clock" : "person.fill.checkmark"} /><span>{fr.follow === "yes" ? "Following" : fr.follow === "requested" ? "Follow Requested" : "Follow"}</span>
   </button>
 {/snippet}
 
-<div class="popup" role="dialog" aria-label="FediTap">
+<div class="popup" role="dialog" aria-label="FediTap" bind:this={el}>
   {#if w.ui.sx.weblink}<p class="via">Opened from a <code>web+activitypub:</code> link.</p>{/if}
   <p class="head" class:bad={res === "failed" && !w.ui.sx.checking} role="status">{headline}</p>
 
   {#if !w.ui.sx.checking}
-    {#if (res === "found-on-page" || res === "found-via-server") && a}
+    {#if (res === "found-on-page" || res === "from-link" || res === "found-via-server") && a}
       <div class="card">
-        <strong>{a.name}</strong>
-        <span class="h">{who}</span>
-        {#if t?.text}<p>{t.text}</p>{/if}
+        {#if t?.page}
+          <strong>{t.title}</strong>
+          <span class="h">{t.site}</span>
+        {:else}
+          <strong>{a.name}</strong>
+          <span class="h">{who}</span>
+          {#if t?.text}<p>{t.text}</p>{/if}
+        {/if}
         {#if t?.kind === "profile" && t.author?.bio}<p>{t.author.bio}</p>{/if}
       </div>
       {#each accounts as acc (acc.id)}
         {@const st = w.cardState(acc.id)}
         <section class="acct" aria-label="Actions as {w.full(acc)}">
-          <h2><Avatar name={acc.name} hue={acc.hue} size="1.9em" /><span>{w.full(acc)}</span></h2>
+          <h2><Avatar name={acc.name} hue={acc.hue} size="1.9em" /><span>{w.full(acc)}{acc.serverKind === "Mastodon" ? "" : ` · ${acc.serverKind}`}</span></h2>
           <div class="list">
             {#if st === "loading"}
               <p class="note" role="status">Looking up on {acc.server}…</p>
@@ -75,16 +90,18 @@
             {:else if st === "ended"}
               <p class="note bad" role="alert">Session ended <button class="retry" onclick={() => w.reconnect(acc.id, "ext")}>Connect in FediTap</button></p>
             {:else if st === "unavailable"}
-              <p class="note" role="status">Not available to this account.</p>
+              <p class="note" role="status">Not on {NETWORKS[acc.network].name}. This link is a {NETWORKS[t?.on?.[0] ?? "fediverse"].post}.</p>
+              <button class="row" onclick={() => w.openWrite("ext", acc.id)}><Icon name="square.and.pencil" /><span>Post Link</span></button>
             {:else if t?.kind === "post"}
+              {#if w.actsOn(id, acc)}<p class="note on">Acts on the {w.actsOn(id, acc)}</p>{/if}
               {#each ["like", "repost", "bookmark"] as k}
                 {#if w.can(acc, /** @type {'like'|'repost'|'bookmark'} */ (k))}{@render toggle(/** @type {'like'|'repost'|'bookmark'} */ (k), acc.id)}{/if}
               {/each}
-              <button class="row" onclick={() => w.openReply("ext", acc.id)}><Icon name="arrowshape.turn.up.left" /><span>Reply</span></button>
-              {@render follow(acc.id)}
+              {#if w.can(acc, "reply")}<button class="row" onclick={() => w.openReply("ext", acc.id)}><Icon name="arrowshape.turn.up.left" /><span>Reply</span></button>{/if}
+              {#if w.can(acc, "follow") && !t?.page}{@render follow(acc.id)}{/if}
             {:else}
-              {@render follow(acc.id)}
-              <button class="row" onclick={() => w.openMention(acc.id)}><Icon name="at" /><span>Mention</span></button>
+              <div data-follow>{@render follow(acc.id)}</div>
+              {#if w.can(acc, "reply")}<button class="row" onclick={() => w.openMention(acc.id)}><Icon name="at" /><span>Mention</span></button>{/if}
             {/if}
           </div>
         </section>
@@ -114,7 +131,7 @@
     font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     font-size: 0.95em;
     line-height: 1.4;
-    background: var(--bg-grouped, var(--web-bg));
+    background: var(--bg-grouped);
     color: var(--label);
     display: flex;
     flex-direction: column;
@@ -144,8 +161,12 @@
     font-size: 0.92em;
     color: var(--label2);
   }
+  .note.on {
+    min-height: 0;
+    padding-bottom: 0.2em;
+  }
   .note.bad {
-    color: var(--orange);
+    color: var(--label2);
   }
   .via {
     font-size: 0.85em;
@@ -157,7 +178,7 @@
     font-weight: 600;
   }
   .head.bad {
-    color: var(--orange);
+    color: var(--label);
   }
   .card {
     border-radius: 0.8em;
@@ -196,7 +217,7 @@
     border-top: 0;
   }
   .row[aria-pressed="true"] {
-    color: var(--c, var(--tint));
+    color: var(--tint);
     font-weight: 600;
   }
   .row:active {
@@ -208,7 +229,7 @@
     color: var(--label2);
   }
   .status.bad {
-    color: var(--orange);
+    color: var(--label2);
   }
   .retry {
     border: 0;

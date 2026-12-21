@@ -29,6 +29,22 @@ export default {
       ],
     },
     {
+      id: "four",
+      title: "A Bluesky account among them",
+      set: (w) => {
+        w.addBluesky();
+        w.signInOnDevice([...THREE, "mira-bsky"]);
+        inExtension(w, "post");
+      },
+      next: "Scroll down to the Bluesky card",
+      notes: [
+        "UX: A fourth account, on another network, is one more card. The post is a Mastodon post, so the Bluesky card says “Not on Bluesky.” with the reason and Post Link, and has no Like to press. The other cards are unchanged. The full Bluesky flow is F17.",
+        "UX: Each card names its service after the handle for non-Mastodon accounts (“@mira.pds.example · Bluesky”, “blog.example · WordPress”), so different buttons per card are explained.",
+        "SwiftUI: the card asks its account’s backend to resolve the link (`backend(for: account).resolve(link)`) and renders `.unavailable` for a link that backend doesn’t claim; no `if account.network == …` in the view.",
+        "Mac: the Post menu’s shortcuts (⌘L Like, ⇧⌘R Repost, ⌘R Reply…) act on the focused account card, which is the top one (the most recently used account) until another is focused; the Account menu’s ⌘1…⌘4 move focus between the cards. The menu items disable themselves when that card’s account can’t do the action (Bookmark on Bluesky).",
+      ],
+    },
+    {
       id: "looking-up",
       title: "Cards load on their own",
       set: (w) => {
@@ -66,7 +82,7 @@ export default {
       },
       next: "(the account you used last moves to the top)",
       notes: [
-        "UX: The card of the account you used last moves to the top, so a second action as it is one tap away; the others keep their order. Reposted cards show the green repost symbol, liked ones the pink heart: you can read the state of all accounts without opening anything.",
+        "UX: The card of the account you used last moves to the top, so a second action as it is one tap away; the others keep their order. Reposted cards show the filled repost symbol, liked ones the filled heart (all in the accent colour): you can read the state of all accounts without opening anything.",
         "SwiftUI: the order is `lastUsedAt` in the shared `AccountStore`, updated when an action succeeds.",
       ],
     },
@@ -113,7 +129,7 @@ export default {
       },
       next: "Write the reply and tap Post",
       notes: [
-        "UX: Reply in a card opens the reply composer as that account: “Replying as @lumen@blog.example” under the post being answered, and no From row, because the card you pressed already chose. The From row is only for new posts (F15).",
+        "UX: Reply in a card opens the reply composer as that account: the original post as the same card as in the Share card, “Replying as @lumen@blog.example” under the text area, and no From row, because the card you pressed already chose. The From row is only for new posts (F15).",
         "UX: Back at the post, that card says “Reply sent” and moves to the top.",
         "SwiftUI: `Button(\"Reply\") { path.append(.reply(post, as: account)) }`; the composer takes the account as a parameter instead of reading a global “current account”.",
       ],
@@ -141,7 +157,7 @@ export default {
       next: "Tap Remove Account…",
       advanceWhen: (w) => w.ui.app.sheet === "confirmRemove",
       notes: [
-        "UX: Account management lives in a detail screen, as in Mail › Accounts: server and software, Use for One-Tap Actions, Sign Out on This iPhone, and a destructive Remove Account… at the bottom (HIG Managing accounts: a clear way to initiate account deletion). Reconnect… replaces the toggle when the session ended.",
+        "UX: Account management lives in a detail screen, as in Mail › Accounts: server and software, Sign Out on This iPhone, and a destructive Remove Account… at the bottom (HIG Managing accounts: a clear way to initiate account deletion). Reconnect… appears when the session ended. There is no “Use for One-Tap Actions” setting: Shortcuts actions take an Account parameter (F13) and the Mac’s Post menu acts on the focused account card (below).",
         "SwiftUI: a `Form` with `Section`s and `Button(role: .destructive)`.",
       ],
     },

@@ -6,7 +6,7 @@ export default {
   title: "First launch",
   group: "App",
   devices: ["iphone", "ipad", "mac"],
-  summary: "What FediTap does, connect the first account, turn it on in the Share sheet.",
+  summary: "What FediTap does, connect the first account (a server or a Bluesky handle), turn it on in the Share sheet.",
   base(w) {
     w.accounts = [];
     w.signOutEverywhere();
@@ -23,7 +23,7 @@ export default {
       advanceWhen: (w) => !!w.ui.auth,
       notes: [
         "UX: Two steps, not three: connect, then turn on the Share sheet. The app can’t do anything without an account, so connecting is the first real task; there is no feature tour and no licence line (the App Store page carries MIT and Data Not Collected).",
-        "UX: Connecting is app-only: extensions can’t reliably present the sign-in session. Accepts a server (`social.example`) or a full handle (`@mira@social.example`). Suggestions are a short fixed list, not a directory; they start sign-in, so they have no disclosure chevrons.",
+        "UX: Connecting is app-only: extensions can’t reliably present the sign-in session. Accepts a server (`social.example`), a full handle (`@mira@social.example`), a Bluesky handle (`mira.bsky.social`) or a `did:`; the footer under the field lists them. Wording is network-neutral (“Connect a Mastodon or Bluesky account”); the FediTap name and mark stay. F17 shows the Bluesky path. Suggestions are a short fixed list, not a directory; they start sign-in, so they have no disclosure chevrons.",
         "UX: The reassurance sits under the field: FediTap never sees the password.",
         "SwiftUI: `Form { TextField(\"Server or handle\", text:) … }` with `.keyboardType(.URL)`, `.textContentType(.URL)`, `.textInputAutocapitalization(.never)`, `.autocorrectionDisabled()`, `.submitLabel(.go)`, `.onSubmit`; the field is a plain row (no inner border). Continue is `.buttonStyle(.borderedProminent)` with `.controlSize(.large)`, capped at about 24 em wide. `@AppStorage(\"didOnboard\")` flag.",
         "Risk: On the Mac the same page opens in a window; it is narrow (max 44em) so it doesn’t look stretched.",

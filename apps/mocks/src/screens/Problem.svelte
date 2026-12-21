@@ -29,7 +29,7 @@
       <Button variant="plain" onclick={onwrite}>Write a Post with This Link</Button>
     </ContentUnavailable>
   {:else if kind === "plain"}
-    <ContentUnavailable icon="globe" title="This link isn’t on the Fediverse" description="There is no post to like or repost here. You can still share it.">
+    <ContentUnavailable icon="globe" title="Nothing to act on here" description="There is no post or profile to like, repost or follow on this page. You can still share it.">
       <Button variant="borderedProminent" icon="square.and.pencil" onclick={onwrite}>Write a Post with This Link</Button>
     </ContentUnavailable>
   {:else if kind === "unsupported"}

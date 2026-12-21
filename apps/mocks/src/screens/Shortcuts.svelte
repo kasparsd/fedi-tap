@@ -30,7 +30,7 @@
     z-index: 60;
     display: grid;
     place-items: center;
-    background: rgba(0, 0, 0, 0.18);
+    background: var(--scrim);
   }
   .hud {
     width: 22em;

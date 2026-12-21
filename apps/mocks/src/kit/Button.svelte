@@ -113,7 +113,7 @@
     width: 2.1em;
   }
   .bordered {
-    background: var(--tint-soft);
+    background: var(--fill3);
   }
   .borderedProminent {
     background: var(--tint);
@@ -131,7 +131,7 @@
   .glassProminent {
     background: var(--tint);
     color: var(--on-tint);
-    box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-edge);
   }
   .plain {
     padding: 0 0.4em;
@@ -140,16 +140,16 @@
     color: var(--red);
   }
   .destructive.bordered {
-    background: color-mix(in srgb, var(--red) 14%, transparent);
+    background: var(--fill3);
   }
   .destructive.borderedProminent,
   .destructive.glassProminent {
     background: var(--red);
-    color: #fff;
+    color: var(--on-tint);
   }
   [aria-pressed="true"].bordered {
-    background: color-mix(in srgb, var(--toggle-tint, var(--tint)) 16%, transparent);
-    color: var(--toggle-tint, var(--tint));
+    background: var(--fill3);
+    color: var(--tint);
   }
   /* Small controls: the look stays small, the hit region is 44 × 44 pt. */
   .small::after,
@@ -187,10 +187,10 @@
   }
   :global([data-idiom="mac"]) .btn.borderedProminent,
   :global([data-idiom="mac"]) .btn.glassProminent {
-    background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 82%, #fff), var(--tint));
-    color: #fff;
+    background: var(--tint);
+    color: var(--on-tint);
     font-weight: 500;
-    box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.25), inset 0 0.5px 0 rgba(255, 255, 255, 0.4);
+    box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.25), inset 0 0.5px 0 var(--glass-edge);
   }
   :global([data-idiom="mac"]) .btn.glass {
     border-radius: 2em;
@@ -232,11 +232,11 @@
     color: var(--red);
   }
   :global([data-idiom="mac"]) .btn.destructive.borderedProminent {
-    color: #fff;
+    color: var(--on-tint);
   }
   :global([data-idiom="mac"]) .btn.bordered[aria-pressed="true"] {
-    background: color-mix(in srgb, var(--toggle-tint, var(--tint)) 16%, transparent);
-    color: var(--toggle-tint, var(--tint));
+    background: var(--fill3);
+    color: var(--tint);
   }
   .spin {
     animation: spin 0.9s linear infinite;

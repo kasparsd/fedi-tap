@@ -9,8 +9,8 @@
   import Progress from "./Progress.svelte";
   import Sheet from "./Sheet.svelte";
 
-  /** @type {{ stage: 'alert'|'browser'|'finishing', host: string, handle: string, onContinue: () => void, onCancel: () => void, onApprove: () => void }} */
-  let { stage, host, handle, onContinue, onCancel, onApprove } = $props();
+  /** @type {{ stage: 'alert'|'browser'|'finishing', host: string, acct: string, service?: string, consent: { accent: string, items: string[], fine: string }, onContinue: () => void, onCancel: () => void, onApprove: () => void }} */
+  let { stage, host, acct, service = "Mastodon", consent, onContinue, onCancel, onApprove } = $props();
 </script>
 
 {#if stage === "alert"}
@@ -32,24 +32,21 @@
         <span class="aa" aria-hidden="true">aA</span>
       </header>
       <main class="page">
-        <div class="site"><span class="logo"></span><strong>{host}</strong></div>
+        <div class="site"><span class="logo" style:background="linear-gradient(145deg, {consent.accent}, color-mix(in srgb, {consent.accent} 70%, #000))"></span><strong>{service === "Mastodon" ? host : service}</strong>{#if service !== "Mastodon"}<span class="host">{host}</span>{/if}</div>
         {#if stage === "finishing"}
           <div class="wait"><Progress label="Connecting…" /></div>
         {:else}
           <h2>Authorize FediTap</h2>
-          <p class="who">Signed in as <strong>@{handle}</strong> <button class="link" tabindex="-1">Not you?</button></p>
+          <p class="who">Signed in as <strong>{acct}</strong> <button class="link" tabindex="-1">Not you?</button></p>
           <p><strong>FediTap</strong> would like permission to:</p>
           <ul>
-            <li>Read your account and the posts you open</li>
-            <li>Like, repost and bookmark posts</li>
-            <li>Follow accounts</li>
-            <li>Publish posts and replies</li>
+            {#each consent.items as item}<li>{item}</li>{/each}
           </ul>
           <div class="btns">
             <button class="deny" onclick={onCancel}>Deny</button>
-            <button class="ok" onclick={onApprove}>Authorize</button>
+            <button class="ok" style:background={consent.accent} style:border-color={consent.accent} onclick={onApprove}>Authorize</button>
           </div>
-          <p class="fine">You can revoke access at any time in your server’s settings.</p>
+          <p class="fine">{consent.fine}</p>
         {/if}
       </main>
     </div>
@@ -101,7 +98,6 @@
     width: 1.6em;
     height: 1.6em;
     border-radius: 0.4em;
-    background: linear-gradient(145deg, #6364ff, #3b3ccc);
   }
   h2 {
     margin: 0 0 0.3em;
@@ -117,7 +113,7 @@
   .link {
     border: 0;
     background: none;
-    color: #6364ff;
+    color: var(--tint);
     font: inherit;
     padding: 0;
   }
@@ -143,9 +139,11 @@
     background: var(--fill2);
   }
   .btns .ok {
-    background: #6364ff;
-    border-color: #6364ff;
     color: #fff;
+  }
+  .host {
+    color: var(--label2);
+    font-size: 0.85em;
   }
   .fine {
     color: var(--label2);

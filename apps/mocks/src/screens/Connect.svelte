@@ -19,12 +19,12 @@
   let { chrome = "page", onclose, title = "Add an Account" } = $props();
   const w = useWorld();
   const err = $derived(w.ui.connectError);
-  const q = $derived(w.ui.connectField.trim().toLowerCase().replace(/^@?[^@\s]*@/, ""));
+  const q = $derived(w.ui.connectField.trim().toLowerCase().replace(/^@?[^@\s]*@/, "").replace(/^@/, ""));
   const matches = $derived(SERVERS.filter((s) => !q || s.host.includes(q)));
   const go = () => w.beginConnect(w.ui.connectField);
   const messages = {
-    notfound: (/** @type {string} */ h) => `Couldn’t find a server at ${h}. Check the address, or enter your full handle, like @you@social.example.`,
-    unsupported: (/** @type {string} */ h) => `${h} isn’t supported yet. It doesn’t offer the client API FediTap needs (ActivityPub client API or Mastodon API).`,
+    notfound: (/** @type {string} */ h) => `Couldn’t find a server at ${h}. Check the address, or enter your full handle, like @you@social.example or you.bsky.social.`,
+    unsupported: (/** @type {string} */ h) => `${h} isn’t supported yet. It doesn’t offer the client API FediTap needs (Mastodon API, an ActivityPub client API or atproto).`,
     denied: () => "Sign-in was cancelled. Nothing was changed.",
     offline: () => "You’re offline. Connect to the internet and try again.",
   };
@@ -38,7 +38,7 @@
     </NavigationBar>
   {/if}
   <List label="Connect">
-    <Section footer="FediTap signs you in on your server’s own page. It never sees your password.">
+    <Section footer="Enter a server like social.example, a handle like @you@social.example or you.bsky.social, or a did:. FediTap signs you in on your account’s own page. It never sees your password.">
       <div class="field">
         <TextField
           plain

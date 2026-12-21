@@ -46,7 +46,7 @@ export default {
       next: "Choose New Post (⌘N)",
       advanceWhen: (w) => w.ui.app.sheet === "compose",
       notes: [
-        "UX: File › New Post ⌘N and File › Post ⌘↩ are the keyboard route; the toolbar button does the same. The Post menu has Like, Repost, Bookmark, Follow and Reply with shortcuts, because every toolbar or card action must also be a command. The menu bar is part of the Mac app, so every command is discoverable.",
+        "UX: File › New Post ⌘N and File › Post ⌘↩ are the keyboard route; the toolbar button does the same. The Post menu has Like, Repost, Bookmark, Follow and Reply with shortcuts that act on the focused account card (the top one, the most recently used account, by default; the Account menu moves focus), because every toolbar or card action must also be a command. The menu bar is part of the Mac app, so every command is discoverable.",
         "SwiftUI: `.commands { CommandGroup(replacing: .newItem) { Button(\"New Post\") { … }.keyboardShortcut(\"n\") } }`.",
       ],
     },

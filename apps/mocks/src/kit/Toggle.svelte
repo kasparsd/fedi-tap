@@ -34,11 +34,14 @@
   .switch.on {
     background: var(--green);
   }
+  :global([data-idiom="mac"]) .switch.on {
+    background: var(--tint);
+  }
   .knob {
     width: 1.6em;
     height: 1.6em;
     border-radius: 50%;
-    background: #fff;
+    background: var(--on-tint);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
     transition: transform 0.2s;
   }

@@ -1,13 +1,14 @@
 <script>
   // A profile link: header, then a few recent posts. Follow and Mention are in each account's card (Follow Requested for locked accounts).
   // SwiftUI: a header VStack + Section("Recent posts") of plain-text rows.
+  import { addr } from "../model/fixtures.js";
   import { useWorld } from "../devices/context.js";
   import Avatar from "../kit/Avatar.svelte";
   import Row from "../kit/Row.svelte";
   import Section from "../kit/Section.svelte";
 
-  /** @type {{ target: import('../model/fixtures.js').Target, cards?: import('svelte').Snippet }} */
-  let { target, cards } = $props();
+  /** @type {{ target: import('../model/fixtures.js').Target, cards?: import('svelte').Snippet, compact?: boolean }} */
+  let { target, cards, compact = false } = $props();
   const w = useWorld();
   const a = $derived(/** @type {import('../model/fixtures.js').Author} */ (target.author));
 </script>
@@ -15,10 +16,11 @@
 <div class="prof">
   <Avatar name={a.name} hue={a.hue} size="4.4em" />
   <h2>{a.name}</h2>
-  <span class="handle">@{a.handle}@{a.server}{a.locked ? " · Locked account" : ""}</span>
+  <span class="handle">{addr(a)}{a.locked ? " · Locked account" : ""}</span>
   <p class="bio">{a.bio}</p>
 </div>
 {@render cards?.()}
+{#if !compact}
 <Section header="Recent posts">
   {#each target.recent ?? [] as p}
     <div class="post"><p>{p.text}</p><time>{p.time}</time></div>
@@ -27,6 +29,7 @@
     <Row title="Open in FediTap" subtitle="The card shows the latest few posts. Browse them in the app." icon="arrow.up.forward.app" tint onclick={() => w.openInApp(target.id)} />
   {/if}
 </Section>
+{/if}
 
 <style>
   .prof {

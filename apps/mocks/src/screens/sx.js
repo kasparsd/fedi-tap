@@ -17,9 +17,10 @@ export function iconState(w) {
   if (w.ui.sx.checking) return { state: "checking", badge: "", words: "Checking this page" };
   if (seen && acted) return { state: "acted", badge: "✓", words: "Already acted on" };
   if (res === "failed" && seen) return { state: "failed", badge: "!", words: "Couldn’t check this page" };
-  if (res === "found-on-page" && seen) return { state: "page", badge: t?.kind === "profile" || t?.kind === "remote" ? "@" : "P", words: "Found on this page" };
+  if (res === "found-on-page" && seen) return { state: "page", badge: t?.kind === "profile" || t?.kind === "remote" ? "@" : (t?.on?.length ?? 1) > 1 ? "FB" : t?.on?.[0] === "atproto" ? "B" : "F", words: `${w.foundWords(id)} found on this page` };
+  if (res === "from-link" && seen) return { state: "page", badge: t?.kind === "profile" ? "@" : "B", words: `${w.foundWords(id)} found from the link` };
   if (res === "found-via-server" && open) return { state: "server", badge: "", words: "Found through your server" };
   if (res === "author-only" && seen) return { state: "author", badge: "", words: "Only the author is on the Fediverse" };
-  if (res === "none" && seen) return { state: "none", badge: "", words: "Not on the Fediverse" };
+  if (res === "none" && seen) return { state: "none", badge: "", words: "Nothing to act on here" };
   return { state: "unchecked", badge: "", words: "Not checked" };
 }

@@ -8,25 +8,28 @@
  * @typedef {'like'|'repost'|'bookmark'|'reply'|'follow'} ActionName
  * @typedef {{
  *   actions: ActionName[], images: boolean, visibilities: string[], limit: number,
- *   counting: 'mastodon'|'plain'|'graphemes'
+ *   counting: 'mastodon'|'plain'|'graphemes', mentionInReply?: boolean
  * }} Capabilities
  *   What an account's server can do, read from its discovery (never from a name check). Screens read only this: the
- *   action cards list `actions`, the composer uses `limit` and `counting` (mastodon: links count 23, mentions the user
- *   name; graphemes: atproto's 300 graphemes, links and mentions as facets; plain: every character).
- * @typedef {{ id: string, handle: string, server: string, name: string, network: Network, serverKind: string, hue: number, caps: Capabilities }} Account
- * @typedef {{ name: string, handle: string, server: string, hue: number, locked?: boolean, bio?: string }} Author
+ *   action cards list `actions`, the composer uses `limit`, `counting`, `visibilities` (mastodon: links count 23, mentions
+ *   the user name; graphemes: atproto's 300 graphemes, links and mentions as facets; plain: every character) and
+ *   `mentionInReply` (false where a reply is threaded by reference, so no @name is prefilled).
+ * @typedef {{ id: string, handle: string, server: string, name: string, network: Network, serverKind: string, hue: number, caps: Capabilities, acct?: string }} Account
+ *   `acct` is how the account is written when it isn't `@handle@server` (an atproto handle is `@mira.pds.example`).
+ * @typedef {{ name: string, handle: string, server: string, hue: number, locked?: boolean, bio?: string, acct?: string }} Author
  * @typedef {{ hue: number, scene: 'hills'|'sea'|'city'|'food'|'sky', alt: string }} Pic
  * @typedef {{
  *   id: string, kind: 'post'|'profile'|'article'|'failing'|'plain'|'remote', url: string, author?: Author, text?: string,
- *   on?: Network[],
+ *   on?: Network[], atUri?: string, page?: boolean, objects?: Partial<Record<Network, { label: string, acct: string, link: string }>>,
  *   time?: string, images?: Pic[], recent?: { text: string, time: string }[], title?: string, site?: string,
  *   byline?: string, creator?: string, selection?: string, summary?: string,
- *   resolution?: 'found-on-page'|'found-via-server'|'author-only'|'none'|'failed'
+ *   resolution?: 'found-on-page'|'from-link'|'found-via-server'|'author-only'|'none'|'failed'
  * }} Target
  */
 
 /** Servers offered as suggestions in the Connect screen. */
 export const SERVERS = [
+  { host: "pds.example", software: "Bluesky" },
   { host: "social.example", software: "Mastodon" },
   { host: "blog.example", software: "WordPress ActivityPub" },
   { host: "tiny.example", software: "GoToSocial" },
@@ -76,6 +79,42 @@ export const ACCOUNTS = [
   },
 ];
 
+/** The Bluesky account of the made-up world. Not in the default list: only the flows about it (and several accounts) add it. @type {Account} */
+export const BLUESKY = {
+  id: "mira-bsky",
+  handle: "mira.pds.example",
+  acct: "@mira.pds.example",
+  server: "pds.example",
+  name: "Mira Okafor",
+  network: "atproto",
+  serverKind: "Bluesky",
+  hue: 215,
+  caps: { actions: ["like", "repost", "reply", "follow"], images: true, visibilities: ["public"], limit: 300, counting: "graphemes", mentionInReply: false },
+};
+
+/** The consent page each kind of server shows (its own page, not FediTap's), and the address it signs in. */
+export const CONSENT = {
+  Mastodon: {
+    accent: "#6364ff",
+    items: ["Read your account and the posts you open", "Like, repost and bookmark posts", "Follow accounts", "Publish posts and replies"],
+    fine: "You can revoke access at any time in your server’s settings.",
+  },
+  Bluesky: {
+    accent: "#1185fe",
+    items: ["Read your profile, follows and the posts you open", "Like, repost and follow", "Publish posts and replies, with pictures", "Act as your account until you revoke access"],
+    fine: "FediTap asks for this on behalf of feditap.example. You can revoke access at any time in Settings › Privacy and Security › Connected Apps.",
+  },
+};
+
+/** What each network is called in sentences. */
+export const NETWORKS = {
+  fediverse: { name: "the Fediverse", post: "Fediverse post", short: "Fediverse" },
+  atproto: { name: "Bluesky", post: "Bluesky post", short: "Bluesky" },
+};
+
+/** How an author or account is written: `acct` when it has one, else `@handle@server`. @param {{ handle: string, server: string, acct?: string }} x */
+export const addr = (x) => x.acct ?? `@${x.handle}@${x.server}`;
+
 /** @type {Record<string, Target>} */
 export const TARGETS = {
   post: {
@@ -120,6 +159,73 @@ export const TARGETS = {
       { text: "Wrote up how I label seed packets with a label maker and a lot of patience.", time: "3d" },
       { text: "The compost heap has opinions about banana skins.", time: "6d" },
     ],
+  },
+  bsky: {
+    id: "bsky",
+    kind: "post",
+    url: "https://bsky.app/profile/noor.pds.example/post/3kq7x2nvl5s2m",
+    atUri: "at://did:plc:7nqk3vz2hdl6x4yb5wmtgr2a/app.bsky.feed.post/3kq7x2nvl5s2m",
+    on: ["atproto"],
+    author: { name: "Noor Haddad", handle: "noor.pds.example", acct: "@noor.pds.example", server: "pds.example", hue: 355 },
+    text: "Finished the harbour trail this morning. The fog lifted right as we reached the lighthouse, and for ten minutes the whole bay was gold.",
+    time: "2h",
+    images: [],
+    resolution: "from-link",
+  },
+  bskyProfile: {
+    id: "bskyProfile",
+    kind: "profile",
+    url: "https://bsky.app/profile/kofi.pds.example",
+    on: ["atproto"],
+    resolution: "from-link",
+    author: {
+      name: "Kofi Mensah",
+      handle: "kofi.pds.example",
+      acct: "@kofi.pds.example",
+      server: "pds.example",
+      hue: 40,
+      bio: "Maps, tide tables and small boats. Posts a photo of the harbour most mornings.",
+    },
+    recent: [
+      { text: "Low tide at six. The causeway is open until a quarter past nine.", time: "3h" },
+      { text: "New chart of the estuary is printed. It took four attempts to get the blue right.", time: "2d" },
+      { text: "A heron stood on the pontoon for an hour and judged us all.", time: "5d" },
+    ],
+  },
+  both: {
+    id: "both",
+    kind: "post",
+    page: true,
+    url: "https://field.example/2026/saving-seed-in-autumn",
+    title: "Saving seed in autumn",
+    site: "field.example",
+    byline: "Field Notes",
+    summary: "What to pick, how to dry it and why the labels matter more than the jars.",
+    author: { name: "Field Notes", handle: "field", server: "field.example", hue: 135 },
+    text: "New on the blog: saving seed in autumn. What to pick, how to dry it and why the labels matter more than the jars.",
+    time: "1d",
+    on: ["fediverse", "atproto"],
+    objects: {
+      fediverse: { label: "Fediverse post", acct: "@field@field.example", link: "https://field.example/@field/115002871" },
+      atproto: { label: "Bluesky post", acct: "@field.example", link: "https://bsky.app/profile/field.example/post/3kr2m9wd4lc2q" },
+    },
+    resolution: "found-on-page",
+  },
+  blogBsky: {
+    id: "blogBsky",
+    kind: "post",
+    page: true,
+    url: "https://harbour.example/2026/the-fog-trail",
+    title: "The fog trail",
+    site: "harbour.example",
+    byline: "Harbour Log",
+    summary: "A morning walk to the lighthouse, with notes on where the path floods.",
+    author: { name: "Harbour Log", handle: "harbour.example", acct: "@harbour.example", server: "harbour.example", hue: 200 },
+    text: "The fog trail: a morning walk to the lighthouse, with notes on where the path floods.",
+    time: "3d",
+    on: ["atproto"],
+    objects: { atproto: { label: "Bluesky post", acct: "@harbour.example", link: "https://bsky.app/profile/harbour.example/post/3kq9a5ztf2s2c" } },
+    resolution: "found-on-page",
   },
   article: {
     id: "article",

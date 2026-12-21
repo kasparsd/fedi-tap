@@ -17,6 +17,7 @@ import F13 from "./F13.js";
 import F14 from "./F14.js";
 import F15 from "./F15.js";
 import F16 from "./F16.js";
+import F17 from "./F17.js";
 
 /**
  * @typedef {import('../model/world.svelte.js').World} World
@@ -32,7 +33,7 @@ import F16 from "./F16.js";
  */
 
 /** @type {Flow[]} */
-export const FLOWS = [F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F15, F16];
+export const FLOWS = [F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F15, F16, F17];
 
 export const GROUPS = /** @type {const} */ (["Share sheet", "App", "Accounts", "System"]);
 

@@ -22,7 +22,8 @@ export default {
       next: "Tap Like",
       advanceWhen: (w) => w.ui.system === "shortcuts-action",
       notes: [
-        "UX: Six actions: Open in FediTap, Like, Repost, Bookmark, Follow, New Post. Each takes a link and an account, so a Shortcut can act without opening the app.",
+        "UX: Six actions: Open in FediTap, Like, Repost, Bookmark, Follow, New Post. Each takes a link and an Account parameter (shown as “as @mira@social.example”, defaulting to the most recently used account), so a Shortcut can act without opening the app. There is no “use for one-tap actions” setting in the account page any more: the choice is in the Shortcut, where it belongs. Like, Repost and Follow work for Bluesky accounts; Bookmark lists only accounts that can bookmark.",
+        "SwiftUI: `@Parameter(title: \"Account\") var account: AccountEntity` (an `AppEntity` with an `EntityQuery` over the account list and `defaultValue` from the most recently used), `@Parameter(title: \"Link\") var link: URL`; the intent resolves the link through `backend(for: account)`.",
         "SwiftUI: `AppIntent` types with `@Parameter`s; `AppShortcutsProvider` makes them appear in Spotlight and Siri without setup.",
         "Risk: Intents run in the app’s process, so they can use the Keychain and `FediTapKit` directly; no extension memory limit.",
       ],
