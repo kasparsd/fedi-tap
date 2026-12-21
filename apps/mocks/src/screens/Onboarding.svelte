@@ -32,7 +32,7 @@
     </ul>
     <div class="cta">
       <Button full variant="glassProminent" size="large" onclick={() => (w.ui.app.onboarding = "connect")}>Continue</Button>
-      <p class="fine">Open source. No account with us, no tracking.</p>
+      <p class="fine">Open source (MIT). No account with us, no tracking.</p>
     </div>
   </div>
 {:else if page === "connect"}

@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { FLOWS, GROUPS, stepsFor } from "../flows/index.js";
   import { timing } from "../model/world.svelte.js";
+  import Mark from "../kit/Mark.svelte";
   import Stage from "./Stage.svelte";
   import ScreensIndex from "./ScreensIndex.svelte";
   import Notes from "./Notes.svelte";
@@ -63,7 +64,7 @@
 {:else}
   <div class="shell" data-gallery={route.theme}>
     <nav class="flows" aria-label="Flows">
-      <h1><abbr title="fedi">⁂</abbr>tap <span>native mocks</span></h1>
+      <h1><Mark size="1.25em" /> tap <span>native mocks</span></h1>
       <button class="idx" class:on={route.view === "screens"} onclick={() => go({ view: "screens" })}>All screens</button>
       {#each GROUPS as g}
         <h2>{g}</h2>
@@ -186,9 +187,6 @@
   h1 {
     font-size: 1.15em;
     margin: 0 0 0.8em;
-  }
-  h1 abbr {
-    text-decoration: none;
   }
   h1 span {
     font-weight: 400;

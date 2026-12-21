@@ -5,6 +5,7 @@
   // reads the shared Keychain; tokens never enter this JavaScript. Credit: the resolution states follow FediFox
   // (github.com/pfefferle/fedifox) and the ActivityPub HTML discovery link (`<link rel="alternate" type="application/activity+json">`).
   import { useWorld } from "../devices/context.js";
+  import Mark from "../kit/Mark.svelte";
   import { iconState } from "./sx.js";
 
   const w = useWorld();
@@ -34,7 +35,7 @@
 
 <div class="popup" role="dialog" aria-label="FediTap">
   <header>
-    <span class="logo"><abbr title="fedi">⁂</abbr>tap</span>
+    <span class="logo"><Mark size="1.2em" /> tap</span>
     {#if w.here.length > 1}<span class="as">Acting as {w.full(w.active)}</span>{/if}
   </header>
   {#if w.ui.sx.weblink}<p class="via">Opened from a <code>web+activitypub:</code> link.</p>{/if}
@@ -99,9 +100,6 @@
   }
   .logo {
     font-weight: 600;
-  }
-  .logo abbr {
-    text-decoration: none;
   }
   .as,
   .state,

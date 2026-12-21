@@ -3,13 +3,14 @@
   // On iPad the sidebar is a floating glass column; on the Mac it is the translucent window sidebar.
   // Basic for now; the iPad/Mac polish pass adds sections, collapse and pointer hover.
   import Icon from "./Icon.svelte";
+  import Mark from "./Mark.svelte";
 
   /** @type {{ title?: string, items: { id: string, label: string, icon: string, badge?: string }[], value: string, onselect: (id: string) => void, footer?: import('svelte').Snippet }} */
   let { title = "FediTap", items, value, onselect, footer } = $props();
 </script>
 
 <aside class="side" aria-label={title}>
-  <h2 class="title"><abbr title="fedi">⁂</abbr>tap</h2>
+  <h2 class="title"><Mark size="1.25em" /> tap</h2>
   <nav>
     {#each items as it}
       <button class="item" class:sel={it.id === value} aria-current={it.id === value ? "page" : undefined} onclick={() => onselect(it.id)}>
@@ -44,9 +45,6 @@
     padding: 0 0.7em;
     font-size: 1.15em;
     letter-spacing: -0.01em;
-  }
-  .title abbr {
-    text-decoration: none;
   }
   nav {
     display: flex;

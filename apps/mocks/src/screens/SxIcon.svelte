@@ -4,16 +4,20 @@
   // (only the author), grey with ! (couldn’t check), ✓ badge (already acted on). Words live in the popup.
   // WebExtension: `browser.action.setIcon` / `setBadgeText` per tab. The icon state is never the only signal.
   import { useWorld } from "../devices/context.js";
+  import Mark from "../kit/Mark.svelte";
   import { iconState } from "./sx.js";
 
   /** @type {{ onclick?: () => void }} */
   let { onclick } = $props();
   const w = useWorld();
   const st = $derived(iconState(w));
+  const fill = $derived(
+    st.state === "author" ? "linear-gradient(90deg, var(--tint) 50%, var(--label3) 50%)" : ["page", "server", "acted"].includes(st.state) ? "var(--tint)" : "currentColor",
+  );
 </script>
 
 <button class="sx {st.state}" aria-label="FediTap: {st.words}" title="FediTap: {st.words}" {onclick}>
-  <span class="mark">⁂</span>
+  <span class="mark"><Mark size="1.35em" background={fill} /></span>
   {#if st.badge}<span class="badge" class:bad={st.badge === "!"} class:ok={st.badge === "✓"}>{st.badge}</span>{/if}
 </button>
 

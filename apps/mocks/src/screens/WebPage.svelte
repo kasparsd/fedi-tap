@@ -2,6 +2,7 @@
   // The web page the person is looking at in Safari (made up). Not a FediTap screen; it exists so the mocks
   // can show the Share sheet opening on a real-looking source: a post page, a profile, an article, a recipe.
   import { useWorld } from "../devices/context.js";
+  import Mark from "../kit/Mark.svelte";
   import Avatar from "../kit/Avatar.svelte";
   import Thumb from "../kit/Thumb.svelte";
 
@@ -31,7 +32,7 @@
     <div class="srv">{a.server}</div>
     {#if w.sxDetect && w.active}
       <div class="sxbar" role="region" aria-label="FediTap">
-        <span><strong>⁂tap</strong> Follow with FediTap as <strong>{w.full(w.active)}</strong></span>
+        <span><strong><Mark size="1.1em" /> FediTap</strong> Follow with FediTap as <strong>{w.full(w.active)}</strong></span>
         {#if w.reaction("profile").follow === "no"}
           <button onclick={() => w.act("follow", "profile")}>Follow</button>
         {:else}

@@ -24,10 +24,10 @@
     </NavigationBar>
     <List label="About">
       <Section footer="FediTap is a one-time purchase. There are no in-app purchases, subscriptions, ads or tracking. The App Store privacy label is Data Not Collected.">
-        <Row title="FediTap" subtitle="Version 1.0 · Open source">
+        <Row title="FediTap" subtitle="Version 1.0 · Open source, MIT licensed">
           {#snippet leading()}<AppIcon size="3em" />{/snippet}
         </Row>
-        <Row title="Open source" subtitle="Read, build and improve it yourself." icon="doc.on.clipboard" iconTint="#8e8e93" />
+        <Row title="Open source, MIT licensed" subtitle="Read, build and improve it yourself." icon="doc.on.clipboard" iconTint="#8e8e93" />
         <Row title="Source code" value={REPO_URL} icon="link" iconTint="#007aff" chevron onclick={() => {}} />
         <Row title="Free web app" subtitle="Try FediTap in any browser first." value={WEB_APP} icon="globe" iconTint="#34c759" chevron onclick={() => {}} />
       </Section>
@@ -82,7 +82,7 @@
         <Row title="Safari extension" subtitle="Version 1.1" icon="safari" iconTint="#007aff" chevron onclick={() => (w.ui.app.route = "safari")} />
       </Section>
       <Section>
-        <Row title="About FediTap" subtitle="Open source · web app · version" icon="info.circle" iconTint="#8e8e93" chevron onclick={() => (w.ui.app.route = "about")} />
+        <Row title="About FediTap" subtitle="Open source (MIT) · web app · version" icon="info.circle" iconTint="#8e8e93" chevron onclick={() => (w.ui.app.route = "about")} />
       </Section>
     </List>
   {/if}

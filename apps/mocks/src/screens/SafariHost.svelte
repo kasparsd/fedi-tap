@@ -6,6 +6,7 @@
   import { useDevice, useWorld } from "../devices/context.js";
   import Button from "../kit/Button.svelte";
   import Icon from "../kit/Icon.svelte";
+  import Mark from "../kit/Mark.svelte";
   import Sheet from "../kit/Sheet.svelte";
   import Toast from "../kit/Toast.svelte";
   import NavigationBar from "../kit/NavigationBar.svelte";
@@ -81,7 +82,7 @@
         <span class="pm">Website Settings</span>
         <span class="pm head">Extensions</span>
         <button class="pm hot" role="menuitem" onclick={openPopup}>
-          <span class="mark">⁂</span> FediTap{#if st.badge && w.sxDetect}<span class="pill">{st.badge}</span>{/if}
+          <span class="mark"><Mark size="1.2em" /></span> FediTap{#if st.badge && w.sxDetect}<span class="pill">{st.badge}</span>{/if}
         </button>
       </div>
     {/if}

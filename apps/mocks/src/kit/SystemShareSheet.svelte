@@ -6,6 +6,7 @@
   import AppIcon from "./AppIcon.svelte";
   import Button from "./Button.svelte";
   import Icon from "./Icon.svelte";
+  import Mark from "./Mark.svelte";
   import Sheet from "./Sheet.svelte";
 
   /** @type {{ title: string, subtitle: string, kind?: 'link'|'photos'|'text', onchoose: () => void, onclose?: () => void, count?: number }} */
@@ -28,7 +29,7 @@
 {#snippet body()}
   <div class="share">
     <div class="head">
-      <div class="thumb" aria-hidden="true">{kind === "photos" ? "🏞" : "⁂"}</div>
+      <div class="thumb" aria-hidden="true">{#if kind === "photos"}🏞{:else}<Mark size="1.4em" />{/if}</div>
       <div class="t">
         <strong>{title}</strong>
         <span>{subtitle}</span>
@@ -62,7 +63,7 @@
     {#each ["Mail", "Messages", "Notes", "Reminders"] as n}
       <span class="mi" role="menuitem">{n}</span>
     {/each}
-    <button class="mi hot" role="menuitem" onclick={onchoose}><abbr title="fedi">⁂</abbr>tap</button>
+    <button class="mi hot" role="menuitem" onclick={onchoose}><Mark size="1.2em" /> FediTap</button>
     <hr />
     <span class="mi" role="menuitem">Edit Extensions…</span>
   </div>
@@ -230,9 +231,6 @@
   .mi.hot:focus-visible {
     background: var(--tint);
     color: #fff;
-  }
-  .mi abbr {
-    text-decoration: none;
   }
   hr {
     border: 0;
