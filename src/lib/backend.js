@@ -5,7 +5,7 @@ import { linkNotFound } from "./problem.js";
 
 // A backend is one integration: everything FediTap knows about one kind of server lives in its own folder
 // and is registered once in `BACKENDS` below. Nothing outside that folder and this list names a protocol.
-// Every backend has `type` and the parts of the account side it supports:
+// Every backend has `type`, `network` (the name of the network it is on, as a sentence writes it) and the parts of the account side it supports:
 //
 //   resolve(account, url, renew)                    -> target
 //   outbox(account, target, renew, cursor)         -> { items, next }; the author's posts as text, a page at a time
@@ -51,6 +51,9 @@ const BACKENDS = [atproto, activitypub, mastodon];
 
 /** The backend an account signed in with, or undefined when the saved account has no known type. */
 export const backendFor = (account) => BACKENDS.find((backend) => backend.type === account?.type);
+
+/** The network an account is on, or undefined when the saved account has no known type. */
+export const networkOf = (account) => backendFor(account)?.network;
 
 /** True when the account's API offers `feature` ("bookmark" or "images"). */
 export const can = (account, feature) => backendFor(account)?.can?.[feature] === true;

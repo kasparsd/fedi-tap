@@ -2,7 +2,7 @@
 // functions below; the protocol itself lives in lib/ and knows nothing about the page.
 
 import { tick } from "svelte";
-import { activityKey, backendFor, can, previewLink } from "./lib/backend.js";
+import { activityKey, backendFor, can, networkOf, previewLink } from "./lib/backend.js";
 import {
   countCharacters,
   countGraphemes,
@@ -233,6 +233,16 @@ const accountOf = (actor) => app.accounts.find((account) => account.actor === ac
 
 /** What an account made of the loaded link, as the row of its actions shows it. */
 export const laneOf = (actor) => app.lanes[actor];
+
+/**
+ * Whether an account couldn't open the link only because it lives on another network: its server found
+ * nothing, no account of its network did either, and one elsewhere opened it.
+ */
+export function elsewhereOnly(account) {
+  if (!app.lanes[account.actor]?.problem?.notFound) return false;
+  const opened = app.accounts.filter((each) => app.lanes[each.actor]?.status === "ready");
+  return opened.length > 0 && opened.every((each) => networkOf(each) !== networkOf(account));
+}
 
 /** The post or profile an account acts on: its own server's view of the loaded link. */
 const targetOf = (actor) => app.lanes[actor]?.object ?? null;
@@ -1352,13 +1362,27 @@ export function accountIssues(account) {
   const issues = [];
   const { used, max } = lengthFor("post", account);
   if (max && used > max) issues.push(`${used - max} over the limit of ${max}.`);
-  const own = app.drafts.post.texts[account.actor];
-  for (const row of mentionRows(account)) {
-    // Words of its own are the person's to write: only a handle still in them is flagged.
-    if (own !== undefined && !own.includes(row.handle)) continue;
-    if (!row.replacement) issues.push(`${row.handle} isn’t a handle on this network yet.`);
+  for (const handle of unknownHandles(account)) {
+    issues.push(`${handle} isn’t a handle on this network yet.`);
   }
   return issues;
+}
+
+/**
+ * The handles of another network in what would be sent for this account. A shared post's are those with no
+ * replacement yet. An account's own words are read as written, so a handle typed only there is flagged too,
+ * and only "Keep as text" dismisses it.
+ */
+function unknownHandles(account) {
+  const { texts, swaps } = app.drafts.post;
+  const own = texts[account.actor];
+  if (own === undefined) {
+    return mentionRows(account).flatMap((row) => (row.replacement ? [] : [row.handle]));
+  }
+  const mentions = backendFor(account)?.mentions;
+  if (!mentions) return [];
+  const chosen = swaps[account.actor] ?? {};
+  return handlesIn(own).filter((handle) => !mentions.fits(handle) && chosen[handle] !== handle);
 }
 
 /** Whether a draft is past what an account's server takes, so sending it would only be refused. */
@@ -1444,6 +1468,7 @@ export function setAccountText(actor, value) {
   const { texts, swaps } = app.drafts.post;
   if (texts[actor] !== undefined) patchDraft("post", { texts: { ...texts, [actor]: value } });
   else patchDraft("post", { text: undoSwaps(value, swaps[actor]) });
+  forgetSent("post", value);
   forgetRestoredIfEmpty("post");
 }
 
@@ -1564,7 +1589,13 @@ export async function discardDraft(mode) {
 
 export function onComposeInput(mode, text) {
   patchDraft(mode, { text });
+  forgetSent(mode, text);
   forgetRestoredIfEmpty(mode);
+}
+
+// "Posted as …" is about the last post: once the next one is being written it goes.
+function forgetSent(mode, text) {
+  if (mode === "post" && text && !app.busy) setMessage("post", { status: "" });
 }
 
 function setRestored(mode, text) {

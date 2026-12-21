@@ -1,5 +1,5 @@
 import { readJson } from "../http.js";
-import { linkNotFound, Problem, uncertain } from "../problem.js";
+import { Problem, uncertain } from "../problem.js";
 import { cleanText, shortDate } from "../text.js";
 import { APPVIEW } from "./config.js";
 import { parseAtLink } from "./link.js";
@@ -12,14 +12,27 @@ const LIKE = "app.bsky.feed.like";
 const REPOST = "app.bsky.feed.repost";
 const FOLLOW = "app.bsky.graph.follow";
 
+/** Nothing on this network answers to the link, which is also what another network's link looks like. */
+function notOnBluesky(target, detail) {
+  return new Problem(
+    "Couldn’t open this link",
+    "It isn’t a Bluesky post or profile, or a page that names one.",
+    {
+      link: { href: target, text: "Open the link in your browser" },
+      postLink: target,
+      detail,
+      notFound: true,
+    },
+  );
+}
+
 /**
  * A post or profile of Bluesky, or a web page that names its Bluesky post. The public view is what an
  * account sees too, so the read is the same as the preview's.
  */
 export async function resolve(_account, href) {
   const target = parseAtLink(href) ? await previewAtLink(href) : await previewPage(href);
-  if (!target)
-    throw linkNotFound(href, "It isn’t a Bluesky post or profile, or a page that names one.");
+  if (!target) throw notOnBluesky(href, "No Bluesky record is named by this link.");
   return target;
 }
 

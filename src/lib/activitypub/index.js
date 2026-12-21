@@ -8,6 +8,7 @@ import { complete, photo, prepare } from "./signin.js";
 /** The ActivityPub client-to-server backend (WordPress and servers with the ActivityPub API). */
 export const activitypub = {
   type: "activitypub",
+  network: "the Fediverse",
   /** The profile advertises the API, or a server named alone says in its OAuth metadata that it has it. */
   detects: async ({ actor, id, serverOnly }) =>
     hasClientApi(actor) || (Boolean(serverOnly) && (await advertisesActivityPubApi(id.origin))),

@@ -3,9 +3,9 @@
   // (where its server has them), Follow, the reply form it opens, and the links its server offers. With
   // more than one account each row names its account. An account whose server couldn't open the link
   // says why instead of offering actions it can't do.
-  import { can } from "../lib/backend.js";
+  import { can, networkOf } from "../lib/backend.js";
   import { serverActions } from "../lib/discovery.js";
-  import { app, laneOf, openReply, retryLane } from "../state.svelte.js";
+  import { app, elsewhereOnly, laneOf, openReply, retryLane } from "../state.svelte.js";
   import AccountName from "./AccountName.svelte";
   import ActionButton from "./ActionButton.svelte";
   import Avatar from "./Avatar.svelte";
@@ -48,6 +48,8 @@
     <ReauthCard {account} />
   {:else if !lane || lane.status === "loading"}
     <p class="quiet" role="status">Loading…</p>
+  {:else if lane.status === "failed" && elsewhereOnly(account)}
+    <p class="quiet" data-lane-elsewhere>This link isn’t on {networkOf(account)}, so this account can’t act on it.</p>
   {:else if lane.status === "failed"}
     <p class="quiet" data-lane-problem><strong>{lane.problem.title}</strong> {lane.problem.message}</p>
     <button type="button" data-action="retry" aria-disabled={app.busy ? "true" : undefined} onclick={() => retryLane(account.actor)}>Try again</button>

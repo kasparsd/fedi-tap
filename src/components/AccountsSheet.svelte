@@ -71,7 +71,7 @@
   {#if app.removing}
     <p class="quiet">Signs out here only. Revoke FediTap under connected apps on your server.</p>
   {/if}
-  <SignInForm label="Add account" />
+  <SignInForm />
   <Messages section="sheet" />
   <button type="button" id="sheet-done" aria-disabled={off} onclick={closeAccountsSheet}>Done</button>
 </Sheet>

@@ -11,6 +11,7 @@ import { countPost } from "./text.js";
  */
 export const atproto = {
   type: "atproto",
+  network: "Bluesky",
   /** The profile and post links of a web client, and `at://` addresses. */
   claims: (href) => parseAtLink(href) !== null,
   preview: previewAtLink,

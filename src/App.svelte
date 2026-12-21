@@ -47,7 +47,7 @@
 
   {#if app.view === "signed-out"}
     <p>
-      Like, repost, reply, bookmark, follow and post on the Fediverse using the default
+      Like, repost, reply, bookmark, follow and post on the Fediverse and Bluesky using the default
       <span class="symbol"><ShareIcon /> Share</span> card of your device.
     </p>
     {#if app.preview}
@@ -65,7 +65,7 @@
     <SignInForm />
     <p class="quiet">
       Your account details are saved only in this browser. Works with any ActivityPub API server
-      (including the ActivityPub plugin for WordPress), Mastodon, and other compatible servers.
+      (including the ActivityPub plugin for WordPress), Mastodon, Bluesky, and other compatible servers.
       <a href="#how-it-works" onclick={() => aboutFooter?.showDetails()}>Learn more</a>
     </p>
   {:else if app.view === "unsupported"}

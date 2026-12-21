@@ -6,6 +6,7 @@ import { complete, photo, preferences, prepare } from "./signin.js";
 /** The Mastodon API backend (Mastodon, GoToSocial, Pleroma, Akkoma and similar). */
 export const mastodon = {
   type: "mastodon",
+  network: "the Fediverse",
   /** The server's `/api/v1/instance` answers with JSON that has a version. */
   detects: ({ id }) => probeInstance(id.origin),
   resolve,

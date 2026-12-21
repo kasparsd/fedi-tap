@@ -14,7 +14,7 @@
   import Messages from "./Messages.svelte";
   import PasteButton from "./PasteButton.svelte";
 
-  let { label = "Your server" } = $props();
+  let { label = "Add account" } = $props();
   const suggestions = $derived(app.profileLinkMode ? [] : suggest(app.accountValue));
 </script>
 

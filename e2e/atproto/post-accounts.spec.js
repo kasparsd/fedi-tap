@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addAccount, resetMock } from "../helpers.js";
+import { addAccount, openLink, resetMock } from "../helpers.js";
 
 // The Post tab with a Bluesky and a Fediverse account: a box each, the same words by default, and
 // handles that belong to the other network written differently.
@@ -119,5 +119,32 @@ test.describe("post to several accounts", () => {
     ).toHaveCount(0);
     await bluesky.getByLabel("Mention @dana@social.example as").fill("@dana.bsky.social");
     await expect(bluesky.getByRole("img", { name: "Needs attention" })).toHaveCount(0);
+  });
+
+  test("a handle typed only into an account's own words is flagged until kept as text", async ({
+    page,
+  }) => {
+    const bluesky = lane(page, "alice.test");
+    await page.locator("#post-text").fill("Hello");
+    await customize(page, "alice.test").click();
+    await box(page, "alice.test").fill("Thanks @dana@social.example!");
+    await page.locator("#post-text").fill("Hello again");
+    await expect(bluesky.locator(".issue")).toContainText("@dana@social.example");
+  });
+
+  test("a link of another network says so instead of offering another try", async ({ page }) => {
+    await page.getByRole("tab", { name: "React" }).click();
+    await openLink(page, "/notes/1");
+    const bluesky = page.locator("fieldset[data-lane]").filter({ hasText: "alice.test" });
+    await expect(bluesky.locator("[data-lane-elsewhere]")).toContainText("isn’t on Bluesky");
+    await expect(bluesky.locator("button[data-action=retry]")).toHaveCount(0);
+  });
+
+  test("the posted notice goes once the next post is being written", async ({ page }) => {
+    await page.locator("#post-text").fill("Hello");
+    await page.click("#post-send");
+    await expect(page.locator("#post-status")).toContainText("Posted as");
+    await page.locator("#post-text").fill("Next");
+    await expect(page.locator("#post-status")).toBeEmpty();
   });
 });

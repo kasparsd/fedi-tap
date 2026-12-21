@@ -46,3 +46,10 @@ The iOS plan (`docs/plans/native-apple-apps.md` on `claude/optimistic-goodall-bf
 - Postiz: a **Global** tab whose text goes to every channel; a channel starts locked to it and **Edit content** detaches it; going back asks for confirmation because the custom version is discarded. Mentions only work on a detached channel, with autocomplete per platform. FediTap keeps the same detach/confirm model but keeps the sync button visible, and lists mentions outside the text so a synced account never has to be detached just to fix a handle.
 - Buffer: pick channels by avatar, then **Customize** per network for text and images (a post can limit images per network). Not read in full (the help page was rate-limited), so only that summary is known.
 - Neither page read mentions threads.
+
+## Walkthrough follow-ups
+
+- [x] An account's own words are checked for handles of another network, not only the handles in the shared words; "Keep as text" is remembered for them.
+- [x] An account whose link exists only on another network says "This link isn’t on Bluesky/the Fediverse", with no Try again. This applies only when its server found nothing and only other networks opened the link; any other failure keeps its message and Try again.
+- [x] The first screen names Bluesky, the field label is "Add account" and the link placeholder "Link or handle".
+- [x] "Posted as …" goes once the next post is being written.
