@@ -1,7 +1,7 @@
 import { httpsUrl } from "../url.js";
+import { CLIENT_HOSTS } from "./config.js";
 
-// The web clients whose profile and post pages name an account by handle or DID, and a post by its record key.
-const CLIENT_HOSTS = new Set(["bsky.app"]);
+// Profile and post pages of a web client (`CLIENT_HOSTS`) name an account by handle or DID, and a post by its record key.
 const POST = "app.bsky.feed.post";
 
 const DID = /^did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+)$/u;

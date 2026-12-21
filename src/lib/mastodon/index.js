@@ -1,10 +1,13 @@
 import { homeEndpoint } from "../url.js";
 import { act, compose, listOutbox, resolve, statusText, undo } from "./actions.js";
+import { probeInstance } from "./discovery.js";
 import { complete, photo, preferences, prepare } from "./signin.js";
 
 /** The Mastodon API backend (Mastodon, GoToSocial, Pleroma, Akkoma and similar). */
 export const mastodon = {
   type: "mastodon",
+  /** The server's `/api/v1/instance` answers with JSON that has a version. */
+  detects: ({ id }) => probeInstance(id.origin),
   resolve,
   outbox: listOutbox,
   act,

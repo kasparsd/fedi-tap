@@ -1,10 +1,25 @@
-import { homeEndpoint } from "../url.js";
-import { composeNote, listOutbox, resolveTarget, sendActivity, undoActivity } from "./activity.js";
+import { advertisesActivityPubApi } from "../discovery.js";
+import { homeEndpoint, httpsUrl } from "../url.js";
+import {
+  composeNote,
+  listOutbox,
+  previewTarget,
+  resolveTarget,
+  sendActivity,
+  undoActivity,
+} from "./activity.js";
+import { hasClientApi } from "./discovery.js";
 import { complete, photo, prepare } from "./signin.js";
 
 /** The ActivityPub client-to-server backend (WordPress and servers with the ActivityPub API). */
 export const activitypub = {
   type: "activitypub",
+  /** The profile advertises the API, or a server named alone says in its OAuth metadata that it has it. */
+  detects: async ({ actor, id, serverOnly }) =>
+    hasClientApi(actor) || (Boolean(serverOnly) && (await advertisesActivityPubApi(id.origin))),
+  /** Any HTTPS link: ActivityPub objects live at their own server's addresses. Register after the others. */
+  claims: (href) => httpsUrl(href) !== null,
+  preview: previewTarget,
   resolve: resolveTarget,
   outbox: listOutbox,
   act: sendActivity,

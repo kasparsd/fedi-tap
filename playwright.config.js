@@ -50,7 +50,13 @@ export default defineConfig({
   webServer: Object.values(servers).map(({ port, delay, command }) => ({
     command,
     url: `https://localhost:${port}/client.json`,
-    env: { PORT: String(port), DELAY_MS: String(delay) },
+    env: {
+      PORT: String(port),
+      DELAY_MS: String(delay),
+      // The page reads atproto from the mock server on its own origin, not from Bluesky.
+      VITE_ATPROTO_APPVIEW: `https://localhost:${port}`,
+      VITE_ATPROTO_CLIENT_HOSTS: "localhost",
+    },
     reuseExistingServer: !process.env.CI,
     ignoreHTTPSErrors: true,
     timeout: 120000,

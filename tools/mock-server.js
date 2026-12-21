@@ -13,6 +13,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { atproto } from "./mock-atproto.js";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 export const PORT = Number(process.env.PORT || 8443);
@@ -379,6 +380,9 @@ function devIndex() {
     ["Shared profile", share(`${ORIGIN}/users/zed`)],
     ["Shared followers-only post (Zed, for Mastodon accounts)", share(`${ORIGIN}/notes/4`)],
     ["Shared missing post (404)", share(`${ORIGIN}/notes/404`)],
+    ["Shared Bluesky post (atproto)", share(`${ORIGIN}/profile/alice.test/post/3kpostaaaaaaa`)],
+    ["Shared Bluesky profile (atproto)", share(`${ORIGIN}/profile/alice.test`)],
+    ["WordPress post with ATmosphere (atproto document links)", "/blog/hello-atproto/"],
     ["Opened from the Shortcut, no link", "/?via=shortcut"],
     ["No link", "/"],
   ]
@@ -641,7 +645,7 @@ async function mastodon(req, res, url) {
 
 // Resolves to true when the request was answered, false when it is not one of the mock's routes.
 const ROUTES =
-  /^\/(_dev(\/|$)|client\.json$|users\/|avatars\/|notes\/|oauth\/|api\/|proxy$|\.well-known\/(oauth-authorization-server|webfinger)$)/;
+  /^\/(_dev(\/|$)|client\.json$|users\/|avatars\/|notes\/|oauth\/|api\/|proxy$|xrpc\/|profile\/|blog\/|\.well-known\/(oauth-authorization-server|webfinger|atproto-did|site\.standard\.publication)$)/;
 
 async function route(req, res) {
   const url = new URL(req.url, ORIGIN);
@@ -715,6 +719,9 @@ async function route(req, res) {
     flags.apiOff = !flags.apiOff;
     return send(res, 303, "", "text/plain", { Location: "/_dev/" });
   }
+
+  // Bluesky's public AppView and a WordPress site with the ATmosphere plugin (tools/mock-atproto.js).
+  if (atproto(req, res, url, { send, origin: ORIGIN })) return true;
 
   // WebFinger: an ActivityPub server offers every FEP-3b86 intent; a Mastodon server offers a
   // compose screen (no {inReplyTo}, so it cannot open a reply) and a way to open an address.

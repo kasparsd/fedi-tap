@@ -14,15 +14,19 @@ The build adds a strict policy to `dist/index.html` (`vite.config.js`): `script-
 
 ## Server compatibility
 
-An account has a `type`, and each type has a backend in `src/lib/` that the page reaches through `backendFor(account)` (`src/lib/backend.js`). A backend resolves a link, acts (like, repost, follow, and bookmark where it can), composes (a reply or a new post), undoes, says whether the saved addresses are sound, and runs its half of sign-in. `src/state.svelte.js` knows no protocol.
+An account has a `type`, and each type has a backend in its own folder of `src/lib/` that the page reaches through `backendFor(account)` (`src/lib/backend.js`). A backend is one integration: its folder holds everything about that kind of server, and the `BACKENDS` list in `backend.js` is the one place that names them all. The page and the sign-in code never test for a protocol; they ask the list. Adding one means a new folder and one entry. Besides the account side, a backend may say whether it `detects` a server at sign-in, `claims` a shared link by its address, and `preview` a claimed link with no account; the first backend in the list that does so wins, which is why ActivityPub (it claims any HTTPS link) comes after atproto. A backend resolves a link, acts (like, repost, follow, and bookmark where it can), composes (a reply or a new post), undoes, says whether the saved addresses are sound, and runs its half of sign-in. `src/state.svelte.js` knows no protocol.
 
-Sign-in starts with the profile (a handle through WebFinger, or a profile link) and its actor ID, then chooses the backend:
+Sign-in starts with the profile (a handle through WebFinger, or a profile link) and its actor ID, then asks each backend's `detects` in list order:
 
 1. The actor advertises the ActivityPub client API (`endpoints.proxyUrl` or an OAuth endpoint): `activitypub`.
 2. Otherwise `GET <origin>/api/v1/instance` answers with JSON that has a `version` (HTTPS, same origin, size-capped, 20 s): `mastodon`.
 3. Otherwise "Server not supported", which names both options.
 
 The account key is the actor ID for both types. For every type the actor ID, the OAuth endpoints and the API addresses must share the profile's origin. FediTap uses authorization server metadata (`/.well-known/oauth-authorization-server`) when available and verifies the callback issuer when the server advertises issuer support or returns an issuer. When the actor names both its authorization and token endpoint, those are used, and metadata counts (issuer settings included) only if it names the same two: a second OAuth plugin on the same site may own the `.well-known` address.
+
+### The mock server and atproto
+
+`tools/mock-server.js` answers ActivityPub, Mastodon and OAuth; `tools/mock-atproto.js` is its atproto half and is called from the same middleware. It serves Bluesky's public AppView (`getProfile`, `getPosts`), a PDS record read (`com.atproto.repo.getRecord`), the web client's profile and post pages, and a WordPress post as the ATmosphere plugin renders it (the `site.standard.document` and `site.standard.publication` links and `at:` meta tags in its head, `/.well-known/site.standard.publication` and `/.well-known/atproto-did`). The page reads atproto from the address in `VITE_ATPROTO_APPVIEW` and treats the hosts in `VITE_ATPROTO_CLIENT_HOSTS` as web clients (`src/lib/atproto/config.js`); `playwright.config.js` points both at each test server, and a production build sets neither. The mock's accounts are `alice.test` and `bob.test`, and `/_dev/` lists links to try.
 
 ### Actions on the home server
 

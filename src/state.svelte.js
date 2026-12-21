@@ -3,10 +3,7 @@
 
 import { tick } from "svelte";
 import { currentId, otherIds, selectAccount } from "./lib/accounts.js";
-import { previewTarget } from "./lib/activitypub/activity.js";
-import { parseAtLink } from "./lib/atproto/link.js";
-import { previewAtLink } from "./lib/atproto/read.js";
-import { activityKey, backendFor, can } from "./lib/backend.js";
+import { activityKey, backendFor, can, previewLink } from "./lib/backend.js";
 import {
   countCharacters,
   countGraphemes,
@@ -28,7 +25,7 @@ import { openLink } from "./lib/open.js";
 import { Problem, problemOf } from "./lib/problem.js";
 import { isStale, refreshProfile } from "./lib/refresh.js";
 import { canResize, resizeImage } from "./lib/resize.js";
-import { requestSignal, setRequestSignal } from "./lib/signal.js";
+import { setRequestSignal } from "./lib/signal.js";
 import { authorize, completeSignIn } from "./lib/signin.js";
 import {
   forgetUnusedClient,
@@ -795,7 +792,11 @@ export async function findTarget({ keepNotice = false } = {}) {
         setTarget(target);
       }
       const object = await withSession(actorId, (account, renew) =>
-        openLink(target.href, (href) => backendFor(account).resolve(account, href, renew)),
+        openLink(
+          target.href,
+          (href) => backendFor(account).resolve(account, href, renew),
+          (href) => previewLink(href).then((read) => read.id),
+        ),
       );
       if (signal.aborted || app.current?.actor !== actorId || app.targetValue !== target.href) {
         return;
@@ -1501,10 +1502,7 @@ async function loadPreview(value) {
   const target = httpsUrl(value);
   if (!target) return;
   try {
-    // A Bluesky link is read from its public address; any other is asked as ActivityPub.
-    const object = parseAtLink(target.href)
-      ? await previewAtLink(target.href, requestSignal())
-      : await previewTarget(target.href);
+    const object = await previewLink(target.href);
     if (!app.current && app.targetValue === value) app.preview = object;
   } catch {
     app.preview = null;

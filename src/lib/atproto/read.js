@@ -4,14 +4,13 @@ import { networkProblem, Problem } from "../problem.js";
 import { requestSignal } from "../signal.js";
 import { cleanText, shortDate } from "../text.js";
 import { httpsUrl } from "../url.js";
+import { APPVIEW } from "./config.js";
 import { atIdentifier, parseAtLink } from "./link.js";
 
-/** Bluesky's public AppView: reads posts and profiles with no sign-in, and allows any page to ask. */
-export const PUBLIC_APPVIEW = "https://public.api.bsky.app";
 const POST = "app.bsky.feed.post";
 
 async function query(method, params, signal) {
-  const url = new URL(`/xrpc/${method}`, PUBLIC_APPVIEW);
+  const url = new URL(`/xrpc/${method}`, APPVIEW);
   for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
   let response;
   try {
