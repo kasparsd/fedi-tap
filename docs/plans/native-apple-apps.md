@@ -21,7 +21,7 @@ People with a Fediverse account (Mastodon and the other Mastodon-API servers, Wo
 ### Principles (carried from the web app)
 
 - Show the thing first, then the actions. Nothing is sent until a button is pressed.
-- Every action says what happened and as which account, and offers Undo where the server allows it.
+- Every action says what happened and as which account, and pressing a done action again undoes it where the server allows it.
 - Native first: system components, Liquid Glass, Dynamic Type, VoiceOver, keyboard and pointer on iPad and Mac. No custom chrome, no brand colour beyond the accent.
 - Private: no backend, no analytics, no third-party code. Remote content is plain text; images only from the post's own server, loaded on demand.
 
@@ -32,7 +32,7 @@ People with a Fediverse account (Mastodon and the other Mastodon-API servers, Wo
 - **Tokens stay on the device; the account list syncs.** Tokens are in the Keychain (`kSecAttrAccessibleAfterFirstUnlock`, an access group shared with the extensions), never synced, because ActivityPub refresh tokens rotate and two devices would invalidate each other. The list of accounts (handle, server, avatar URL, server kind) syncs through iCloud (`NSUbiquitousKeyValueStore`), so a new device shows every account with one-tap **Connect on this iPad**. Sync is on by default; turning it off is a setting.
 - **The Share extension does the work.** It loads the link, shows the post and acts on it, including Reply and Write a post with images. The app is for sign-in, settings, writing at length and history.
 - **Sign-in happens in the app.** Share extensions can't present `ASWebAuthenticationSession` reliably, so a signed-out extension shows the shared link with **Open FediTap to connect**, and the app returns to the same link after sign-in. To verify on device: whether the extension can open the containing app on iOS 26 (it can on macOS); if not, the extension says *Open FediTap from your Home Screen*.
-- **Feature parity target is today's web app**: Like, Repost, Bookmark (Mastodon API), Reply, Follow, Mention, Write a post with up to four images and descriptions, visibility, language, several accounts, recent posts of a profile, server links, Undo, drafts that survive. Anything new beyond the native list above is out of scope for 1.0.
+- **Feature parity target is today's web app**: Like, Repost, Bookmark (Mastodon API), Reply, Follow, Mention, Write a post with up to four images and descriptions, visibility, language, several accounts, recent posts of a profile, server links, undoing an action, drafts that survive. Anything new beyond the native list above is out of scope for 1.0.
 - **Server compatibility is the web app's**: the same discovery order (ActivityPub client API first, then Mastodon API) and the same supported servers table in the README.
 
 ### What happens where: the Share card, the Safari extension and the app
@@ -49,7 +49,7 @@ The limits behind the rule:
 | Interaction | Share card | Safari extension | App only |
 |---|---|---|---|
 | Preview the post, profile or article, with images | ✓ | ✓ | |
-| Like, Repost, Bookmark, Follow, Undo | ✓ | ✓ | |
+| Like, Repost, Bookmark, Follow (press again to undo) | ✓ | ✓ | |
 | Act as another connected account (long press) | ✓ | ✓ | |
 | Switch between connected accounts | ✓ | ✓ | |
 | Reply, mention | ✓ | ✓ | |
@@ -145,7 +145,7 @@ The mocks show each of these as a step-by-step flow, on every device it applies 
 | ID | Flow | Devices |
 |---|---|---|
 | F1 | **First launch**: what FediTap does, connect the first account, enable it in the Share sheet | all |
-| F2 | **Share a post, signed in**: Safari › Share › FediTap › post card › Like › Liked, Undo › Done | all |
+| F2 | **Share a post, signed in**: Safari › Share › FediTap › post card › Like › Liked as @mira › Close | all |
 | F3 | **Share before connecting**: the extension keeps the link, sends you to the app, sign-in, back to the post | iPhone, Mac |
 | F4 | **Reply from the Share sheet**: composer in the sheet, visibility, language, character count, send, failure keeps the draft | all |
 | F5 | **Share an article that isn't a Fediverse post**: Write a post with this link, quoted selection, the author's `fediverse:creator` mention | all |
