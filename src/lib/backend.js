@@ -27,6 +27,8 @@ import { linkNotFound } from "./problem.js";
 //   valid(account, origin)                          -> true when the saved addresses are sound
 //   prepare(found)                                  -> { endpoints, client } for the authorization request
 //   complete({ endpoints, origin, profile, tokenEndpoint, code, code_verifier }) -> account to save
+//   forget(account)                                 -> void; ends what the integration itself keeps for an
+//                                                      account that is being removed (optional)
 //   photo(account, signal)                          -> the photo's address now, or undefined
 //
 // and the parts that need no account, each optional:
@@ -59,6 +61,15 @@ export const networkOf = (account) => backendFor(account)?.network;
 
 /** True when the account's API offers `feature` ("bookmark" or "images"). */
 export const can = (account, feature) => backendFor(account)?.can?.[feature] === true;
+
+/** Ends whatever a backend keeps for each account. Best effort: removing goes ahead if it can't. */
+export async function forgetAccounts(accounts) {
+  const ended = Promise.allSettled(
+    accounts.map(async (account) => backendFor(account)?.forget?.(account)),
+  );
+  // A server that doesn't answer mustn't hold up removing.
+  await Promise.race([ended, new Promise((resolve) => setTimeout(resolve, 5000))]);
+}
 
 /** The profile link a typed handle stands for, when a backend knows its form. */
 export function handleLink(text) {

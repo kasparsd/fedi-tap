@@ -5,6 +5,10 @@ import { compose, listOutbox } from "./actions.js";
 const sent = [];
 let answer;
 vi.mock("./session.js", () => ({ xrpc: (...call) => answer(...call) }));
+vi.mock("../resize.js", () => ({
+  canResize: (file) => file.type !== "image/gif",
+  resizeImage: async (file) => new File(["redrawn"], file.name, { type: file.type }),
+}));
 vi.mock("./read.js", () => ({
   previewAtLink: vi.fn(),
   profileOf: async (handle) => {
@@ -147,5 +151,20 @@ describe("listOutbox", () => {
     const { items } = await listOutbox(account, { outbox: "did:plc:me" });
     expect(items.map((item) => item.excerpt)).toEqual(["Mine"]);
     expect(items[0].id).toBe("https://bsky.app/profile/did:plc:me/post/a");
+  });
+});
+
+describe("compose with images", () => {
+  const sentBytes = async (type) => {
+    await compose(account, { images: [{ file: new File(["with GPS"], "a", { type }) }] }, vi.fn());
+    return sent.find((call) => call.path.endsWith("uploadBlob")).init.body.text();
+  };
+
+  it("redraws a photo before sending it, which drops its metadata", async () => {
+    expect(await sentBytes("image/jpeg")).toBe("redrawn");
+  });
+
+  it("sends a GIF as it is, so it keeps moving", async () => {
+    expect(await sentBytes("image/gif")).toBe("with GPS");
   });
 });

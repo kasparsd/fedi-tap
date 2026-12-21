@@ -147,4 +147,68 @@ test.describe("post to several accounts", () => {
     await page.locator("#post-text").fill("Next");
     await expect(page.locator("#post-status")).toBeEmpty();
   });
+
+  test("a retry after a lost answer carries the same key, so it can't post twice", async ({
+    page,
+  }) => {
+    await page.getByRole("tab", { name: "React" }).click();
+    await addAccount(page, "mario");
+    await page.getByRole("tab", { name: "Post" }).click();
+    const keys = [];
+    await page.route("**/api/v1/statuses", (route) => {
+      keys.push(route.request().headers()["idempotency-key"]);
+      return keys.length === 1 ? route.abort() : route.continue();
+    });
+    await page.locator("#post-text").fill("Hello everyone");
+    await page.click("#post-send");
+    await expect.poll(() => keys.length).toBe(1);
+    await expect(lane(page, "alice.test").getByRole("checkbox")).not.toBeChecked();
+    await page.click("#post-send");
+    await expect.poll(() => keys.length).toBe(2);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  test("what was sent is still said when another account's session has ended", async ({ page }) => {
+    await page.route("**/users/alice/outbox", (route) =>
+      route.request().method() === "POST" ? route.fulfill({ status: 401 }) : route.continue(),
+    );
+    await page.route("**/oauth/token", (route) => route.fulfill({ status: 400, json: {} }));
+    await page.locator("#post-text").fill("Hello everyone");
+    await page.click("#post-send");
+    await expect(page.locator("#post-error")).toContainText("Posted as @alice.test");
+  });
+});
+
+test("removing a Bluesky account ends its session in this browser", async ({ page }) => {
+  await resetMock(page);
+  await page.goto("/");
+  await page.fill("#account-input", "@alice.test");
+  await Promise.all([page.waitForURL(/oauth\/atproto-authorize/), page.click("#continue")]);
+  await page.click("button[value=approve]");
+  await page.waitForSelector("#post-url", { timeout: 30000 });
+  const sessions = () =>
+    page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const open = indexedDB.open("@atproto-oauth-client");
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const count = open.result.transaction("session").objectStore("session").count();
+            count.onsuccess = () => {
+              open.result.close();
+              resolve(count.result);
+            };
+          };
+        }),
+    );
+  expect(await sessions()).toBe(1);
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page
+    .getByRole("button", { name: /Remove/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.locator("#account-input")).toBeVisible();
+  await expect.poll(sessions).toBe(0);
 });

@@ -2,7 +2,15 @@
 // functions below; the protocol itself lives in lib/ and knows nothing about the page.
 
 import { tick } from "svelte";
-import { activityKey, backendFor, can, handleLink, networkOf, previewLink } from "./lib/backend.js";
+import {
+  activityKey,
+  backendFor,
+  can,
+  forgetAccounts,
+  handleLink,
+  networkOf,
+  previewLink,
+} from "./lib/backend.js";
 import {
   countCharacters,
   countGraphemes,
@@ -665,6 +673,7 @@ export async function confirmRemove() {
     "sheet",
     "",
     async () => {
+      await forgetAccounts(app.accounts.filter((account) => account.actor === actorId));
       await useStore((store) => {
         delete store.accounts[actorId];
         // The app registered on a server goes with the last account there, secret and all.
@@ -1784,6 +1793,8 @@ export async function sendCompose(mode) {
         // What went through is said with what didn't, so a retry isn't a second post for anyone.
         if (error instanceof Problem) {
           error.message = `${message ? `${message} ` : ""}As @${account.handle}: ${error.message}`;
+          // The card stays when something was sent, even for an ended session: only it says what went.
+          if (message) error.sessionEnded = false;
         }
         throw error;
       }
@@ -1814,6 +1825,8 @@ export async function sendCompose(mode) {
     // The accounts it did reach are switched off, so sending again goes only where it hasn't been.
     if (mode === "post" && sentBy.length) {
       patchDraft("post", {
+        // Still the same words, so the same key: a server that took them and timed out won't post them twice.
+        key: idempotencyKey,
         off: {
           ...app.drafts.post.off,
           ...Object.fromEntries(sentBy.map(({ account }) => [account.actor, true])),
@@ -1909,7 +1922,8 @@ function forgetDrafts() {
   }
 }
 
-export function resetData() {
+export async function resetData() {
+  await forgetAccounts(app.accounts);
   forgetDrafts();
   resetStore();
   location.reload();

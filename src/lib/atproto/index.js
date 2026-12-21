@@ -2,6 +2,7 @@ import { act, compose, listOutbox, resolve, undo } from "./actions.js";
 import { handleLink, parseAtLink } from "./link.js";
 import { previewPage } from "./page.js";
 import { previewAtLink, profileOf, searchPeople } from "./read.js";
+import { forget } from "./session.js";
 import { countPost } from "./text.js";
 
 /**
@@ -22,6 +23,7 @@ export const atproto = {
   outbox: listOutbox,
   act,
   undo,
+  forget,
   compose,
   composeText: (text) => text.trim(),
   /** Counted as Bluesky counts: graphemes, with a link as long as it is written. */

@@ -1,7 +1,8 @@
 import { readJson } from "../http.js";
 import { Problem, uncertain } from "../problem.js";
+import { canResize, resizeImage } from "../resize.js";
 import { cleanText, shortDate } from "../text.js";
-import { APPVIEW, CLIENT_HOSTS } from "./config.js";
+import { APPVIEW, CLIENT_HOSTS, LIMITS } from "./config.js";
 import { parseAtLink } from "./link.js";
 import { previewPage } from "./page.js";
 import { previewAtLink, profileOf } from "./read.js";
@@ -101,10 +102,15 @@ const didOf = (handle) =>
 
 /** Uploads one image to the account's server and returns the embed entry for it. */
 async function upload(account, image, renew) {
+  // The server publishes a file as it gets it, so a photo is redrawn first: that drops its metadata, the
+  // camera's location among it. A GIF is sent as it is, as redrawing would stop it moving.
+  const file = canResize(image.file)
+    ? await resizeImage(image.file, LIMITS.imageBytes)
+    : image.file;
   const response = await xrpc(account, renew, "com.atproto.repo.uploadBlob", {
     method: "POST",
-    headers: { "Content-Type": image.file.type || "application/octet-stream" },
-    body: image.file,
+    headers: { "Content-Type": file.type || "application/octet-stream" },
+    body: file,
     signal: AbortSignal.timeout(90000),
   });
   if (!response.ok) throw await rejected(response);
