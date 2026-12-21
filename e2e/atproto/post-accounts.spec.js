@@ -78,10 +78,10 @@ test.describe("post to several accounts", () => {
     await page.locator("#post-text").fill("Hello @dana@social.example!");
     await expect(box(page, "alice.test")).toHaveValue("Only here");
     await expect(box(page, "app.feditap-e2e.dev")).toHaveValue("Hello @dana@social.example!");
-    // Sync pulls the shared words in, with the handle chosen for this account, and stays customized.
-    await bluesky.getByRole("button", { name: "Sync", exact: true }).click();
+    // Sync pulls the shared content in, with the handle chosen for this account, and stays customized.
+    await bluesky.getByRole("button", { name: "Sync with the shared content" }).click();
     await expect(page.getByText(/the handles chosen for it are kept/)).toBeVisible();
-    await bluesky.getByRole("button", { name: "Replace" }).click();
+    await bluesky.getByRole("button", { name: "Replace content" }).click();
     await expect(box(page, "alice.test")).toHaveValue("Hello @dana.bsky.social!");
     await expect(box(page, "alice.test")).toHaveJSProperty("readOnly", false);
     // Keep in sync locks it again, asking first when its words are its own.
@@ -90,7 +90,7 @@ test.describe("post to several accounts", () => {
     await bluesky.getByRole("button", { name: "Keep its own" }).click();
     await expect(box(page, "alice.test")).toHaveValue("Mine again");
     await keepInSync(page, "alice.test").click();
-    await bluesky.getByRole("button", { name: "Use shared words" }).click();
+    await bluesky.getByRole("button", { name: "Use shared content" }).click();
     await expect(box(page, "alice.test")).toHaveValue("Hello @dana.bsky.social!");
     await expect(box(page, "alice.test")).toHaveJSProperty("readOnly", true);
   });
@@ -98,12 +98,12 @@ test.describe("post to several accounts", () => {
   test("words over one account's limit are said so, and its own words fix it", async ({ page }) => {
     const bluesky = lane(page, "alice.test");
     await page.locator("#post-text").fill("x".repeat(320));
-    await expect(page.getByText(/Over the limit for @alice.test/)).toBeVisible();
+    await expect(bluesky.locator(".issue")).toContainText("over the limit of 300");
     await expect(bluesky.getByRole("img", { name: "Needs attention" })).toBeVisible();
     await expect(page.locator("#post-send")).toBeDisabled();
     await customize(page, "alice.test").click();
     await box(page, "alice.test").fill("short");
-    await expect(page.getByText(/Over the limit for/)).toHaveCount(0);
+    await expect(bluesky.locator(".issue")).toHaveCount(0);
     await expect(page.locator("#post-send")).toBeEnabled();
   });
 

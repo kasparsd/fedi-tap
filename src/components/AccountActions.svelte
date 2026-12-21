@@ -73,7 +73,7 @@
           aria-controls={app.replyFor === account.actor ? "reply-form" : undefined}
           disabled={app.busy}
           onclick={() => openReply(account.actor)}
-        >Mention {object.mention}</button>
+        ><span class="mention-mark" aria-hidden="true">@</span>Mention {object.mention}</button>
       {/if}
     </div>
     {#if replyUnknown}

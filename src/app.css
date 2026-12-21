@@ -24,9 +24,11 @@
   --danger: color-mix(in srgb, red 70%, CanvasText); /* errors and destructive actions */
   --warning: color-mix(
     in srgb,
-    orange 80%,
+    orange 60%,
     CanvasText
-  ); /* something to fix before going on, that isn't a failure */
+  ); /* something to fix before going on, that isn't a failure; 4.5:1 as text on Canvas */
+  --space-half: 0.25rem; /* the smallest gap: inside a control, or between segments */
+  --icon: 1.25rem; /* an icon, and the mark of a notice or flag */
   --space-1: 0.5rem; /* a pair that belongs together: label and input, field and help */
   --space-2: 1rem; /* the vertical rhythm, and horizontal padding */
   --space-3: 1.5rem;
@@ -286,7 +288,8 @@ button,
 [aria-current="true"] {
   border-color: var(--accent);
 } /* the current choice */
-button[aria-pressed="true"] {
+button[aria-pressed="true"],
+button[aria-expanded="true"] {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 8%, Canvas);
   color: var(--accent);
@@ -398,7 +401,7 @@ button[aria-pressed="true"]:active:not([aria-disabled="true"]) {
 .actions :is(button, .button),
 .byline button,
 .compose button {
-  gap: 0.25rem;
+  gap: var(--space-half);
   padding-inline: var(--space-1);
 }
 .actions :is(button, .button),
@@ -416,8 +419,8 @@ button[aria-pressed="true"]:active:not([aria-disabled="true"]) {
 .actions svg,
 .byline svg,
 .compose svg {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  inline-size: var(--icon);
+  block-size: var(--icon);
   flex: none;
   fill: none;
   stroke: currentColor;
@@ -500,7 +503,7 @@ header.row abbr {
   place-items: center;
   inline-size: 2.25rem;
   block-size: 2.25rem;
-  margin: 0.25rem;
+  margin: var(--space-half);
   border: 1px solid transparent;
   border-radius: 50%;
   color: white;
@@ -549,8 +552,8 @@ header.row abbr {
   content: "!";
   position: absolute;
   z-index: 1;
-  inset-block-start: -0.25rem;
-  inset-inline-end: -0.25rem;
+  inset-block-start: calc(-1 * var(--space-half));
+  inset-inline-end: calc(-1 * var(--space-half));
   display: grid;
   place-items: center;
   inline-size: 1rem;
@@ -615,8 +618,8 @@ header.row abbr {
 .row.title svg,
 .list > li > .pick > svg {
   flex: none;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  inline-size: var(--icon);
+  block-size: var(--icon);
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -627,10 +630,10 @@ header.row abbr {
   flex-wrap: wrap;
 }
 .list > li > .pick {
-  flex-wrap: wrap;
-  flex-basis: 9rem;
+  flex: 1 1 0;
+  min-inline-size: 0;
   gap: var(--space-1);
-  padding: 0.25rem;
+  padding: var(--space-half);
   scroll-margin-block-start: 4rem; /* clear of the title row, which stays in view */
 }
 .pick + .destructive {
@@ -640,7 +643,8 @@ header.row abbr {
   margin: 0;
 }
 .pick .who {
-  flex: 1 1 3rem;
+  flex: 1 1 0;
+  min-inline-size: 0;
   --who-space: normal;
   --who-wrap: anywhere;
 }
@@ -668,8 +672,8 @@ button.settings > svg:first-child {
 }
 .settings .badge {
   position: absolute;
-  inset-block-start: 0.25rem;
-  inset-inline-end: 0.25rem;
+  inset-block-start: var(--space-half);
+  inset-inline-end: var(--space-half);
   display: grid;
   place-items: center;
   inline-size: 1rem;
@@ -689,6 +693,7 @@ button.settings > svg:first-child {
    its lane has no box of its own. <fieldset class="lane" data-named><legend class="lane-name">…</legend>…</fieldset> */
 .lane {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
   margin-block-start: var(--space-2);
 }
@@ -708,9 +713,14 @@ button.settings > svg:first-child {
   gap: var(--space-1);
   inline-size: auto;
   block-size: auto;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
   padding-inline: var(--space-1);
   overflow: visible;
   clip-path: none;
+}
+.lane-name .who {
+  min-inline-size: 0;
 }
 .lane-name .avatar {
   margin: 0;
@@ -739,8 +749,8 @@ button.settings > svg:first-child {
   display: inline-grid;
   flex: none;
   place-items: center;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  inline-size: var(--icon);
+  block-size: var(--icon);
   border: 2px solid var(--warning);
   border-radius: 50%;
   color: var(--warning);
@@ -790,16 +800,16 @@ button.settings > svg:first-child {
   flex: none;
   align-self: center;
   min-block-size: 2.25rem;
-  margin-inline-end: 0.25rem;
+  margin-inline-end: var(--space-half);
   padding: 0 var(--space-1);
   /* The field's corner less the inset, so the two run parallel. */
-  border-radius: calc(var(--radius) - 0.25rem);
+  border-radius: calc(var(--radius) - var(--space-half));
   font-size: var(--small);
 }
 .field > button::after {
   content: "";
   position: absolute;
-  inset: calc(-0.25rem - 1px) -1px;
+  inset: calc(-1 * var(--space-half) - 1px) -1px;
 }
 
 /* Post: the thing being acted on, a plain block with no box or rule of its own.
@@ -892,8 +902,9 @@ dialog.sheet {
    They are buttons with role=tab underneath: the selectors below are stronger than the button rules. */
 .tabs {
   display: flex;
-  gap: 0.25rem;
-  padding: 0.25rem;
+  flex-wrap: wrap;
+  gap: var(--space-half);
+  padding: var(--space-half);
   border: var(--rule);
   border-radius: var(--radius);
   background: var(--fill);
@@ -901,10 +912,11 @@ dialog.sheet {
 .tabs > button,
 .tabs > button:hover:not([aria-disabled="true"]),
 .tabs > button:active:not([aria-disabled="true"]) {
-  flex: 1;
-  min-block-size: 2.5rem;
+  flex: 1 1 auto;
+  min-inline-size: max-content;
+  min-block-size: var(--target);
   border: 0;
-  border-radius: calc(var(--radius) - 0.25rem);
+  border-radius: calc(var(--radius) - var(--space-half));
   background: none;
   color: var(--quiet);
   font-weight: 400;
@@ -935,6 +947,7 @@ dialog.sheet {
    The writing box is one bordered field holding the words, the images and the bar; only it groups anything.
    The focus ring goes round all of it while the words have focus. */
 .box {
+  min-inline-size: 0;
   border: var(--rule);
   border-radius: var(--radius);
 }
@@ -1027,7 +1040,7 @@ dialog.sheet {
   gap: var(--space-1);
 }
 .mention-mark {
-  inline-size: 1.25rem;
+  inline-size: var(--icon);
   font-weight: 700;
   text-align: center;
 }
@@ -1038,9 +1051,9 @@ dialog.sheet {
   margin-inline-start: auto;
   padding-inline-end: var(--space-1);
 }
-/* Settings: a label and its select to a row, the selects one width at the trailing end. Where the two
+/* Options: a label and its select to a row, the selects one width at the trailing end. Where the two
    don't fit side by side (a narrow screen, large text), the select takes the next line, at full width. */
-.settings {
+.options {
   display: grid;
   gap: var(--space-1);
 }
@@ -1112,7 +1125,9 @@ section:empty {
 }
 /* Keep and Discard share the line. */
 .notice > .row > button {
-  flex: 1;
+  flex: 1 1 auto;
+  min-inline-size: max-content;
+  max-inline-size: 100%;
 }
 
 /* Pill: a status or notice laid over the bottom of the screen, one look for all of them (Toast, and the
@@ -1248,7 +1263,8 @@ section:empty {
 .problem,
 .notice {
   padding: var(--space-2);
-  border: 1px solid var(--danger);
+  border: var(--rule);
+  border-color: var(--danger);
   border-radius: var(--radius);
 }
 /* Notice: the same card for what isn't a failure, with an accent outline and an "i" in a circle, so it
@@ -1272,22 +1288,22 @@ section:empty {
 }
 .notice:not(:empty) {
   position: relative;
-  padding-inline-start: calc(2 * var(--space-2) + 1.25rem);
+  padding-inline-start: calc(2 * var(--space-2) + var(--icon));
 }
 .notice:not(:empty)::before {
   content: var(--mark);
   position: absolute;
   /* Centred on the first line of the 1rem text. (`lh` here would be this circle's own line.) */
-  inset-block-start: calc(var(--space-2) + (var(--leading) * 1rem - 1.25rem) / 2);
+  inset-block-start: calc(var(--space-2) + (var(--leading) * 1rem - var(--icon)) / 2);
   inset-inline-start: var(--space-2);
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  inline-size: var(--icon);
+  block-size: var(--icon);
   border: 2px solid var(--tone);
   border-radius: 50%;
   color: var(--tone);
   font-size: 0.75rem;
   font-weight: 700;
-  line-height: calc(1.25rem - 4px);
+  line-height: calc(var(--icon) - 4px);
   text-align: center;
 }
 /* Keeps the letter out of what a screen reader says, where that is understood. */
@@ -1379,17 +1395,29 @@ section:empty {
   min-block-size: calc(2lh + 2 * var(--space-1));
   cursor: default;
 }
-.handle-swap > .field {
-  inline-size: 100%;
-}
 .handle-swap {
   display: grid;
-  justify-items: start;
   gap: var(--space-1);
   margin: 0;
+}
+.handle-swap + .handle-swap {
+  margin-block-start: var(--space-1);
 }
 .person {
   inline-size: 100%;
   justify-content: flex-start;
   text-align: start;
+}
+
+/* A reply or mention form in a lane ends as far above the next group as a button does. */
+.lane > .compose {
+  margin-block-end: var(--space-1);
+}
+.quiet:empty {
+  margin: 0;
+}
+
+/* The first thing in a lane sits a step below its legend. */
+.lane > legend.lane-name + * {
+  margin-block-start: var(--space-1);
 }

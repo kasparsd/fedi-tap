@@ -1361,10 +1361,6 @@ export function accountIssues(account) {
   return issues;
 }
 
-/** The accounts the new post goes to whose server takes fewer characters than it has. */
-export const overAccounts = (mode) =>
-  composerAccounts(mode).filter((account) => accountOver(account));
-
 /** Whether a draft is past what an account's server takes, so sending it would only be refused. */
 export function overLimit(mode) {
   return composerAccounts(mode).some((account) => {

@@ -63,6 +63,9 @@ export default defineConfig({
     command,
     url: `https://localhost:${port}/client.json`,
     env: {
+      // On IPv4: where `localhost` is ::1 first (a CI runner) a server on it alone would refuse the names
+      // mapped to 127.0.0.1 below, and the test that reads a page from 127.0.0.1 as another origin.
+      HOST: "127.0.0.1",
       PORT: String(port),
       DELAY_MS: String(delay),
       // The page reads atproto from the mock server on its own origin, not from Bluesky.

@@ -35,7 +35,11 @@ test.describe("a web page before sign-in", () => {
   for (const name of plain) {
     test(`${name} keeps the plain card`, async ({ page }) => {
       await page.goto("/");
-      await page.goto(`/?url=${encodeURIComponent(mockUrl(page, `/site/${name}/`))}`);
+      // A page that doesn't allow others to read it is only unreadable from another origin: this server
+      // by its address instead of its name.
+      const origin = new URL(page.url()).origin;
+      const site = name === "post-nocors" ? origin.replace("localhost", "127.0.0.1") : origin;
+      await page.goto(`/?url=${encodeURIComponent(`${site}/site/${name}/`)}`);
       await expect(page.locator("#pending-link")).toBeVisible();
       await expect(page.locator("#preview")).toHaveCount(0);
     });

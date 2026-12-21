@@ -30,7 +30,6 @@
     onComposeInput,
     accountIssues,
     accountOver,
-    overAccounts,
     overLimit,
     oversize,
     postRow,
@@ -89,7 +88,6 @@
   let rejoining = $state(null);
   const takesImagesFor = (account) => can(account, "images");
   const anyOver = $derived(several && overLimit("post"));
-  const overList = $derived(several ? overAccounts("post") : []);
   const lengthOf = (account) => {
     const own = characters("post", account);
     if (!own.max) return `${own.used} ${own.used === 1 ? "character" : "characters"}`;
@@ -255,18 +253,12 @@
 
       {@render bar(true)}
     </div>
-    {#each overList as account (account.actor)}
-      <p class="notice" data-tone="warning" role="status">
-        <strong>Over the limit for @{account.handle}</strong>
-        The limit is {account.limits.characters}. Shorten the words, customize them for that account, or turn it off.
-      </p>
-    {/each}
-    <p id="{mode}-image-note" class={note.unseen ? "sr" : "notice"} role="status">{note.text}</p>
-    {#if mentionHint}<p id="{mode}-mention-note" class="notice">{mentionHint}</p>{/if}
+    <p id="{mode}-image-note" class={note.unseen ? "sr" : "quiet"} role="status">{note.text}</p>
+    {#if mentionHint}<p id="{mode}-mention-note" class="quiet">{mentionHint}</p>{/if}
     <!-- Told once when the limit is crossed, not on every character. -->
     <p class="sr" role="status">{over || anyOver ? "Over the character limit." : ""}</p>
 
-    <div class="settings">
+    <div class="options">
       <div class="setting">
         <label for="{mode}-visibility">Visibility</label>
         <select
@@ -360,7 +352,11 @@
                     {row.own ? "Keep in sync" : "Customize"}
                   </button>
                   {#if row.own && hasOwnChanges(account)}
-                    <button type="button" onclick={() => (rejoining = { actor: account.actor, kind: "sync" })}>
+                    <button
+                      type="button"
+                      aria-label="Sync with the shared content"
+                      onclick={() => (rejoining = { actor: account.actor, kind: "sync" })}
+                    >
                       Sync
                     </button>
                   {/if}
@@ -374,8 +370,8 @@
               <div class="notice" data-tone="warning" role="status">
                 <p>
                   {rejoining.kind === "sync"
-                    ? "Replace this account’s words with the shared words? Its edits will be lost; the handles chosen for it are kept."
-                    : "Go back to the shared words for this account? Its own words will be lost."}
+                    ? "Replace this account’s content with the shared content? Its edits will be lost; the handles chosen for it are kept."
+                    : "Go back to the shared content for this account? Its own content will be lost."}
                 </p>
                 <div class="row">
                   <button type="button" onclick={() => (rejoining = null)}>Keep its own</button>
@@ -389,7 +385,7 @@
                       else separateText(account.actor, false);
                     }}
                   >
-                    {rejoining.kind === "sync" ? "Replace" : "Use shared words"}
+                    {rejoining.kind === "sync" ? "Replace content" : "Use shared content"}
                   </button>
                 </div>
               </div>
@@ -413,8 +409,8 @@
                 <button type="button" onclick={() => setSwap(account.actor, swap.handle, swap.handle)}>Keep as text</button>
               </div>
             {/each}
-            {#if row.own && swaps.length}<p class="quiet">Handles chosen here are put in when you sync the words.</p>{/if}
-            {#if images.length && !takesImagesFor(account)}<p class="quiet">Words only: no image upload.</p>{/if}
+            {#if row.own && swaps.length}<p class="quiet">Handles chosen here are put in when you sync.</p>{/if}
+            {#if images.length && !takesImagesFor(account)}<p class="quiet">Text only: no image upload.</p>{/if}
           {/if}
         </fieldset>
       {/each}
