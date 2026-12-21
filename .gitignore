@@ -15,3 +15,7 @@
 # End-to-end test output.
 /test-results/
 /playwright-report/
+
+# Swift packages.
+.build/
+.swiftpm/
