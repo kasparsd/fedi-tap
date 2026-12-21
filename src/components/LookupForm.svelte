@@ -38,7 +38,7 @@
           required
           readonly={locked("lookup")}
           aria-invalid={app.targetInvalid ? "true" : "false"}
-          aria-describedby={app.targetDescribedBy ?? undefined}
+          aria-describedby={app.targetDescribedBy ? `lookup-hint ${app.targetDescribedBy}` : "lookup-hint"}
           value={app.targetValue}
           oninput={(event) => onTargetInput(event.currentTarget.value)}
           onpaste={onTargetPaste}
@@ -56,6 +56,7 @@
         <BusyLabel key="open" idle="Load" busy="Loading…" />
       </button>
     </div>
+    <p class="quiet" id="lookup-hint">A Fediverse or Bluesky link, @you@example.com or @you.bsky.social.</p>
     <Messages section="lookup" />
   </fieldset>
 </form>

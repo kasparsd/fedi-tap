@@ -1,5 +1,5 @@
 import { act, compose, listOutbox, resolve, undo } from "./actions.js";
-import { parseAtLink } from "./link.js";
+import { handleLink, parseAtLink } from "./link.js";
 import { previewPage } from "./page.js";
 import { previewAtLink, profileOf, searchPeople } from "./read.js";
 import { countPost } from "./text.js";
@@ -15,6 +15,7 @@ export const atproto = {
   /** The profile and post links of a web client, and `at://` addresses. */
   claims: (href) => parseAtLink(href) !== null,
   preview: previewAtLink,
+  handleLink,
   /** Reads a web page that names its Bluesky post, when no backend claimed it by address. */
   discover: previewPage,
   resolve,

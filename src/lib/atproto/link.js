@@ -41,3 +41,15 @@ export function parseAtLink(value) {
     ? { actor: id, rkey }
     : null;
 }
+
+/**
+ * The profile link of a typed handle (`@alice.example.com`), or null. The "@" is required, so a bare domain
+ * isn't taken for a person, and one with a second "@" is another network's.
+ */
+export function handleLink(value) {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text.startsWith("@") || text.slice(1).includes("@")) return null;
+  const actor = atIdentifier(text);
+  const [host] = CLIENT_HOSTS;
+  return actor && !actor.startsWith("did:") ? `https://${host}/profile/${actor}` : null;
+}

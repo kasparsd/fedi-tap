@@ -160,7 +160,10 @@ test("a missing post shows the problem and leaves nothing behind", async ({ page
   await page.click("#open-link");
   await expect(problem(page, "lookup")).toBeVisible();
   await expect(page.locator("#post-url")).toHaveAttribute("aria-invalid", "true");
-  await expect(page.locator("#post-url")).toHaveAttribute("aria-describedby", "lookup-error-text");
+  await expect(page.locator("#post-url")).toHaveAttribute(
+    "aria-describedby",
+    "lookup-hint lookup-error-text",
+  );
   await expect(page.locator("#lookup-error details summary")).toBeVisible();
   await expect(page.locator("#target-card")).toHaveCount(0);
   await expect(page.locator("#post")).toHaveCount(0);

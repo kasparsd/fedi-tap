@@ -36,6 +36,8 @@ import { linkNotFound } from "./problem.js";
 //                      its own flow (see signin.js).
 //   claims(href)    -> true when a shared link belongs to this integration by its address alone. The
 //                      registry order decides ties, so a catch-all goes last.
+//   handleLink(text) -> the profile link of a handle typed in this network's own form, or null. (A
+//                      `@name@server` handle needs no backend: WebFinger turns it into a link.)
 //   preview(href)   -> target; reads a claimed link with no account, for the preview before sign-in and
 //                      for asking a link what it is called
 //   discover(href)  -> target or null; reads a page nobody claimed by address, for what it says about
@@ -57,6 +59,15 @@ export const networkOf = (account) => backendFor(account)?.network;
 
 /** True when the account's API offers `feature` ("bookmark" or "images"). */
 export const can = (account, feature) => backendFor(account)?.can?.[feature] === true;
+
+/** The profile link a typed handle stands for, when a backend knows its form. */
+export function handleLink(text) {
+  for (const backend of BACKENDS) {
+    const link = backend.handleLink?.(text);
+    if (link) return link;
+  }
+  return null;
+}
 
 /**
  * Reads a shared link with no account, through the backend that claims it. A link that backend can't

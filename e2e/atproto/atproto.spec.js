@@ -199,4 +199,12 @@ test.describe("atproto", () => {
     await page.getByRole("button", { name: "Open: Hello from the mock Bluesky." }).click();
     await expect(page.locator("#target-excerpt")).toHaveText("Hello from the mock Bluesky.");
   });
+
+  test("a Bluesky handle opens its profile, ready to follow", async ({ page }) => {
+    await signInWithHandle(page, "@bob.test");
+    await page.fill("#post-url", "@alice.test");
+    await page.click("#open-link");
+    await expect(page.locator("#target-name")).toHaveText("Alice");
+    await expect(action(page, "Follow")).toBeEnabled();
+  });
 });

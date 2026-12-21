@@ -2,7 +2,7 @@
 // functions below; the protocol itself lives in lib/ and knows nothing about the page.
 
 import { tick } from "svelte";
-import { activityKey, backendFor, can, networkOf, previewLink } from "./lib/backend.js";
+import { activityKey, backendFor, can, handleLink, networkOf, previewLink } from "./lib/backend.js";
 import {
   countCharacters,
   countGraphemes,
@@ -828,14 +828,14 @@ export async function findTarget({ keepNotice = false } = {}) {
   app.targetDescribedBy = null;
   // A link, or a handle that WebFinger turns into a profile link first.
   const typed = app.targetValue.trim();
-  let target = httpsUrl(typed);
+  let target = httpsUrl(typed) ?? httpsUrl(handleLink(typed));
   const handle = target ? null : parseHandle(typed);
   if (!target && !handle) {
     app.resolved = null;
     fail(
       "lookup",
       "That isn’t a link or a handle.",
-      "Enter a link that starts with https://, or a handle like @you@example.com.",
+      "Enter a link that starts with https://, or a handle like @you@example.com or @you.bsky.social.",
     );
     markTargetInvalid();
     byId("post-url")?.focus();

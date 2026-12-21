@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atIdentifier, parseAtLink } from "./link.js";
+import { atIdentifier, handleLink, parseAtLink } from "./link.js";
 
 const did = "did:plc:z72i7hdynmk6r22z27h6tvur";
 
@@ -53,6 +53,20 @@ describe("parseAtLink", () => {
       undefined,
     ]) {
       expect(parseAtLink(value)).toBeNull();
+    }
+  });
+});
+
+describe("handleLink", () => {
+  it("reads a handle written with an @, and nothing else", () => {
+    expect(handleLink(" @Alice.Example.com ")).toBe("https://bsky.app/profile/alice.example.com");
+    for (const text of [
+      "alice.example.com",
+      "@alice@example.com",
+      "@alice",
+      "https://example.com",
+    ]) {
+      expect(handleLink(text)).toBeNull();
     }
   });
 });
