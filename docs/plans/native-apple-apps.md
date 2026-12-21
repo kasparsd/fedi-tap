@@ -119,7 +119,9 @@ With the Share sheet, photos and several accounts, FediTap edges toward a Buffer
 
 - **Compose is an action, not a tab.** iPhone tabs: Open, Recent, Settings. Writing a post is a compose button in the toolbar, ⌘N, the Control Center control and Shortcuts.
 - **No toasts and no Undo button.** Like, Repost, Bookmark and Follow are toggles: pressing again undoes. Confirmation is the filled symbol and tint, a haptic and a VoiceOver announcement (the account's own card says who acted; a state line appears only when it adds something, such as "Follow requested, waiting for approval"). Failures show inline with Retry. A sent post has no Undo Send; the results list is the confirmation and Delete lives in Recent.
-- **Sheets follow the standard placement:** Close (xmark) or Cancel leading, Done or Post trailing, Post as the prominent button.
+- **Sheets follow the standard placement:** Close (xmark) leading in the navigation bar of the Share card.
+- **Composers keep their actions next to the text.** In Reply, Mention and New Post, Cancel and Post sit in a row right below the text area (and its images), just above the keyboard's accessory bar, not in the navigation bar: the owner wants the actions where the hands and eyes already are. This departs from Mail's top placement on purpose. On the Mac, Esc cancels and ⌘↩ posts.
+- **A reply shows the original post exactly as the post card above the action cards**, the same component, so the person recognises it; "Replying as @account" is a footer under the text area. A reply is its own screen pushed in the same navigation stack (not inline in a card and not a docked reply bar), so images, visibility and language have room.
 - **Accounts are not chosen at all when acting**: each has its own action card under the post (see Several accounts). The composer's From row is the only account picker, for posting.
 - **Action buttons are labelled in the Share card** and icon-only where posts are listed in the app.
 - **Title Case** for buttons, titles, menu items and tabs; sentence case for descriptions and footers, as Apple's own apps do.
