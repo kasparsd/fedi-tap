@@ -137,6 +137,20 @@ With the Share sheet, photos and several accounts, FediTap edges toward a Buffer
 - **iCloud sync of the account list is on by default**, with a setting to turn it off.
 - **App Store name: FediTap.** The mark is the connected five-armed ⁂ from `tools/icons/`.
 
+### atproto (Bluesky) support
+
+The web app is gaining atproto support upstream ([pull request #26](https://github.com/kasparsd/fedi-tap/pull/26), `docs/plans/atproto.md` on its branch): sign-in with a handle, like, repost and follow as records on the account's own server, previews from the public AppView, and blog pages that name their atproto records. The native apps plan for it from the start, so it arrives as one more backend and needs no new screens.
+
+- **It fits the action cards.** Each account's card resolves the shared link through that account's own backend, so one link can mean different things to different accounts. A Bluesky post gives the Bluesky account's card Like, Repost, Reply and Follow (no Bookmark until its lexicon is stable). The Fediverse accounts' cards say "Not on the Fediverse" and offer Post Link. A blog post that names both an ActivityPub object and a Bluesky post (`rel="alternate"` and `at:alternate`) gives each card its own network's object, and the card says which when it differs from the page ("Acts on the Bluesky post").
+- **Bridged accounts later.** A post reachable on both networks through a bridge (Bridgy Fed) could become actionable from the other network's card; not in 1.0, but the per-card resolution leaves room for it.
+- **Sign-in with a handle.** The Connect field takes `@you@example.social`, a server, `you.bsky.social` or a `did:`; a bare name is tried as a server first and a handle after, as on the web. atproto OAuth is PKCE, PAR and DPoP. The DPoP key is a P-256 key created in the Secure Enclave (non-extractable, in the shared Keychain access group so the Share extension can sign requests). Refresh tokens rotate and are single-use, which the per-device token decision already handles.
+- **A native client needs its own client metadata.** atproto's `client_id` is the address of a metadata document; a native app redirects to a custom scheme built from that host reversed (`io.github.kasparsd:/callback` for `kasparsd.github.io`). So the native apps need a `native-client-metadata.json` served by the web app, and the client ID ties FediTap's identity to its host. That makes the roadmap's open question of a dedicated domain a decision to take before the 1.0 release, not after.
+- **No atproto library is assumed.** Apple platforms have no reference atproto OAuth client like the browser's `@atproto/oauth-client-browser`. Writing PAR, DPoP proofs and nonce handling in `FediTapKit` keeps the app dependency-free and is a bounded piece of work. Choosing a community Swift package instead is a decision to make when the backend is built.
+- **Composer.** Posting to Bluesky and a Fediverse account at once works through the From row as for any two accounts: visibility narrows to Public, the counter uses the smaller limit and names it ("280 of 300, Bluesky"), links and mentions become facets when sent, and the alt text and language carry over.
+- **Wording is network-neutral where both apply.** "Like with FediTap" in Safari's context menu rather than "Like on the Fediverse"; "Nothing to act on here" rather than "Not on the Fediverse"; each account card names its service ("Mastodon", "WordPress", "Bluesky") so different buttons per card are explained. The name and the ⁂ mark stay.
+- **The Safari extension** detects the atproto head tags (`at:alternate`, `site.standard.document`) besides `rel="alternate"`, with the same states; the badge says what was found on which network.
+- **Order of work.** The native 1.0 ships the backends that are merged in the web app when the build starts. If atproto is merged by then, it is in 1.0; the mocks show it either way.
+
 ## User flows
 
 The mocks show each of these as a step-by-step flow, on every device it applies to. IDs are used in the mocks and in notes.
@@ -159,6 +173,7 @@ The mocks show each of these as a step-by-step flow, on every device it applies 
 | F14 | **Settings and about**: accounts, defaults (visibility, language), iCloud sync, open source and the web app, support | all |
 | F15 | **Post to several accounts**: choose a second account in From, one lacks images, results per account with one failure, Retry | all |
 | F16 | **Safari extension (1.1)**: the card for the current tab, the opt-in Fediverse badge, taking over a foreign server's remote-interaction dialog | all |
+| F17 | **Bluesky (atproto)**: connect with a handle, a Bluesky post with Fediverse and Bluesky accounts, a blog post that names both networks, posting to both | all |
 
 ## Mocks
 
@@ -176,7 +191,10 @@ Architecture (decided):
 ## App architecture (for the build)
 
 - **Swift 6.2, strict concurrency, SwiftUI with Observation, Swift Testing.** No third-party dependencies.
-- **`FediTapKit`**, a Swift package with everything that isn't UI: models, discovery, the ActivityPub C2S and Mastodon API clients, OAuth with PKCE, the account store, drafts, image preparation. System-only parts (Keychain, `ASWebAuthenticationSession`, iCloud) sit behind protocols so the package's logic tests run with `swift test`, including on Linux in CI. It ports the logic in `src/lib/` and its tests, not the Svelte state.
+- **`FediTapKit`**, a Swift package with everything that isn't UI: models, link resolution, the backends, sign-in, the account store, drafts, image preparation. System-only parts (Keychain, Secure Enclave, `ASWebAuthenticationSession`, iCloud) sit behind protocols so the package's logic tests run with `swift test`, including on Linux in CI. It ports the logic in `src/lib/` and its tests, not the Svelte state.
+- **One backend per integration, as in the web app.** A `Backend` protocol mirrors the web app's backend contract (`src/lib/backend.js` on the atproto branch): `resolve`, `act`, `undo`, `compose`, `outbox`, `capabilities`, and for links nobody is signed in to, `claims`, `preview` and `discover`. ActivityPub, Mastodon API and atproto are each a folder that conforms to it, registered once in an ordered list; nothing outside a backend's folder names a protocol. Adding a network is adding a folder.
+- **Capabilities, not protocol checks, drive the interface.** Each account's backend reports what it can do: which actions (like, repost, bookmark, reply, follow, quote later), visibilities, image count and types, the character limit and how it counts (characters with Mastodon's link and mention rules, or graphemes for atproto), and languages. The action cards, the composer and the counter read these and never ask which protocol an account uses.
+- **Neutral identities.** An account's key is a stable identifier its backend supplies: the actor ID for ActivityPub and Mastodon, the DID for atproto (whose server, the PDS, can move). A target's `id` is not assumed to be an HTTPS address (atproto uses `at://` URIs); it carries `link`, the page to open it on, and whatever its backend needs (atproto's `cid`).
 - **Targets**: the app (one multiplatform target for iPhone, iPad and Mac), a Share extension (iOS and macOS), App Intents in the app, and a widget extension for the Control Center control. An app group and a Keychain access group are shared by all of them.
 - **Project**: an Xcode 26 project with folder-synchronised groups under `apps/apple/`, so files added on disk need no project edits.
 - **Release**: universal purchase, App Store Connect, TestFlight for the owner's real-device checks.
@@ -186,6 +204,7 @@ Architecture (decided):
 - [x] Mocks: foundation (model, kit, device frames, gallery) and the iPhone flows (F1–F16)
 - [x] Mocks: iPad (regular size class, sidebar, Split View) and Mac (Share menu, Services, `web+` links, Settings window)
 - [x] Mocks: screenshots in `docs/native/mocks/` and `docs/native/mocks.md` (iPhone, iPad and Mac, light and dark)
+- [ ] Mocks: atproto accounts and F17
 - [ ] Owner review of the flows and the open questions
 - [ ] `FediTapKit` with tests ported from `src/lib`
 - [ ] App, Share extension, intents and control
