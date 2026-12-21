@@ -221,6 +221,7 @@ Architecture (decided):
 - [x] Mocks: atproto accounts and F17
 - [ ] Owner review of the flows and the open questions
 - [ ] `FediTapKit` with tests ported from `src/lib`
+  - Started in [`apps/apple/FediTapKit`](../../apps/apple/FediTapKit/README.md): the foundation, ActivityPub and Mastodon are ported with tests, and atproto is a skeleton.
 - [ ] App, Share extension, intents and control
 - [ ] Real-device checks (owner): sign-in round trip, extension memory, opening the app from the extension, each supported server
 - [ ] App Store listing, privacy label, license

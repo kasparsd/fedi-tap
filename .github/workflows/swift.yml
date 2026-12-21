@@ -1,0 +1,40 @@
+# Builds and tests the Swift package behind the native apps (`FediTapKit`).
+#
+# It runs on Linux: the package has no Apple-only dependencies, so the logic and the backends are
+# tested without a Mac. Anything that needs Apple frameworks lives in the app, not here. Keep this
+# check out of "required" status checks until the apps ship.
+name: Swift
+
+on:
+  pull_request:
+    paths:
+      - apps/apple/FediTapKit/**
+      - .github/workflows/swift.yml
+  push:
+    branches:
+      - main
+    paths:
+      - apps/apple/FediTapKit/**
+      - .github/workflows/swift.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swift-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: FediTapKit (build and unit tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: swift:6.2-noble
+    defaults:
+      run:
+        working-directory: apps/apple/FediTapKit
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift build --build-tests -Xswiftc -warnings-as-errors
+      - run: swift test
