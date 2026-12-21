@@ -1,0 +1,739 @@
+// The one simulated model. Every screen reads it and every mutation is a plain method here, so a
+// like in the iPhone Share sheet shows as Liked in the iPad app (same `World`).
+// `World` is an instance (not a module singleton) so the gallery's "Screens" index can hold one
+// world per step. Screens get theirs from context (see ../devices/context.js).
+import { ACCOUNTS, LANGUAGES, TARGETS, UNSUPPORTED_SERVERS, VISIBILITIES } from "./fixtures.js";
+
+/** Timing for simulated network work; `instant` makes everything synchronous (screenshots, tests). */
+export const timing = { instant: false, slow: 1600, normal: 450 };
+
+/** @param {() => void} fn @param {number} ms */
+function later(fn, ms) {
+  if (timing.instant) fn();
+  else setTimeout(fn, ms);
+}
+
+let nextId = 1;
+const uid = () => `x${nextId++}`;
+
+/** @typedef {'iphone'|'ipad'|'mac'} DeviceId */
+/** @typedef {'ok'|'offline'|'slow'|'refused'} Network */
+/** @typedef {'like'|'repost'|'bookmark'|'follow'} ActionKind */
+
+/** @returns {{ liked: boolean, reposted: boolean, bookmarked: boolean, follow: 'no'|'requested'|'yes' }} */
+const blankReaction = () => ({ liked: false, reposted: false, bookmarked: false, follow: "no" });
+
+export const emptyDraft = () => ({
+  mode: /** @type {'post'|'reply'|'link'|'photos'} */ ("post"),
+  text: "",
+  visibility: "public",
+  language: "en",
+  images: /** @type {{ id: string, hue: number, scene: string, alt: string }[]} */ ([]),
+  /** Mention suggested from the page's fediverse:creator, until the person removes it. */
+  mention: "",
+  /** Selected text quoted in the post. */
+  quote: "",
+  link: "",
+  /** Account ids to post from. Empty means "the current account". Not remembered between posts. */
+  from: /** @type {string[]} */ ([]),
+  /** Per-account outcome after Post, when more than one account was chosen. */
+  results: /** @type {null|{ accountId: string, state: 'sending'|'posted'|'failed', message?: string, note?: string }[]} */ (null),
+  sending: false,
+  /** Progress words while sending ("Uploading image 2 of 3…"). */
+  stage: "",
+  error: /** @type {null|{ title: string, message: string }} */ (null),
+  imageNotice: /** @type {string} */ (""),
+});
+
+const freshUi = () => ({
+  /** What the phone is showing behind everything: the app the person was in. */
+  host: /** @type {'home'|'safari'|'photos'|'feditap'|'shortcuts'|'control'|'actionbutton'|'spotlight'|'mail'} */ ("safari"),
+  /** Fixture shown in the Safari host. */
+  hostTarget: "post",
+  /** Photos host: ids of selected pictures. */
+  photosSelected: /** @type {number[]} */ ([]),
+  /** The system share sheet, then the FediTap extension inside it. */
+  share: /** @type {null|'system'|'ext'} */ (null),
+  /** What was shared: fixture id, or 'photos'. */
+  shareTarget: "post",
+  /** True while the extension is still fetching the shared link. */
+  loading: false,
+  extView: /** @type {'target'|'reply'|'write'|'photos'} */ ("target"),
+  /** Pop-over account picker in the extension header. */
+  switcher: false,
+  busy: /** @type {null|ActionKind|'undo'|'send'} */ (null),
+  /** An error card in place of the post or in the composer. */
+  problem: /** @type {null|{ kind: 'offline'|'refused'|'notfound'|'plain'|'ended'|'unsupported', retry?: boolean }} */ (null),
+  toast: /** @type {null|{ id: string, text: string, undo?: { kind: ActionKind, targetId: string, accountId: string }, tone?: 'ok'|'bad' }} */ (null),
+  /** Sign-in: system alert, then the server's browser page. */
+  auth: /** @type {null|{ stage: 'alert'|'browser'|'finishing', host: string, accountId: string }} */ (null),
+  app: {
+    tab: /** @type {'open'|'post'|'accounts'|'settings'} */ ("open"),
+    /** First launch pages. */
+    onboarding: /** @type {null|'welcome'|'connect'|'enable'} */ (null),
+    sheet: /** @type {null|'accounts'|'connect'|'confirmRemove'|'drafts'} */ (null),
+    /** Pushed screen inside Settings. */
+    route: /** @type {null|'defaults'|'about'|'shortcuts'|'safari'} */ (null),
+    /** Link currently open in the React tab. */
+    openTarget: /** @type {null|string} */ (null),
+    /** Text in the paste field. */
+    field: "",
+    removeId: /** @type {null|string} */ (null),
+  },
+  /** Which action's long-press menu is open (post card). */
+  actionMenu: /** @type {null|'like'|'repost'|'bookmark'|'reply'|'follow'} */ (null),
+  /** The composer's From list. */
+  fromOpen: false,
+  /** The Share card asked to close while a post was still sending. */
+  closeEarly: false,
+  /** "Open in FediTap" offered for something the card won't browse (author, thread, more posts). */
+  openInApp: /** @type {null|{ targetId: string, what: string }} */ (null),
+  /** Safari extension (1.1): popup open, iPhone page menu, page context menu (Mac), the all-websites permission alert,
+   *  a check in progress, and a web+ link that opened the popup over the page. */
+  sx: { popup: false, menu: false, context: false, perm: false, checking: false, weblink: false },
+  /** Text selected on the Safari page (article quote). */
+  selection: false,
+  /** Prefill for Connect after a failed attempt. */
+  connectError: /** @type {null|{ kind: 'notfound'|'unsupported'|'denied'|'offline', host: string }} */ (null),
+  connectField: "",
+  /** Shortcuts / system screens. */
+  system: /** @type {null|'shortcuts-list'|'shortcuts-action'|'control-gallery'|'action-button'|'macmenu'|'macservices'|'weblink'} */ (null),
+});
+
+export class World {
+  device = $state(/** @type {DeviceId} */ ("iphone"));
+  /** The account list that syncs through iCloud. */
+  accounts = $state(/** @type {import('./fixtures.js').Account[]} */ (structuredClone(ACCOUNTS)));
+  /** Per-device Keychain tokens: which accounts are connected on which device. */
+  connected = $state({ iphone: ["mira"], ipad: /** @type {string[]} */ ([]), mac: /** @type {string[]} */ ([]) });
+  activeId = $state("mira");
+  sync = $state(true);
+  network = $state(/** @type {Network} */ ("ok"));
+  /** Accounts whose token on this device was revoked. */
+  ended = $state(/** @type {string[]} */ ([]));
+  reactions = $state(/** @type {Record<string, ReturnType<typeof blankReaction>>} */ ({}));
+  outbox = $state(/** @type {{ id: string, text: string, accountId: string, time: string, pending?: boolean }[]} */ ([]));
+  /** The action the person had started when the session ended; ready (never sent) after reconnecting. */
+  readyAction = $state(/** @type {null|{ kind: ActionKind, targetId: string, accountId: string }} */ (null));
+  /** Safari extension: detection (opt-in, all-websites access) is on. */
+  sxDetect = $state(false);
+  drafts = $state(/** @type {(ReturnType<typeof emptyDraft> & { id: string, updated: string })[]} */ ([]));
+  defaults = $state({ visibility: "public", language: "en", confirmBeforeSending: false });
+  /** An action interrupted by an ended session, completed once the person reconnects. */
+  pending = $state(/** @type {null|{ kind: ActionKind, targetId: string, accountId: string }} */ (null));
+  /** The composer inside the Share extension, and the one in the app. */
+  extDraft = $state(emptyDraft());
+  appDraft = $state(emptyDraft());
+  ui = $state(freshUi());
+  /** Servers that currently don't answer (a single-server outage, unlike `network`). */
+  down = $state(/** @type {string[]} */ ([]));
+
+  /** Back to a known baseline: signed in as Mira on this device, nothing liked, nothing open. */
+  reset() {
+    this.accounts = structuredClone(ACCOUNTS);
+    this.connected = { iphone: [], ipad: [], mac: [] };
+    this.connected[this.device] = ["mira"];
+    this.activeId = "mira";
+    this.sync = true;
+    this.network = "ok";
+    this.ended = [];
+    this.reactions = {};
+    this.outbox = [];
+    this.drafts = [];
+    this.defaults = { visibility: "public", language: "en", confirmBeforeSending: false };
+    this.pending = null;
+    this.readyAction = null;
+    this.sxDetect = false;
+    this.down = [];
+    this.extDraft = emptyDraft();
+    this.appDraft = emptyDraft();
+    this.ui = freshUi();
+  }
+
+  // ---- lookups -------------------------------------------------------------------------------
+
+  /** @param {string} id */
+  target(id) {
+    return TARGETS[id];
+  }
+
+  /** @param {string} id */
+  account(id) {
+    return this.accounts.find((a) => a.id === id);
+  }
+
+  /** Accounts that have a token on this device. */
+  get here() {
+    return this.accounts.filter((a) => this.connected[this.device].includes(a.id));
+  }
+
+  /** Accounts in the iCloud list without a token on this device (shown as "Connect on this iPad"). */
+  get elsewhere() {
+    return this.accounts.filter((a) => !this.connected[this.device].includes(a.id));
+  }
+
+  get active() {
+    return this.here.find((a) => a.id === this.activeId) ?? this.here[0] ?? null;
+  }
+
+  get signedIn() {
+    return this.here.length > 0;
+  }
+
+  /** @param {import('./fixtures.js').Account|null} a */
+  full(a) {
+    return a ? `@${a.handle}@${a.server}` : "";
+  }
+
+  /** @param {string} targetId @param {string} [accountId] */
+  reaction(targetId, accountId = this.active?.id ?? "") {
+    return this.reactions[`${targetId}|${accountId}`] ?? blankReaction();
+  }
+
+  get deviceName() {
+    return { iphone: "iPhone", ipad: "iPad", mac: "Mac" }[this.device];
+  }
+
+  /** The target currently being shown in the extension or app (null if none). */
+  get shownTarget() {
+    return this.ui.share === "ext" ? TARGETS[this.ui.shareTarget] : this.ui.app.openTarget ? TARGETS[this.ui.app.openTarget] : null;
+  }
+
+  // ---- setup helpers for flows ----------------------------------------------------------------
+
+  /** @param {string[]} ids */
+  signInOnDevice(ids, device = this.device) {
+    this.connected[device] = [...ids];
+    if (ids.length && !ids.includes(this.activeId)) this.activeId = ids[0];
+  }
+
+  signOutEverywhere() {
+    this.connected = { iphone: [], ipad: [], mac: [] };
+  }
+
+  /** Set up Safari showing a fixture and the share sheet open on `stage`. */
+  openShare(targetId, stage = /** @type {'system'|'ext'} */ ("ext")) {
+    this.ui.host = targetId === "photos" ? "photos" : "safari";
+    if (targetId !== "photos") this.ui.hostTarget = targetId;
+    this.ui.shareTarget = targetId;
+    this.ui.share = stage;
+    this.ui.extView = "target";
+    this.ui.problem = null;
+    this.ui.loading = false;
+    this.ui.toast = null;
+  }
+
+  closeShare() {
+    this.ui.share = null;
+    this.ui.toast = null;
+    this.ui.switcher = false;
+    this.ui.busy = null;
+    this.ui.problem = null;
+    this.ui.extView = "target";
+  }
+
+  /** The person taps FediTap in the system share sheet's app row. */
+  chooseFediTapInShare() {
+    if (this.ui.shareTarget === "photos") {
+      this.ui.share = "ext";
+      this.openPhotos();
+      return;
+    }
+    this.ui.share = "ext";
+    this.ui.extView = "target";
+    this.ui.switcher = false;
+    this.loadShared();
+  }
+
+  /** The extension fetches the link; shows what fails. */
+  loadShared() {
+    this.ui.problem = null;
+    const t = TARGETS[this.ui.shareTarget];
+    if (!this.signedIn) return;
+    if (this.network === "offline") {
+      this.ui.problem = { kind: "offline", retry: true };
+      return;
+    }
+    this.ui.loading = true;
+    later(
+      () => {
+        this.ui.loading = false;
+        if (this.network === "offline") this.ui.problem = { kind: "offline", retry: true };
+        else if (this.network === "refused" || t?.kind === "failing") this.ui.problem = { kind: "refused", retry: true };
+        else if (t?.kind === "plain") this.ui.problem = { kind: "plain" };
+        else if (t?.kind === "article" || t?.kind === "plain") this.openWrite();
+        else if (this.ended.includes(this.active?.id ?? "")) this.ui.problem = { kind: "ended" };
+      },
+      this.network === "slow" ? timing.slow : timing.normal,
+    );
+  }
+
+  /** @param {string} id */
+  switchAccount(id) {
+    this.activeId = id;
+    this.ui.switcher = false;
+    this.ui.problem = this.ended.includes(id) ? { kind: "ended" } : null;
+  }
+
+  // ---- actions on a post or profile ------------------------------------------------------------
+
+  /**
+   * Like, Repost, Bookmark or Follow as the active account. Runs the simulated network, then updates the
+   * reaction and shows a status with Undo. On a revoked token, keeps the action to finish after reconnect.
+   * @param {ActionKind} kind @param {string} targetId
+   */
+  act(kind, targetId, accountId = this.active?.id ?? "") {
+    const acct = this.account(accountId) ?? this.active;
+    if (!acct || this.ui.busy) return;
+    this.ui.toast = null;
+    this.ui.actionMenu = null;
+    this.readyAction = null;
+    this.ui.busy = kind;
+    later(
+      () => {
+        this.ui.busy = null;
+        if (this.ended.includes(acct.id)) {
+          this.pending = { kind, targetId, accountId: acct.id };
+          this.ui.problem = { kind: "ended" };
+          return;
+        }
+        if (this.network === "offline" || this.network === "refused" || this.down.includes(acct.server)) {
+          this.ui.toast = {
+            id: uid(),
+            tone: "bad",
+            text: this.network === "offline" ? "You’re offline. Nothing was sent." : `${acct.server} didn’t answer. Nothing was sent.`,
+          };
+          return;
+        }
+        this.applyAction(kind, targetId, acct.id);
+        const done = doneText(kind, this.reaction(targetId, acct.id).follow);
+        this.ui.toast = {
+          id: uid(),
+          text: `${done} as ${this.full(acct)}`,
+          undo: { kind, targetId, accountId: acct.id },
+        };
+        this.outbox.unshift({ id: uid(), text: `${done} ${labelFor(targetId)}`, accountId: acct.id, time: "now" });
+      },
+      this.network === "slow" ? timing.slow : timing.normal,
+    );
+  }
+
+  /** @param {ActionKind} kind @param {string} targetId @param {string} accountId */
+  applyAction(kind, targetId, accountId) {
+    const key = `${targetId}|${accountId}`;
+    const r = this.reactions[key] ?? blankReaction();
+    if (kind === "like") r.liked = true;
+    if (kind === "repost") r.reposted = true;
+    if (kind === "bookmark") r.bookmarked = true;
+    if (kind === "follow") r.follow = TARGETS[targetId]?.author?.locked ? "requested" : "yes";
+    this.reactions[key] = r;
+  }
+
+  /** Undo what the status offers. */
+  undo() {
+    const u = this.ui.toast?.undo;
+    if (!u) return;
+    this.ui.busy = "undo";
+    later(() => {
+      this.ui.busy = null;
+      const key = `${u.targetId}|${u.accountId}`;
+      const r = this.reactions[key] ?? blankReaction();
+      if (u.kind === "like") r.liked = false;
+      if (u.kind === "repost") r.reposted = false;
+      if (u.kind === "bookmark") r.bookmarked = false;
+      if (u.kind === "follow") r.follow = "no";
+      this.reactions[key] = r;
+      this.outbox.shift();
+      this.ui.toast = { id: uid(), text: `Undone as ${this.full(this.account(u.accountId) ?? null)}` };
+    }, timing.normal);
+  }
+
+  /** Toggle an action off directly from its button (Liked, Reposted, Bookmarked, Following). */
+  toggleOff(kind, targetId) {
+    this.ui.toast = { id: uid(), text: "", undo: { kind, targetId, accountId: this.active?.id ?? "" } };
+    this.undo();
+  }
+
+  // ---- composing -----------------------------------------------------------------------------
+
+  /** @param {'ext'|'app'} where */
+  draftFor(where) {
+    return where === "ext" ? "extDraft" : "appDraft";
+  }
+
+  /** Reply composer for the shown post. @param {'ext'|'app'} [where] */
+  openReply(where = "ext") {
+    const t = TARGETS[where === "ext" ? this.ui.shareTarget : (this.ui.app.openTarget ?? "")];
+    this.ui.toast = null;
+    this.ui.fromOpen = false;
+    const d = { ...emptyDraft(), mode: /** @type {const} */ ("reply"), from: [this.active?.id ?? ""], visibility: this.defaults.visibility, language: this.defaults.language };
+    if (t?.author) d.text = `@${t.author.handle}@${t.author.server} `;
+    this[this.draftFor(where)] = d;
+    if (where === "ext") this.ui.extView = "reply";
+    else this.ui.app.sheet = "compose";
+  }
+
+  /** A new post that mentions the profile being shown. */
+  openMention() {
+    const t = TARGETS[this.ui.shareTarget];
+    this.ui.fromOpen = false;
+    this.extDraft = { ...emptyDraft(), mode: "post", from: [this.active?.id ?? ""], visibility: this.defaults.visibility, language: this.defaults.language, text: t?.author ? `@${t.author.handle}@${t.author.server} ` : "" };
+    this.ui.extView = "write";
+  }
+
+  /** Write a post with the shared link (article or any link). @param {'ext'|'app'} [where] */
+  openWrite(where = "ext") {
+    const t = TARGETS[where === "ext" ? this.ui.shareTarget : (this.ui.app.openTarget ?? "")];
+    this.ui.problem = null;
+    this.ui.fromOpen = false;
+    this[this.draftFor(where)] = {
+      ...emptyDraft(),
+      from: [this.active?.id ?? ""],
+      mode: "link",
+      visibility: this.defaults.visibility,
+      language: this.defaults.language,
+      link: t?.url ?? "",
+      quote: t?.selection && this.ui.selection ? t.selection : "",
+      mention: t?.creator ?? "",
+    };
+    if (where === "ext") this.ui.extView = "write";
+    else this.ui.app.sheet = "compose";
+  }
+
+  /** Mac Services: selected text from the page becomes a post. */
+  openWriteSelection() {
+    this.ui.system = null;
+    this.ui.share = "ext";
+    this.ui.shareTarget = "article";
+    this.ui.selection = true;
+    this.openWrite("ext");
+  }
+
+  /** The signed-out extension sends the person to the app, which opens on the same link. */
+  openAppToConnect() {
+    this.ui.app.openTarget = this.ui.shareTarget;
+    this.ui.app.onboarding = this.accounts.length ? null : "connect";
+    this.ui.app.tab = this.accounts.length ? "accounts" : "open";
+    this.closeShare();
+    this.ui.host = "feditap";
+  }
+
+  /** Photos shared into the extension: up to four images become a post. */
+  openPhotos(ids = this.ui.photosSelected) {
+    this.ui.extView = "photos";
+    const d = { ...emptyDraft(), from: [this.active?.id ?? ""], mode: /** @type {const} */ ("photos"), visibility: this.defaults.visibility, language: this.defaults.language };
+    d.images = ids.slice(0, 4).map((i) => ({ id: uid(), hue: (i * 47 + 20) % 360, scene: ["hills", "sea", "city", "food", "sky"][i % 5], alt: "" }));
+    if (ids.length > 4) d.imageNotice = `FediTap takes up to 4 images. The first 4 of ${ids.length} are attached.`;
+    this.extDraft = d;
+  }
+
+  // ---- the composer's From row --------------------------------------------------------------
+
+  /** @param {ReturnType<typeof emptyDraft>} draft */
+  fromIds(draft) {
+    const ids = draft.from.filter((id) => this.here.some((a) => a.id === id));
+    return ids.length ? ids : this.active ? [this.active.id] : [];
+  }
+
+  /** @param {ReturnType<typeof emptyDraft>} draft */
+  fromAccounts(draft) {
+    return this.fromIds(draft).map((id) => /** @type {import('./fixtures.js').Account} */ (this.account(id)));
+  }
+
+  /** Add or remove an account from the From row; at least one stays. @param {ReturnType<typeof emptyDraft>} draft @param {string} id */
+  toggleFrom(draft, id) {
+    const cur = this.fromIds(draft);
+    draft.from = cur.includes(id) ? (cur.length > 1 ? cur.filter((x) => x !== id) : cur) : [...cur, id];
+    const vis = this.visibilityOptions(draft);
+    if (!vis.some((v) => v.id === draft.visibility)) draft.visibility = vis[0]?.id ?? "public";
+  }
+
+  /** The smallest character limit among the chosen accounts, and the server that sets it. @param {ReturnType<typeof emptyDraft>} draft */
+  strictLimit(draft) {
+    const list = this.fromAccounts(draft);
+    const min = list.reduce((a, b) => (b.limit < a.limit ? b : a), list[0]);
+    return { limit: min?.limit ?? 500, server: min?.server ?? "", several: list.length > 1 };
+  }
+
+  /** What a chosen account can't do, said under the From row. @param {ReturnType<typeof emptyDraft>} draft */
+  gaps(draft) {
+    const out = /** @type {{ accountId: string, text: string }[]} */ ([]);
+    for (const a of this.fromAccounts(draft)) {
+      if (draft.images.length && !a.images && this.fromIds(draft).length > 1) out.push({ accountId: a.id, text: `Images won’t go to ${a.server}.` });
+    }
+    return out;
+  }
+
+  /** Visibility options every chosen account supports. @param {ReturnType<typeof emptyDraft>} draft */
+  visibilityOptions(draft) {
+    const list = this.fromAccounts(draft);
+    return VISIBILITIES.filter((v) => list.every((a) => a.visibilities.includes(v.id)));
+  }
+
+  /** @param {import('./fixtures.js').Account} acct @param {ReturnType<typeof emptyDraft>} draft */
+  deliver(acct, draft) {
+    if (this.ended.includes(acct.id)) return { state: /** @type {const} */ ("failed"), message: "Your session ended. Reconnect to send." };
+    if (this.network === "offline") return { state: /** @type {const} */ ("failed"), message: "You’re offline." };
+    if (this.network === "refused" || this.down.includes(acct.server)) return { state: /** @type {const} */ ("failed"), message: `${acct.server} didn’t answer.` };
+    if (draft.images.length && !acct.images) return { state: /** @type {const} */ ("posted"), message: "", note: "Posted without images" };
+    return { state: /** @type {const} */ ("posted"), message: "" };
+  }
+
+  /**
+   * Post from the chosen accounts. One account: a toast (or an error that keeps the draft). Several: a
+   * per-account result list; a partial failure keeps the draft for the failed accounts only.
+   * @param {ReturnType<typeof emptyDraft>} draft @param {'ext'|'app'} where
+   */
+  send(draft, where) {
+    if (draft.sending) return;
+    const accts = this.fromAccounts(draft);
+    if (!accts.length) return;
+    draft.error = null;
+    draft.sending = true;
+    const several = accts.length > 1;
+    if (several) draft.results = accts.map((a) => ({ accountId: a.id, state: "sending" }));
+    later(
+      () => {
+        draft.sending = false;
+        const outcomes = accts.map((a) => ({ a, r: this.deliver(a, draft) }));
+        if (!several) {
+          const { a, r } = outcomes[0];
+          if (r.state === "failed") {
+            draft.error = { title: r.message.startsWith("Your session") ? "Your session ended." : "Couldn’t send.", message: `${r.message} Your post is kept.` };
+            return;
+          }
+          this.recordPosted(a, draft);
+          this.ui.toast = { id: uid(), text: `${draft.mode === "reply" ? "Replied" : "Posted"} as ${this.full(a)}` };
+          this.afterSend(draft, where);
+          return;
+        }
+        draft.results = outcomes.map(({ a, r }) => ({ accountId: a.id, state: r.state, message: r.message, note: r.note }));
+        for (const { a, r } of outcomes) if (r.state === "posted") this.recordPosted(a, draft);
+      },
+      this.network === "slow" ? timing.slow : timing.normal,
+    );
+  }
+
+  /** Retry one failed account in a multi-account result. @param {ReturnType<typeof emptyDraft>} draft @param {string} accountId */
+  retry(draft, accountId) {
+    const a = this.account(accountId);
+    const row = draft.results?.find((r) => r.accountId === accountId);
+    if (!a || !row) return;
+    row.state = "sending";
+    later(() => {
+      const r = this.deliver(a, draft);
+      row.state = r.state;
+      row.message = r.message;
+      row.note = r.note;
+      if (r.state === "posted") this.recordPosted(a, draft);
+    }, timing.normal);
+  }
+
+  /** Done on the result list: failed accounts keep the draft, posted ones leave it. @param {ReturnType<typeof emptyDraft>} draft @param {'ext'|'app'} where */
+  finishResults(draft, where) {
+    const failed = (draft.results ?? []).filter((r) => r.state === "failed").map((r) => r.accountId);
+    if (failed.length) {
+      draft.from = failed;
+      draft.results = null;
+      this.saveDraft(draft);
+      this.ui.toast = { id: uid(), text: `Draft kept for ${failed.map((id) => this.account(id)?.server).join(", ")}` };
+    }
+    this.afterSend(draft, where, failed.length > 0);
+  }
+
+  /** @param {ReturnType<typeof emptyDraft>} draft @param {'ext'|'app'} where */
+  afterSend(draft, where, keep = false) {
+    if (where === "ext") {
+      this.ui.extView = "target";
+      this.ui.share = "ext";
+    } else if (!keep) {
+      Object.assign(draft, emptyDraft(), { visibility: this.defaults.visibility, language: this.defaults.language });
+    }
+  }
+
+  /** @param {import('./fixtures.js').Account} acct @param {ReturnType<typeof emptyDraft>} draft */
+  recordPosted(acct, draft) {
+    this.outbox.unshift({ id: uid(), text: draft.text.replace(/\s+/g, " ").trim().slice(0, 80) || "Post with images", accountId: acct.id, time: "now" });
+  }
+
+  /** Close the Share card; while a post is sending, ask first (it would be lost). */
+  requestClose() {
+    if (this.ui.share === "ext" && (this.extDraft.sending || this.extDraft.results?.some((r) => r.state === "sending"))) this.ui.closeEarly = true;
+    else this.closeShare();
+  }
+
+  /** Closed early: the post goes to the shared outbox; the app finishes it on next launch. */
+  commitCloseEarly() {
+    const acct = this.active;
+    this.outbox.unshift({ id: uid(), text: this.extDraft.text.slice(0, 80) || "Post", accountId: acct?.id ?? "", time: "waiting", pending: true });
+    this.ui.closeEarly = false;
+    this.extDraft = emptyDraft();
+    this.closeShare();
+  }
+
+  /** The app finishes an outbox post when the person presses Finish. @param {string} id */
+  finishPending(id) {
+    const o = this.outbox.find((x) => x.id === id);
+    if (!o) return;
+    o.time = "now";
+    o.pending = false;
+    this.ui.toast = { id: uid(), text: `Posted as ${this.full(this.account(o.accountId) ?? null)}` };
+  }
+
+  /** "Open in FediTap": the app opens on the item. @param {string} targetId */
+  openInApp(targetId) {
+    this.ui.openInApp = null;
+    this.closeShare();
+    this.ui.host = "feditap";
+    this.ui.app.tab = "open";
+    this.ui.app.openTarget = targetId;
+    this.ui.shareTarget = targetId;
+  }
+
+  /** How FediTap found the Fediverse object for a target (the Safari extension and the Share card explain it). @param {string} targetId */
+  resolution(targetId) {
+    return TARGETS[targetId]?.resolution ?? "none";
+  }
+
+  /**
+   * The words under a card: which way the post was found. Passive detection never asks the person's server;
+   * "Found through <server>" also tells them their server was asked. @param {string} targetId
+   */
+  sourceLine(targetId) {
+    const r = this.resolution(targetId);
+    if (r === "found-on-page") return "Found on this page";
+    if (r === "found-via-server") return `Found through ${this.active?.server ?? "your server"}`;
+    return "";
+  }
+
+  saveDraft(draft = this.appDraft) {
+    if (!draft.text.trim() && !draft.images.length) return;
+    this.drafts.unshift({ ...structuredClone($state.snapshot(draft)), id: uid(), updated: "just now" });
+  }
+
+  /** @param {string} id */
+  openDraft(id) {
+    const d = this.drafts.find((x) => x.id === id);
+    if (!d) return;
+    this.appDraft = { ...structuredClone($state.snapshot(d)) };
+    this.drafts = this.drafts.filter((x) => x.id !== id);
+    this.ui.app.sheet = null;
+    this.ui.app.tab = "post";
+  }
+
+  // ---- accounts ---------------------------------------------------------------------------------
+
+  /** Start sign-in for a server (new account) or an existing iCloud account on this device. */
+  beginConnect(host, accountId = "") {
+    const bare = host.trim().replace(/^@?[^@\s]*@/, "").replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase();
+    this.ui.connectError = null;
+    if (!bare) return;
+    if (this.network === "offline") {
+      this.ui.connectError = { kind: "offline", host: bare };
+      return;
+    }
+    if (UNSUPPORTED_SERVERS.includes(bare)) {
+      this.ui.connectError = { kind: "unsupported", host: bare };
+      return;
+    }
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(bare) || bare.endsWith(".invalid")) {
+      this.ui.connectError = { kind: "notfound", host: bare };
+      return;
+    }
+    const known = accountId || this.accounts.find((a) => a.server === bare)?.id || "";
+    this.ui.auth = { stage: "alert", host: bare, accountId: known };
+    this.ui.app.sheet = null;
+  }
+
+  authContinue() {
+    if (this.ui.auth) this.ui.auth.stage = "browser";
+  }
+
+  authCancel() {
+    this.ui.auth = null;
+    this.ui.connectError = { kind: "denied", host: "" };
+  }
+
+  /** The person approves on the server's consent page. */
+  authApprove() {
+    const a = this.ui.auth;
+    if (!a) return;
+    a.stage = "finishing";
+    later(() => {
+      let id = a.accountId;
+      if (!id) {
+        id = `acct${uid()}`;
+        const known = this.accounts.find((x) => x.server === a.host);
+        this.accounts.push({
+          id,
+          handle: "mira",
+          server: a.host,
+          name: "Mira Okafor",
+          software: known?.software ?? "Mastodon",
+          api: "mastodon",
+          hue: 300,
+          limit: 500,
+          images: true,
+          visibilities: ["public", "unlisted", "followers", "direct"],
+        });
+      }
+      if (!this.connected[this.device].includes(id)) this.connected[this.device].push(id);
+      this.ended = this.ended.filter((x) => x !== id);
+      this.activeId = id;
+      this.ui.auth = null;
+      const p = this.pending;
+      this.ui.problem = null;
+      if (p && p.accountId === id) {
+        // Never sent automatically: the app opens the same link with the action ready to press.
+        this.readyAction = p;
+        this.pending = null;
+        this.ui.app.openTarget = p.targetId;
+        this.ui.shareTarget = p.targetId;
+        this.ui.host = "feditap";
+        this.ui.app.tab = "open";
+      }
+      if (this.ui.app.onboarding === "connect") this.ui.app.onboarding = "enable";
+    }, timing.normal);
+  }
+
+  /** @param {string} id */
+  removeAccount(id) {
+    this.accounts = this.accounts.filter((a) => a.id !== id);
+    for (const d of /** @type {DeviceId[]} */ (["iphone", "ipad", "mac"])) this.connected[d] = this.connected[d].filter((x) => x !== id);
+    if (this.activeId === id) this.activeId = this.here[0]?.id ?? "";
+    this.ui.app.sheet = null;
+    this.ui.app.removeId = null;
+  }
+
+  /** Simulate the server revoking this device's token. */
+  endSession(id = this.active?.id ?? "") {
+    if (id && !this.ended.includes(id)) this.ended.push(id);
+  }
+
+  get visibilityLabel() {
+    return (/** @type {string} */ id) => VISIBILITIES.find((v) => v.id === id)?.label ?? id;
+  }
+
+  get languageLabel() {
+    return (/** @type {string} */ id) => LANGUAGES.find((v) => v.id === id)?.label ?? id;
+  }
+}
+
+/** @param {ActionKind} kind @param {'no'|'requested'|'yes'} follow */
+export function doneText(kind, follow) {
+  if (kind === "like") return "Liked";
+  if (kind === "repost") return "Reposted";
+  if (kind === "bookmark") return "Bookmarked";
+  return follow === "requested" ? "Follow requested" : "Following";
+}
+
+/** @param {string} targetId */
+function targetServer(targetId) {
+  return TARGETS[targetId]?.author?.server ?? "The server";
+}
+
+/** @param {string} targetId */
+function labelFor(targetId) {
+  const a = TARGETS[targetId]?.author;
+  return a ? `@${a.handle}’s ${TARGETS[targetId].kind === "profile" ? "profile" : "post"}` : "a post";
+}

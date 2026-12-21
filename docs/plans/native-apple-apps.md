@@ -35,6 +35,75 @@ People with a Fediverse account (Mastodon and the other Mastodon-API servers, Wo
 - **Feature parity target is today's web app**: Like, Repost, Bookmark (Mastodon API), Reply, Follow, Mention, Write a post with up to four images and descriptions, visibility, language, several accounts, recent posts of a profile, server links, Undo, drafts that survive. Anything new beyond the native list above is out of scope for 1.0.
 - **Server compatibility is the web app's**: the same discovery order (ActivityPub client API first, then Mastodon API) and the same supported servers table in the README.
 
+### What happens where: the Share card, the Safari extension and the app
+
+The rule: **anything about the one thing in front of you happens where you found it; anything about your accounts, your history or a longer task happens in the app.** An extension acts on one link (or one set of photos), then closes. It never browses: tapping the author, a reply or a thread opens the app.
+
+The limits behind the rule:
+
+- An iOS Share extension has a tight memory limit (about 120 MB) and is ended as soon as its sheet closes; work still running is lost.
+- `ASWebAuthenticationSession` is meant for apps; in an extension it can't be relied on. So connecting an account always happens in the app.
+- On iOS an extension has no supported way to open its own app. The Mac can (`NSWorkspace`). So iOS copy must work even if "Open FediTap" can't open it for you; to verify on device.
+- A Safari Web Extension's popup is HTML and JavaScript, not SwiftUI. It talks to a native handler in the same app bundle (`SafariWebExtensionHandler`, native messaging) that reads the shared Keychain and makes the requests. Tokens never enter the extension's JavaScript or the page.
+
+| Interaction | Share card | Safari extension | App only |
+|---|---|---|---|
+| Preview the post, profile or article, with images | ✓ | ✓ | |
+| Like, Repost, Bookmark, Follow, Undo | ✓ | ✓ | |
+| Act as another connected account (long press) | ✓ | ✓ | |
+| Switch between connected accounts | ✓ | ✓ | |
+| Reply, mention | ✓ | ✓ | |
+| Write a post with the link, a quoted selection or the author's mention | ✓ | ✓ | |
+| Post with up to four photos and descriptions | ✓ (from Photos, Files, screenshots) | | |
+| Post to several accounts (From row) | ✓ | ✓ | |
+| Results of what you just did, Retry | ✓ (until the sheet closes) | ✓ | Recent keeps them |
+| Show that a page is on the Fediverse (toolbar badge) | | ✓ (opt-in) | |
+| Take over a foreign server's "remote interaction" dialog (Follow, Favourite on a server you're not on) | | ✓ (opt-in) | |
+| Open `web+activitypub:` and other `web+` links | | ✓ in Safari | ✓ as the URL handler |
+| Open the author, a thread or recent posts beyond the first few | | | ✓ (Open in FediTap) |
+| Connect an account, reconnect after a session ended | | | ✓ |
+| Remove an account, iCloud sync, defaults, about | | | ✓ |
+| Drafts list, longer writing, Handoff | | | ✓ |
+| Finish a post whose sheet was closed while sending | | | ✓ |
+| Onboarding: turn on the Share sheet action and the Safari extension | | | ✓ |
+
+Details:
+
+- **Sending from the Share card.** The sheet stays open with progress until the post (and its image uploads) is accepted, then shows the result. Closing it early saves the draft to the shared outbox and says "FediTap will finish this when you open it". The app finishes it on next launch and lists it in Recent. No background-upload chains: they would wake the app, not the extension, and are hard to make reliable.
+- **Signed out or session ended in an extension.** It keeps the link and the pending action and shows "Connect in FediTap". After connecting, the app opens the same link with the action ready to press (never sent automatically).
+- **The Safari extension is the Share card for the current tab**, one tap from Safari's toolbar on the Mac and from the page menu on iPhone and iPad. By default it needs no website access (`activeTab`): it reads the tab's address only when opened. Detection (badge) and the remote-interaction takeover need access to all websites, which Safari asks about with a strong warning, so they are an opt-in in the extension's settings, explained in the app.
+- **The extension's first job is to say what the page is on the Fediverse.** Before any action, the person needs to know whether FediTap found a Fediverse object for this address, what it is, and how it found it. [FediFox](https://github.com/pfefferle/fedifox) (MIT, by the author of the WordPress ActivityPub plugin, Firefox only) does this with a ⁂ in the toolbar that turns purple when the page has an ActivityPub version. FediTap follows the same idea and the same spec ([ActivityPub HTML Discovery](https://swicg.github.io/activitypub-html-discovery/): `<link rel="alternate" type="application/activity+json">`), and adds the Mastodon-API servers FediFox leaves out. Safari is the gap FediFox doesn't fill, so FediTap doesn't need a Firefox or Chrome version.
+- **The states the icon and the popup show**, always as words in the popup, never only as a colour:
+
+  | State | Toolbar icon | Popup header |
+  |---|---|---|
+  | Not checked (no website access, popup not opened yet) | ⁂ grey | n/a |
+  | Checking | ⁂ grey, pulsing | "Checking this page…" |
+  | Found on the page (discovery link, or the address is an ActivityPub object) | ⁂ accent, badge P (post) or @ (profile) | "Post by @author on blog.example. Found on this page." |
+  | Found through your server (no discovery link; your server's search resolved it) | ⁂ accent | "Post by @author. Found through social.example." |
+  | Only the author is on the Fediverse (`fediverse:creator`) | ⁂ half accent | "This article isn't on the Fediverse. Its author is: @author." Follow, Mention, Write a post with this link |
+  | Not on the Fediverse | ⁂ grey | "Not on the Fediverse." Write a post with this link |
+  | Couldn't check (offline, server refused, timed out) | ⁂ grey with ! | The reason and Try again |
+  | Already acted on (shown after a check) | badge ✓ | "Liked as @mira" next to the action |
+
+- **Passive detection never asks your server.** With all-websites access, the extension looks only at the page itself (its discovery link, its `fediverse:creator` meta tag, and the linked ActivityPub document on the same site). Asking your own server about an address (Mastodon search, the ActivityPub proxy) tells it what you are reading, so it happens only when you open the popup. The popup says which way the post was found, so "Found through social.example" also tells the person their server was asked.
+- **The Share card shows the same line.** "Found on this page" or "Found through social.example" under the card, so the two extensions explain themselves the same way and a wrong match is easy to spot.
+- **Also from FediFox, for the Mac:** Like on the Fediverse, Repost on the Fediverse and Copy Fediverse link in the page's context menu; `web+` and `acct:` links in Safari open the popup over the current page. To verify: how visible the per-tab icon state is on iPhone and iPad, where extension icons sit inside Safari's page menu.
+- **The popup reuses the web app.** Its HTML and the web app's Svelte components can share code, with requests going to the native handler instead of `fetch`. The look follows the web app, inside Safari's popover.
+- **Release order.** Share extension in 1.0. Safari extension in 1.1, designed now so the card, wording and native handler are the same; seeing at a glance that a page is on the Fediverse, and taking over the remote-interaction dialog, are the reasons to build it.
+
+### Several accounts: posting to more than one, without becoming a scheduler
+
+With the Share sheet, photos and several accounts, FediTap edges toward a Buffer-style tool that posts to many accounts. It supports that where it helps, but it stays an app for native Fediverse actions. Reacting to what you see comes first; posting to several accounts is a choice inside the composer, not a separate product with a queue, a calendar or analytics.
+
+- **Reactions act as one account.** Like, Repost, Bookmark, Reply and Follow use the current account in one tap, as now. A long press (a right-click on the Mac) on an action opens a context menu with every account and its state for this post ("Liked as @mira", "Like as @studio"), so acting as a second account is possible but never in the way. There is no "do it as all accounts" button: repeating a like from several accounts reads as spam.
+- **The composer has a From row.** At the top of the composer, the selected accounts as avatar chips (like the From field in Mail). It starts with the current account only. Tapping it opens a multi-select list (`List` with selection) of the connected accounts. The choice is not remembered between posts, so posting to several accounts is always deliberate.
+- **One text, the strictest rules.** With several accounts the character counter counts against the smallest limit and names it ("480 of 500, social.example"). A feature an account lacks is said under the From row, not hidden: "Images won't go to blog.example" with a choice to drop that account. Visibility offers only what every selected account supports. Writing a different text per account is out of scope.
+- **Results per account.** After Post, a list of the accounts with Posted (and View post) or Failed with Retry. A partial failure keeps the draft for the accounts that failed, and only for them.
+- **Replies come from one account**, the one that sees the post; a reply is a conversation, not a broadcast.
+- **Scheduling is later, and only where the server does it.** There is no FediTap backend and iOS can't promise to wake an app at a set time, so the app will never hold a queue of its own. Mastodon-API servers keep scheduled posts themselves (`scheduled_at`); a later version may offer Schedule for those accounts and list what is scheduled on the server. It is not in 1.0, and the mocks mark it as later.
+- **The app's structure doesn't change for it.** No accounts-per-column layout, no queue tab. The app keeps Open a link and Post (tabs on iPhone, a sidebar on iPad and Mac), with Accounts and Settings, plus a short **Recent** list of what you posted and did from this device, so the results above have somewhere to live after the sheet closes.
+
 ### Open questions for the owner
 
 - Price point: US$8.99 or US$9.99.
@@ -62,6 +131,8 @@ The mocks show each of these as a step-by-step flow, on every device it applies 
 | F12 | **Problems**: no network, server refuses, link isn't on the Fediverse, server not supported | all |
 | F13 | **System integration**: Shortcuts actions, Control Center control, Action button, Spotlight; on the Mac Share menu, Services and `web+` links | iPhone, Mac |
 | F14 | **Settings and about**: accounts, defaults (visibility, language), iCloud sync, open source and the web app, support | all |
+| F15 | **Post to several accounts**: choose a second account in From, one lacks images, results per account with one failure, Retry | all |
+| F16 | **Safari extension (1.1)**: the card for the current tab, the opt-in Fediverse badge, taking over a foreign server's remote-interaction dialog | all |
 
 ## Mocks
 
@@ -86,9 +157,9 @@ Architecture (decided):
 
 ## Todos
 
-- [ ] Mocks: foundation (model, kit, device frames, gallery) and the iPhone flows
+- [x] Mocks: foundation (model, kit, device frames, gallery) and the iPhone flows (F1–F16)
 - [ ] Mocks: iPad (regular size class, sidebar, Split View) and Mac (Share menu, Services, `web+` links, Settings window)
-- [ ] Mocks: screenshots in `docs/native/mocks/` and `docs/native/mocks.md`
+- [x] Mocks: screenshots in `docs/native/mocks/` and `docs/native/mocks.md` (iPhone, light and dark; iPad and Mac with the polish pass)
 - [ ] Owner review of the flows and the open questions
 - [ ] `FediTapKit` with tests ported from `src/lib`
 - [ ] App, Share extension, intents and control

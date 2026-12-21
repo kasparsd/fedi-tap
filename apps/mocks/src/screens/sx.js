@@ -1,0 +1,25 @@
+// Safari extension (1.1) state logic shared by the toolbar icon and the popup. Passive detection looks only
+// at the page itself and never asks the person's server; asking happens when the popup opens.
+
+/** @typedef {import('../model/world.svelte.js').World} World */
+
+/**
+ * @param {World} w
+ * @returns {{ state: 'unchecked'|'checking'|'page'|'server'|'author'|'none'|'failed'|'acted', badge: string, words: string }}
+ */
+export function iconState(w) {
+  const id = w.ui.hostTarget;
+  const res = w.resolution(id);
+  const t = w.target(id);
+  const open = w.ui.sx.popup;
+  const seen = w.sxDetect || open;
+  const r = w.reaction(id);
+  if (w.ui.sx.checking) return { state: "checking", badge: "", words: "Checking this page" };
+  if (seen && (r.liked || r.reposted || r.bookmarked || r.follow !== "no")) return { state: "acted", badge: "✓", words: "Already acted on" };
+  if (res === "failed" && seen) return { state: "failed", badge: "!", words: "Couldn’t check this page" };
+  if (res === "found-on-page" && seen) return { state: "page", badge: t?.kind === "profile" || t?.kind === "remote" ? "@" : "P", words: "Found on this page" };
+  if (res === "found-via-server" && open) return { state: "server", badge: "", words: "Found through your server" };
+  if (res === "author-only" && seen) return { state: "author", badge: "", words: "Only the author is on the Fediverse" };
+  if (res === "none" && seen) return { state: "none", badge: "", words: "Not on the Fediverse" };
+  return { state: "unchecked", badge: "", words: "Not checked" };
+}

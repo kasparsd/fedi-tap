@@ -1,0 +1,81 @@
+<script>
+  // The FediTap toolbar button in Safari (Mac, iPad). States: grey (not checked / not on the Fediverse), pulsing grey
+  // (checking), accent with a P or @ badge (found on the page), accent (found through your server), half accent
+  // (only the author), grey with ! (couldn’t check), ✓ badge (already acted on). Words live in the popup.
+  // WebExtension: `browser.action.setIcon` / `setBadgeText` per tab. The icon state is never the only signal.
+  import { useWorld } from "../devices/context.js";
+  import { iconState } from "./sx.js";
+
+  /** @type {{ onclick?: () => void }} */
+  let { onclick } = $props();
+  const w = useWorld();
+  const st = $derived(iconState(w));
+</script>
+
+<button class="sx {st.state}" aria-label="FediTap: {st.words}" title="FediTap: {st.words}" {onclick}>
+  <span class="mark">⁂</span>
+  {#if st.badge}<span class="badge" class:bad={st.badge === "!"} class:ok={st.badge === "✓"}>{st.badge}</span>{/if}
+</button>
+
+<style>
+  .sx {
+    position: relative;
+    width: 2.2em;
+    height: 2.2em;
+    border: 0;
+    border-radius: 0.5em;
+    background: transparent;
+    font: inherit;
+    color: var(--label3);
+    display: grid;
+    place-items: center;
+  }
+  .mark {
+    font-size: 1.35em;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .page .mark,
+  .server .mark {
+    color: var(--tint);
+  }
+  .author .mark {
+    background: linear-gradient(90deg, var(--tint) 50%, var(--label3) 50%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .acted .mark {
+    color: var(--tint);
+  }
+  .checking .mark {
+    animation: pulse 1s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    50% {
+      opacity: 0.25;
+    }
+  }
+  .badge {
+    position: absolute;
+    right: -0.1em;
+    bottom: -0.05em;
+    min-width: 1.15em;
+    height: 1.15em;
+    padding: 0 0.15em;
+    box-sizing: border-box;
+    border-radius: 0.6em;
+    background: var(--tint);
+    color: #fff;
+    font-size: 0.62em;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+  }
+  .badge.bad {
+    background: var(--orange);
+  }
+  .badge.ok {
+    background: var(--green);
+  }
+</style>

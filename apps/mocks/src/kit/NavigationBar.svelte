@@ -1,0 +1,87 @@
+<script>
+  // SwiftUI: NavigationStack + .navigationTitle(_:) with .navigationBarTitleDisplayMode(.large | .inline),
+  // and .toolbar { ToolbarItem(placement: .topBarLeading / .topBarTrailing) } — iOS 26 draws toolbar
+  // items as Liquid Glass buttons. On the Mac the same toolbar sits in the window's title bar.
+  /**
+   * @type {{
+   *   title?: string, large?: boolean, sheet?: boolean, leading?: import('svelte').Snippet,
+   *   trailing?: import('svelte').Snippet, accessory?: import('svelte').Snippet, subtitle?: string
+   * }}
+   */
+  let { title = "", large = false, sheet = false, leading, trailing, accessory, subtitle = "" } = $props();
+</script>
+
+<header class="nav" class:sheet class:large>
+  <div class="bar">
+    <div class="side lead">{@render leading?.()}</div>
+    {#if !large}
+      <div class="center">
+        <h1 class="inline-title">{title}</h1>
+        {#if subtitle}<div class="subtitle">{subtitle}</div>{/if}
+      </div>
+    {:else}
+      <div class="center"></div>
+    {/if}
+    <div class="side trail">{@render trailing?.()}</div>
+  </div>
+  {#if large}<h1 class="large-title">{title}</h1>{/if}
+  {#if accessory}<div class="accessory">{@render accessory()}</div>{/if}
+</header>
+
+<style>
+  .nav {
+    flex: none;
+    padding-top: var(--safe-top, 0px);
+    position: relative;
+    z-index: 5;
+  }
+  .nav.sheet {
+    padding-top: 0.55em;
+  }
+  .bar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    min-height: 3.1em;
+    padding: 0.2em 0.9em;
+    gap: 0.5em;
+  }
+  .side {
+    display: flex;
+    gap: 0.5em;
+    align-items: center;
+  }
+  .trail {
+    justify-content: flex-end;
+  }
+  .center {
+    text-align: center;
+    min-width: 0;
+  }
+  .inline-title {
+    margin: 0;
+    font-size: 1em;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .subtitle {
+    font-size: 0.7em;
+    color: var(--label2);
+  }
+  .large-title {
+    margin: 0;
+    padding: 0.05em var(--inset) 0.35em;
+    font-size: 2.05em;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .accessory {
+    padding: 0 var(--inset) 0.5em;
+  }
+  :global([data-idiom="mac"]) .nav {
+    padding-top: 0;
+  }
+  :global([data-idiom="mac"]) .large-title {
+    font-size: 1.6em;
+  }
+</style>

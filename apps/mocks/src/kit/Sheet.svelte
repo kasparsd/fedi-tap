@@ -1,0 +1,126 @@
+<script>
+  // SwiftUI: .sheet(isPresented:) { … } with .presentationDetents([.medium, .large]) and
+  // .presentationDragIndicator(.visible). iOS 26 sheets have large corner radii and a translucent edge.
+  // Compact: bottom sheet. Regular + touch: centred form sheet. Mac: window-attached sheet from the title bar.
+  import { useDevice } from "../devices/context.js";
+
+  /** @type {{ detent?: 'medium'|'large'|'fit', onclose?: () => void, grabber?: boolean, label?: string, children?: import('svelte').Snippet, dim?: boolean }} */
+  let { detent = "large", onclose, grabber = true, label = "Sheet", children, dim = true } = $props();
+  const d = useDevice();
+
+  /** @param {KeyboardEvent} e */
+  const onkey = (e) => {
+    if (e.key === "Escape") onclose?.();
+  };
+</script>
+
+<svelte:window onkeydown={onkey} />
+
+<div class="layer" class:dim>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="scrim" onclick={onclose}></div>
+  <div
+    class="sheet {detent}"
+    class:form={d.sizeClass === "regular" && d.idiom === "touch"}
+    class:macsheet={d.idiom === "mac"}
+    role="dialog"
+    aria-modal="true"
+    aria-label={label}
+  >
+    {#if grabber && d.sizeClass === "compact"}<div class="grabber" aria-hidden="true"></div>{/if}
+    {@render children?.()}
+  </div>
+</div>
+
+<style>
+  .layer {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+  }
+  .scrim {
+    position: absolute;
+    inset: 0;
+    background: transparent;
+  }
+  .dim .scrim {
+    background: var(--scrim);
+  }
+  .sheet {
+    position: relative;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--sheet);
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.25), inset 0 0.5px 0 var(--glass-edge);
+    overflow: hidden;
+    padding-bottom: var(--safe-bottom, 0px);
+    box-sizing: border-box;
+    animation: rise 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .large {
+    height: calc(100% - 3.1em);
+    margin-top: 3.1em;
+  }
+  .medium {
+    height: 52%;
+  }
+  .fit {
+    max-height: calc(100% - 3.1em);
+  }
+  .grabber {
+    position: absolute;
+    top: 0.45em;
+    left: 50%;
+    width: 2.4em;
+    height: 0.3em;
+    margin-left: -1.2em;
+    border-radius: 0.2em;
+    background: var(--label3);
+    z-index: 3;
+  }
+  /* Regular width (iPad): centred form sheet */
+  .form {
+    align-self: center;
+    justify-content: center;
+    width: 40em;
+    max-width: calc(100% - 4em);
+    height: min(46em, calc(100% - 4em));
+    margin: auto;
+    border-radius: var(--radius-sheet);
+    padding-bottom: 0;
+  }
+  .layer:has(.form) {
+    justify-content: center;
+  }
+  /* Mac: attached sheet */
+  .macsheet {
+    width: 32em;
+    max-width: calc(100% - 2em);
+    height: auto;
+    max-height: calc(100% - 3em);
+    margin: 0 auto;
+    align-self: center;
+    border-radius: 0 0 var(--radius-sheet) var(--radius-sheet);
+    padding-bottom: 0;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  }
+  .layer:has(.macsheet) {
+    justify-content: flex-start;
+  }
+  .macsheet.large,
+  .macsheet.medium {
+    height: 34em;
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(18%);
+      opacity: 0.4;
+    }
+  }
+</style>

@@ -1,0 +1,19 @@
+{
+  "name": "feditap-mocks",
+  "private": true,
+  "type": "module",
+  "description": "Interactive HTML mocks for the native FediTap apps (iPhone, iPad, Mac).",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --fail-on-warnings",
+    "screenshots": "node tools/screenshots.js && python3 tools/optimize-images.py"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "svelte": "5.58.0",
+    "svelte-check": "4.7.8",
+    "vite": "8.3.8"
+  }
+}
