@@ -42,6 +42,21 @@
       </p>
     </section>
 
+    <section>
+      <h2>Bluesky and atproto</h2>
+      <p class="quiet">
+        You approve access on your own server, from your handle. A web page opens as the Bluesky post it
+        names in its own <code>&lt;head&gt;</code>.
+      </p>
+      <p class="quiet" id="cardyb-notice">
+        <strong>Some links are sent to Bluesky.</strong> When your browser can’t read a link’s page
+        (most often because the site doesn’t allow other pages to), FediTap asks Bluesky’s link card
+        service, <code>cardyb.bsky.app</code>, what the page names. Bluesky then receives the whole link,
+        with your IP address, even if you have no Bluesky account and as soon as a shared link opens.
+        Don’t open private or secret links here.
+      </p>
+    </section>
+
     <p class="quiet">Lemmy and Misskey are unsupported.</p>
   </details>
 

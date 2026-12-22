@@ -3,6 +3,7 @@ import { readJson } from "../http.js";
 import { Problem } from "../problem.js";
 import { requestSignal } from "../signal.js";
 import { httpsUrl } from "../url.js";
+import { cardTags } from "./card.js";
 import { PLC_DIRECTORY } from "./config.js";
 import { previewAtLink } from "./read.js";
 
@@ -50,9 +51,9 @@ async function serverOf(did) {
   return httpsUrl(service?.serviceEndpoint);
 }
 
-/** The Bluesky post a long-form document links to (`bskyPostRef`), read from its author's own server. */
-async function companionOf(document) {
-  const [, repo, collection, rkey] = AT_URI.exec(document);
+/** A record, read from its author's own server. */
+async function recordOf(address) {
+  const [, repo, collection, rkey] = AT_URI.exec(address);
   const server = await serverOf(repo);
   if (!server) return undefined;
   const url = new URL("/xrpc/com.atproto.repo.getRecord", server);
@@ -61,20 +62,58 @@ async function companionOf(document) {
   }
   const response = await fetch(url, { credentials: "omit", signal: requestSignal() });
   const record = response.ok ? await readJson(response, 200000) : null;
-  const uri = record?.value?.bskyPostRef?.uri;
+  return record?.value;
+}
+
+/** The Bluesky post a long-form document links to (`bskyPostRef`). */
+async function companionOf(document) {
+  const uri = (await recordOf(document))?.bskyPostRef?.uri;
   return AT_URI.test(uri ?? "") ? uri : undefined;
+}
+
+/**
+ * Whether the record a card service named says it is published at `page`: a document by its publication's
+ * `url` (or its own `site`) and its `path`, a publication by its `url`.
+ */
+async function publishedAt(address, page) {
+  const record = await recordOf(address);
+  const site = record?.site;
+  const base = httpsUrl(
+    AT_URI.test(site ?? "") ? (await recordOf(site))?.url : (site ?? record?.url),
+  );
+  if (!base) return false;
+  const trim = (value) => value.replace(/\/+$/u, "");
+  const path = typeof record.path === "string" ? record.path.replace(/^\/+/u, "") : "";
+  const named = new URL(`${trim(base.href)}/${path}`);
+  return (
+    named.origin === page.origin &&
+    trim(named.pathname) === trim(page.pathname) &&
+    (!named.search || named.search === page.search)
+  );
+}
+
+/**
+ * The records of a page the browser may not read, as a card service found them. A document or
+ * publication counts only if its own record names this address.
+ */
+async function blockedRecords(page) {
+  const records = pageRecords(await cardTags(page.href));
+  const named = records.document ?? records.publication;
+  return !named || (await publishedAt(named, page)) ? records : {};
 }
 
 /**
  * Reads a web page that names its atproto record and opens what it names, as a target whose `link` is the
  * page itself: the Bluesky post of an article (`at:alternate`, or the document's `bskyPostRef`), or, for a
  * front page that names only its publication, the account that publishes it. Returns null when the page
- * names nothing, or can't be read from here (a site that doesn't allow this page to read it).
+ * names nothing. A page the browser may not read is asked about through Bluesky's card service.
  */
 export async function previewPage(href) {
   const read = await readPage(href);
   if (!read) return null;
-  const { alternate, document, publication } = pageRecords(read.tags);
+  const { alternate, document, publication } = read.blocked
+    ? await blockedRecords(read.page).catch(() => ({}))
+    : pageRecords(read.tags);
   const post =
     alternate ?? (document ? await companionOf(document).catch(() => undefined) : undefined);
   if (post) return { ...(await previewAtLink(post)), link: read.page.href };

@@ -44,8 +44,9 @@ export const hasRel = (tag, word) =>
   tag.tag === "link" && (tag.rel ?? "").toLowerCase().split(/\s+/u).includes(word);
 
 /**
- * The tags in the head of an HTML page at `href`, or null when it can't be read from here: not HTTPS, not
- * HTML, an error, or a site that doesn't allow this page to read it.
+ * The tags in the head of an HTML page at `href`, or null when there is none to read: not HTTPS, not HTML,
+ * or an error. A request the browser didn't let through (a site that doesn't allow this page to read it,
+ * or no answer at all) is `blocked`, with no tags.
  */
 export async function readPage(href) {
   const page = httpsUrl(href);
@@ -56,6 +57,7 @@ export async function readPage(href) {
     cache: "no-store",
     signal: requestSignal(),
   }).catch(() => null);
-  if (!response?.ok || !/html/iu.test(response.headers.get("Content-Type") ?? "")) return null;
+  if (!response) return { page, tags: [], blocked: true };
+  if (!response.ok || !/html/iu.test(response.headers.get("Content-Type") ?? "")) return null;
   return { page, tags: headTags(await readHead(response)) };
 }

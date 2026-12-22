@@ -658,7 +658,7 @@ async function mastodon(req, res, url) {
 
 // Resolves to true when the request was answered, false when it is not one of the mock's routes.
 const ROUTES =
-  /^\/(_dev(\/|$)|client\.json$|users\/|avatars\/|notes\/|oauth\/|api\/|proxy$|client-metadata\.json$|did(?::|%3A)|oauth\/atproto-|\.well-known\/oauth-protected-resource$|xrpc\/|profile\/|site\/|\.well-known\/(oauth-authorization-server|webfinger|atproto-did|site\.standard\.publication)$)/;
+  /^\/(_dev(\/|$)|client\.json$|users\/|avatars\/|notes\/|oauth\/|api\/|proxy$|client-metadata\.json$|did(?::|%3A)|oauth\/atproto-|\.well-known\/oauth-protected-resource$|xrpc\/|v1\/extract$|profile\/|site\/|\.well-known\/(oauth-authorization-server|webfinger|atproto-did|site\.standard\.publication)$)/;
 
 async function route(req, res) {
   const url = new URL(req.url, ORIGIN);
