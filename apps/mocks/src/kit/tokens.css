@@ -1,0 +1,204 @@
+/* Style tokens for the native kit. Scoped by appearance (data-theme) and idiom (data-idiom) on the
+   device frame, so a Mac control can differ from a touch control without touching the screens.
+   Sizes inside screens are in em: the frame's font-size is the body text size (17 pt on touch,
+   13 pt on the Mac) times the Dynamic Type scale (--dt), so Dynamic Type scales everything. */
+
+[data-theme] {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", system-ui, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  line-height: 1.3;
+  /* Liquid Glass */
+  --glass-blur: blur(22px) saturate(190%);
+  --radius-sheet: 2.25em;
+  --radius-card: 1.05em;
+}
+
+/* Colours. Only Apple's semantic system colours, with their exact values, are defined here (this file is the one place
+   with colour literals; `npm run check` fails on literals elsewhere in kit/ and screens/). Names map to UIKit's:
+   --label/--label2/--label3/--label4 = label…quaternaryLabel, --bg/--bg2 = systemBackground/secondarySystemBackground,
+   --bg-grouped/--cell/--cell3 = systemGroupedBackground and the secondary and tertiary grouped ones, --sep/--sep-opaque =
+   separator/opaqueSeparator, --fill…--fill4 = systemFill…quaternarySystemFill, --gray…--gray6 = systemGray…systemGray6,
+   --tint = systemBlue (the accent), --red = systemRed (errors and destructive only), --green = systemGreen (the iOS
+   switch only). The Mac block below re-maps the same names to AppKit's: labelColor…, windowBackgroundColor,
+   controlBackgroundColor, underPageBackgroundColor, separatorColor, controlAccentColor, selectedContentBackgroundColor.
+   Below them: system materials, shadows and the keyboard, which are chrome and not colours a screen chooses. */
+[data-theme="light"] {
+  color-scheme: light;
+  --label: #000000;
+  --label2: rgba(60, 60, 67, 0.6);
+  --label3: rgba(60, 60, 67, 0.3);
+  --label4: rgba(60, 60, 67, 0.18);
+  --bg: #ffffff;
+  --bg2: #f2f2f7;
+  --bg-grouped: #f2f2f7;
+  --cell: #ffffff;
+  --cell3: #f2f2f7;
+  --sheet: #f2f2f7;
+  --sep: rgba(60, 60, 67, 0.29);
+  --sep-opaque: #c6c6c8;
+  --fill: rgba(120, 120, 128, 0.2);
+  --fill2: rgba(120, 120, 128, 0.16);
+  --fill3: rgba(120, 120, 128, 0.12);
+  --fill4: rgba(120, 120, 128, 0.08);
+  --gray: #8e8e93;
+  --gray2: #aeaeb2;
+  --gray3: #c7c7cc;
+  --gray4: #d1d1d6;
+  --gray5: #e5e5ea;
+  --gray6: #f2f2f7;
+  --tint: #007aff;
+  --on-tint: #ffffff;
+  --red: #ff3b30;
+  --green: #34c759;
+  --selected: rgba(120, 120, 128, 0.2);
+  --glass: rgba(255, 255, 255, 0.58);
+  --glass-strong: rgba(255, 255, 255, 0.78);
+  --glass-edge: rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 6px 22px rgba(0, 0, 0, 0.13), 0 1px 3px rgba(0, 0, 0, 0.08);
+  --scrim: rgba(0, 0, 0, 0.3);
+  --web-bg: #ffffff;
+  --kb-bg: #d1d3d9;
+  --kb-key: #ffffff;
+  --kb-fn: #aeb3bd;
+  --kb-sep: rgba(0, 0, 0, 0.15);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --label: #ffffff;
+  --label2: rgba(235, 235, 245, 0.6);
+  --label3: rgba(235, 235, 245, 0.3);
+  --label4: rgba(235, 235, 245, 0.18);
+  --bg: #000000;
+  --bg2: #1c1c1e;
+  --bg-grouped: #000000;
+  --cell: #1c1c1e;
+  --cell3: #2c2c2e;
+  --sheet: #1c1c1e;
+  --sep: rgba(84, 84, 88, 0.6);
+  --sep-opaque: #38383a;
+  --fill: rgba(120, 120, 128, 0.36);
+  --fill2: rgba(120, 120, 128, 0.32);
+  --fill3: rgba(118, 118, 128, 0.24);
+  --fill4: rgba(118, 118, 128, 0.18);
+  --gray: #8e8e93;
+  --gray2: #636366;
+  --gray3: #48484a;
+  --gray4: #3a3a3c;
+  --gray5: #2c2c2e;
+  --gray6: #1c1c1e;
+  --tint: #0a84ff;
+  --on-tint: #ffffff;
+  --red: #ff453a;
+  --green: #30d158;
+  --selected: rgba(120, 120, 128, 0.36);
+  --glass: rgba(60, 60, 64, 0.55);
+  --glass-strong: rgba(50, 50, 54, 0.8);
+  --glass-edge: rgba(255, 255, 255, 0.16);
+  --glass-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
+  --scrim: rgba(0, 0, 0, 0.5);
+  --web-bg: #1c1c1e;
+  --kb-bg: #2b2b2d;
+  --kb-key: #6a6a6e;
+  --kb-fn: #4a4a4d;
+  --kb-sep: rgba(255, 255, 255, 0.15);
+}
+
+/* Idioms. `touch`: 17 pt body, 44 pt targets, capsule controls. `mac`: 13 pt body, compact
+   controls with rounded rectangles. Kit components read these, never the device name. */
+[data-idiom="touch"] {
+  font-size: calc(17px * var(--dt, 1));
+  --control-h: 2.6em;
+  --control-radius: 2em;
+  --row-h: 2.6em;
+  --inset: 1.25em;
+  --section-gap: 1.3em; /* between cards, sections and footers' next section: the one spacing value */
+}
+[data-idiom="mac"] {
+  font-size: calc(13px * var(--dt, 1));
+  --control-h: 1.9em;
+  --control-radius: 0.5em;
+  --row-h: 2.1em;
+  --inset: 1em;
+  --section-gap: 1.1em;
+  --radius-card: 0.7em;
+  --radius-sheet: 0.9em;
+}
+
+/* macOS: the same names, AppKit's values. --bg windowBackgroundColor, --cell controlBackgroundColor, --bg-grouped
+   underPageBackgroundColor, --selected selectedContentBackgroundColor (sidebar and list selection). */
+[data-idiom="mac"][data-theme="light"] {
+  --label: rgba(0, 0, 0, 0.85);
+  --label2: rgba(0, 0, 0, 0.5);
+  --label3: rgba(0, 0, 0, 0.25);
+  --label4: rgba(0, 0, 0, 0.1);
+  --bg: #ececec;
+  --bg2: #ececec;
+  --bg-grouped: #e5e5e5;
+  --cell: #ffffff;
+  --cell3: #ffffff;
+  --sheet: #ececec;
+  --sep: rgba(0, 0, 0, 0.1);
+  --sep-opaque: #d9d9d9;
+  --fill: rgba(0, 0, 0, 0.1);
+  --fill2: rgba(0, 0, 0, 0.08);
+  --fill3: rgba(0, 0, 0, 0.05);
+  --fill4: rgba(0, 0, 0, 0.03);
+  --tint: #007aff;
+  --selected: #0063e1;
+  --push: #ffffff;
+  --push-edge: rgba(0, 0, 0, 0.16);
+  --hover: rgba(0, 0, 0, 0.06);
+  --sidebar: rgba(236, 236, 240, 0.72);
+  --menu: rgba(248, 248, 250, 0.82);
+}
+[data-idiom="mac"][data-theme="dark"] {
+  --label: rgba(255, 255, 255, 0.85);
+  --label2: rgba(255, 255, 255, 0.55);
+  --label3: rgba(255, 255, 255, 0.25);
+  --label4: rgba(255, 255, 255, 0.1);
+  --bg: #323232;
+  --bg2: #323232;
+  --bg-grouped: #282828;
+  --cell: #1e1e1e;
+  --cell3: #1e1e1e;
+  --sheet: #323232;
+  --sep: rgba(255, 255, 255, 0.1);
+  --sep-opaque: #424242;
+  --fill: rgba(255, 255, 255, 0.1);
+  --fill2: rgba(255, 255, 255, 0.08);
+  --fill3: rgba(255, 255, 255, 0.05);
+  --fill4: rgba(255, 255, 255, 0.03);
+  --tint: #0a84ff;
+  --selected: #0059d1;
+  --push: rgba(255, 255, 255, 0.14);
+  --push-edge: rgba(255, 255, 255, 0.12);
+  --hover: rgba(255, 255, 255, 0.09);
+  --sidebar: rgba(48, 48, 54, 0.7);
+  --menu: rgba(44, 44, 48, 0.86);
+}
+/* iPad pointer: a soft highlight under the pointer, as UIKit's .hoverEffect. */
+[data-idiom="touch"] {
+  --hover: rgba(120, 120, 128, 0.12);
+}
+
+/* Keyboard focus: always visible. */
+[data-theme] :focus-visible {
+  outline: 0.18em solid var(--tint);
+  outline-offset: 0.12em;
+}
+
+/* Instant mode (screenshots, tests): no motion. */
+[data-instant] * {
+  transition: none !important;
+  animation-duration: 0s !important;
+}
+[data-instant] .spin {
+  animation: none !important;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
