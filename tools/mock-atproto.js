@@ -34,8 +34,6 @@ export const POST_KEY = "3kpostaaaaaaa";
 export const DOCUMENT_KEY = "3kdocumentaaa";
 /** A long-form document that was never shared as a Bluesky post: nothing to act on. */
 export const UNSHARED_DOCUMENT_KEY = "3kunsharedaaa";
-export const DOMAIN_DOCUMENT_KEY = "3kbydomainaaa";
-const DOMAIN_PUBLICATION_KEY = "3kbydomainpub";
 export const PUBLICATION_KEY = "3kpublication";
 
 export const ALICE = ACCOUNTS["alice.test"].did;
@@ -65,24 +63,6 @@ function records(origin) {
       title: "Hello, atproto",
       publishedAt: "2026-11-17T09:00:00.000Z",
       textContent: "A long post about publishing to the open social web.",
-      bskyPostRef: {
-        uri: `at://${alice}/app.bsky.feed.post/${POST_KEY}`,
-        cid: POSTS[`at://${alice}/app.bsky.feed.post/${POST_KEY}`].cid,
-      },
-    },
-    // For /site/post-by-domain/ on the other host name (`pds.`), so another origin than the page's, where
-    // it can't be read: it is found by its address alone, through this second publication.
-    [`${alice}/site.standard.publication/${DOMAIN_PUBLICATION_KEY}`]: {
-      $type: "site.standard.publication",
-      url: pdsOrigin(origin),
-      name: "Mock blog",
-    },
-    [`${alice}/site.standard.document/${DOMAIN_DOCUMENT_KEY}`]: {
-      $type: "site.standard.document",
-      site: `at://${alice}/site.standard.publication/${DOMAIN_PUBLICATION_KEY}`,
-      path: "/site/post-by-domain/",
-      title: "Found by its address",
-      publishedAt: "2026-11-19T09:00:00.000Z",
       bskyPostRef: {
         uri: `at://${alice}/app.bsky.feed.post/${POST_KEY}`,
         cid: POSTS[`at://${alice}/app.bsky.feed.post/${POST_KEY}`].cid,
@@ -307,9 +287,7 @@ export async function atproto(req, res, url, { send, origin, readBody, readBytes
   if (req.method !== "GET") return false;
 
   if (path === "/xrpc/com.atproto.identity.resolveHandle") {
-    // The domain above the end-to-end run's host is Alice's too, as a publisher's own domain is.
-    const handle = url.searchParams.get("handle");
-    const found = byActor(handle === "feditap-e2e.dev" ? "alice.test" : handle);
+    const found = byActor(url.searchParams.get("handle"));
     return (
       send(
         res,
@@ -392,14 +370,6 @@ export async function atproto(req, res, url, { send, origin, readBody, readBytes
         };
       });
     return send(res, 200, { posts }) ?? true;
-  }
-
-  if (path === "/xrpc/com.atproto.repo.listRecords") {
-    const prefix = `${url.searchParams.get("repo")}/${url.searchParams.get("collection")}/`;
-    const list = Object.entries(records(origin))
-      .filter(([key]) => key.startsWith(prefix))
-      .map(([key, value]) => ({ uri: `at://${key}`, value }));
-    return send(res, 200, { records: list }) ?? true;
   }
 
   if (path === "/xrpc/com.atproto.repo.getRecord") {
