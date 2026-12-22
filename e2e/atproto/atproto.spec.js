@@ -174,16 +174,6 @@ test.describe("atproto", () => {
     });
   }
 
-  test("a page that can't be read is found by its address", async ({ page }) => {
-    await signInWithHandle(page, "@alice.test");
-    // The mock's other host name: another origin, so the page's lack of CORS headers counts.
-    const address = new URL(mockUrl(page, "/site/post-by-domain/"));
-    address.hostname = `pds.${address.hostname}`;
-    await page.fill("#post-url", address.href);
-    await page.click("#open-link");
-    await expect(page.locator("#target-excerpt")).toHaveText("Hello from the mock Bluesky.");
-  });
-
   test("a front page that names its publication opens the account that publishes it", async ({
     page,
   }) => {

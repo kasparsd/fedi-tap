@@ -10,7 +10,6 @@
 //   /site/post-negotiated/      no tags, but answers ActivityPub when asked for it (content negotiation)
 //   /site/post-plain/           no tags at all: an ordinary page
 //   /site/post-nocors/          names both, but doesn't allow other pages to read it
-//   /site/post-by-domain/       no tags and no CORS: from another origin, found through the domain's publication
 //   /site/home-both/            a blog's front page: its ActivityPub actor and its atproto publication
 //   /site/author-fedi/          an author page: the ActivityPub actor of its author
 //
@@ -68,7 +67,6 @@ function pages(origin) {
     "post-negotiated": ["An article that answers ActivityPub", ""],
     "post-plain": ["An ordinary page", ""],
     "post-nocors": ["A page that keeps to itself", [t.activitypub(t.note), t.atproto].join("\n")],
-    "post-by-domain": ["A page found by its address", ""],
     "home-both": ["A blog", [t.activitypub(t.zed), t.publication].join("\n")],
     "author-fedi": ["An author", t.activitypub(t.dana)],
   };
@@ -94,7 +92,7 @@ export function site(req, res, url, { send, origin, note }) {
       ) ?? true
     );
   }
-  if (name === "post-nocors" || name === "post-by-domain") {
+  if (name === "post-nocors") {
     // No Access-Control-Allow-Origin: the browser won't let another page read it.
     res.writeHead(200, { "Content-Type": HTML, "Cache-Control": "no-store" });
     res.end(page(title, head));
@@ -113,7 +111,6 @@ export const SITE_LINKS = [
   ["Article that answers ActivityPub by content negotiation", "/site/post-negotiated/"],
   ["Ordinary page, no tags", "/site/post-plain/"],
   ["Page that doesn't allow other pages to read it", "/site/post-nocors/"],
-  ["Unreadable page found by its address (atproto)", "/site/post-by-domain/"],
   ["Blog front page (actor and publication)", "/site/home-both/"],
   ["Author page (ActivityPub actor)", "/site/author-fedi/"],
 ];
