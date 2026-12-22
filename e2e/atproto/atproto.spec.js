@@ -8,6 +8,7 @@ import {
   openLink,
   problem,
   resetMock,
+  SIGNED_IN_LINK,
 } from "../helpers.js";
 
 // Bluesky and its WordPress plugin, against the mock server's PDS (tools/mock-atproto.js, reached by the
@@ -17,7 +18,7 @@ const records = (page) =>
   page.evaluate(() => fetch("/_dev/atproto-records").then((response) => response.json()));
 
 /** Signs in with a handle through the mock's authorization page. */
-async function signInWithHandle(page, handle, { from = "/", ready = "#post-url" } = {}) {
+async function signInWithHandle(page, handle, { from = "/", ready = SIGNED_IN_LINK } = {}) {
   await page.goto(from);
   await page.fill("#account-input", handle);
   await Promise.all([page.waitForURL(/oauth\/atproto-authorize/), page.click("#continue")]);
