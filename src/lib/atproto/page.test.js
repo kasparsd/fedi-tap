@@ -31,6 +31,16 @@ describe("headTags and pageRecords", () => {
     });
   });
 
+  it("takes a tag's record only when it is of the kind looked for", () => {
+    const publication = `at://${did}/site.standard.publication/3kpublication`;
+    const leaflet = `<meta name="at:canonical" content="${document}">
+<meta name="at:alternate" content="${publication}">`;
+    expect(pageRecords(headTags(leaflet))).toMatchObject({ alternate: undefined, document });
+    expect(
+      pageRecords(headTags(`<meta name="at:canonical" content="${publication}">`)),
+    ).toMatchObject({ document: undefined });
+  });
+
   it("ignores addresses that aren't records, and pages that name none", () => {
     const none = { alternate: undefined, document: undefined, publication: undefined };
     expect(
@@ -96,6 +106,12 @@ describe("previewPage", () => {
     expect(fetcher.mock.calls.map(([url]) => new URL(url).hostname)).toContain("pds.example");
   });
 
+  it("follows the document when `at:alternate` names the publication", async () => {
+    serve({ page: head.replace(post, `at://${did}/site.standard.publication/3kpublication`) });
+    const target = await previewPage("https://blog.example/hello/");
+    expect(target.id).toBe(post);
+  });
+
   it("says so when the page is published to atproto but not shared as a post", async () => {
     serve({ page: head.replace(/<meta name="at:alternate".*>\n/u, "") });
     vi.stubGlobal(
@@ -132,5 +148,85 @@ describe("previewPage", () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("blocked")));
     expect(await previewPage("https://blog.example/")).toBeNull();
     expect(await previewPage("http://blog.example/")).toBeNull();
+  });
+});
+
+describe("previewPage of a page that can't be read", () => {
+  const publication = `at://${did}/site.standard.publication/3kpublication`;
+
+  /** The page is blocked; `example.com` is the publisher's handle, and `documents` what it published. */
+  function blocked(documents, url = "https://blog.example.com") {
+    const fetcher = vi.fn(async (input) => {
+      const at = new URL(input instanceof URL ? input.href : input);
+      const param = (name) => at.searchParams.get(name);
+      if (at.hostname === "blog.example.com") throw new TypeError("blocked");
+      if (at.pathname.endsWith("resolveHandle")) {
+        return param("handle") === "example.com"
+          ? Response.json({ did })
+          : new Response("{}", { status: 400 });
+      }
+      if (at.pathname === `/${did}`) {
+        return Response.json({
+          service: [
+            {
+              id: "#atproto_pds",
+              type: "AtprotoPersonalDataServer",
+              serviceEndpoint: "https://pds.example",
+            },
+          ],
+        });
+      }
+      if (at.pathname.endsWith("listRecords")) {
+        if (param("collection") === "site.standard.publication") {
+          return Response.json({ records: [{ uri: publication, value: { url } }] });
+        }
+        // Two pages, so that the document wanted is found on the second.
+        return Response.json(
+          param("cursor") ? { records: documents } : { records: [], cursor: "next" },
+        );
+      }
+      if (at.pathname.endsWith("getProfile")) return Response.json({ did, handle: "example.com" });
+      if (at.pathname.endsWith("getPosts")) {
+        return Response.json({
+          posts: [{ uri: post, cid: "bafy", author: { did, handle: "example.com" }, record: {} }],
+        });
+      }
+      return new Response("{}", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    return fetcher;
+  }
+
+  const published = (value) => [
+    { uri: document, value: { site: publication, bskyPostRef: { uri: post }, ...value } },
+  ];
+
+  it("finds its document through the publication of a domain above it", async () => {
+    blocked(published({ path: "/hello" }));
+    expect(await previewPage("https://blog.example.com/hello/?utm_source=x")).toMatchObject({
+      id: post,
+      link: "https://blog.example.com/hello/?utm_source=x",
+    });
+  });
+
+  it("reads the path below a publication that isn't at the site's root", async () => {
+    blocked(published({ path: "hello" }), "https://blog.example.com/notes/");
+    expect((await previewPage("https://blog.example.com/notes/hello")).id).toBe(post);
+  });
+
+  it("returns null when no publication names the site, or no document the path", async () => {
+    blocked(published({ path: "/hello" }), "https://other.example.com");
+    expect(await previewPage("https://blog.example.com/hello")).toBeNull();
+    blocked(published({ path: "/other" }));
+    expect(await previewPage("https://blog.example.com/hello")).toBeNull();
+    blocked(published({ path: "/hello", site: `${publication}other` }));
+    expect(await previewPage("https://blog.example.com/hello")).toBeNull();
+  });
+
+  it("says so when the document was not shared as a post", async () => {
+    blocked(published({ path: "/hello", bskyPostRef: undefined }));
+    await expect(previewPage("https://blog.example.com/hello")).rejects.toMatchObject({
+      title: "No Bluesky post to act on",
+    });
   });
 });
