@@ -112,18 +112,34 @@ describe("previewPage", () => {
     expect(target.id).toBe(post);
   });
 
-  it("says so when the page is published to atproto but not shared as a post", async () => {
-    serve({ page: head.replace(/<meta name="at:alternate".*>\n/u, "") });
+  /** A page that names only a document, whose record names no Bluesky post. */
+  function unshared(profile) {
+    const page = head.replace(/<meta name="at:alternate".*>\n/u, "");
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (input) =>
-        new URL(input).hostname === "blog.example"
-          ? new Response(head.replace(/<meta name="at:alternate".*>\n/u, ""), {
-              headers: { "Content-Type": "text/html" },
-            })
-          : new Response("{}", { status: 404 }),
-      ),
+      vi.fn(async (input) => {
+        const url = new URL(input);
+        if (url.hostname === "blog.example") {
+          return new Response(page, { headers: { "Content-Type": "text/html" } });
+        }
+        if (url.pathname.endsWith("getProfile") && profile) return Response.json(profile);
+        return new Response("{}", { status: 404 });
+      }),
     );
+  }
+
+  it("opens the author, with a notice, when the document has no Bluesky post", async () => {
+    unshared({ did, handle: "alice.test" });
+    expect(await previewPage("https://blog.example/hello/")).toMatchObject({
+      id: did,
+      isActor: true,
+      link: "https://blog.example/hello/",
+      notice: expect.stringContaining("No Bluesky post was found"),
+    });
+  });
+
+  it("says so when that author has no Bluesky profile either", async () => {
+    unshared(null);
     await expect(previewPage("https://blog.example/hello/")).rejects.toMatchObject({
       title: "No Bluesky post to act on",
     });

@@ -51,6 +51,26 @@ async function serverOf(did) {
   return httpsUrl(service?.serviceEndpoint);
 }
 
+/**
+ * The author of a document that names no Bluesky post, as a target with a `notice` saying why the page
+ * itself can't be acted on. Throws when the author has no Bluesky profile.
+ */
+async function authorOf(document, link) {
+  const [, repo] = AT_URI.exec(document);
+  const author = await previewAtLink(`at://${repo}`).catch(() => {
+    throw new Problem(
+      "No Bluesky post to act on",
+      "This page is published to atproto, but not shared as a Bluesky post.",
+    );
+  });
+  return {
+    ...author,
+    link,
+    notice:
+      "No Bluesky post was found for this page, so this is its author. You can follow them, but not like or reply to the page.",
+  };
+}
+
 /** A record, read from its author's own server. */
 async function recordOf(address) {
   const [, repo, collection, rkey] = AT_URI.exec(address);
@@ -104,7 +124,8 @@ async function blockedRecords(page) {
 
 /**
  * Reads a web page that names its atproto record and opens what it names, as a target whose `link` is the
- * page itself: the Bluesky post of an article (`at:alternate`, or the document's `bskyPostRef`), or, for a
+ * page itself: the Bluesky post of an article (`at:alternate`, or the document's `bskyPostRef`), its author
+ * when it has none, or, for a
  * front page that names only its publication, the account that publishes it. Returns null when the page
  * names nothing. A page the browser may not read is asked about through Bluesky's card service.
  */
@@ -117,12 +138,7 @@ export async function previewPage(href) {
   const post =
     alternate ?? (document ? await companionOf(document).catch(() => undefined) : undefined);
   if (post) return { ...(await previewAtLink(post)), link: read.page.href };
-  if (document) {
-    throw new Problem(
-      "No Bluesky post to act on",
-      "This page is published to atproto, but not shared as a Bluesky post.",
-    );
-  }
+  if (document) return authorOf(document, read.page.href);
   const account = /^at:\/\/(did:[a-z0-9:]+)\//u.exec(publication ?? "");
   return account ? { ...(await previewAtLink(`at://${account[1]}`)), link: read.page.href } : null;
 }

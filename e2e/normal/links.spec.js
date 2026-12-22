@@ -17,10 +17,11 @@ const previews = [
   ["post-document-only", "#target-excerpt", BLUESKY],
   ["author-fedi", "#target-name", "Dana Writer"],
   ["home-both", "#target-name", "Zed Remote"],
+  ["post-unshared", "#target-notice", "No Bluesky post was found"],
 ];
 
 /** Pages that open as nothing: a plain card keeps the link. */
-const plain = ["post-plain", "post-nocors", "post-unshared"];
+const plain = ["post-plain", "post-nocors"];
 
 test.describe("a web page before sign-in", () => {
   for (const [name, selector, text] of previews) {

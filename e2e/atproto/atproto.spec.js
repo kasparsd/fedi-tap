@@ -193,7 +193,15 @@ test.describe("atproto", () => {
     await expect(action(page, "Follow")).toBeVisible();
   });
 
-  for (const name of ["post-unshared", "post-fedi", "post-plain"]) {
+  test("a document never shared on Bluesky opens its author, saying why", async ({ page }) => {
+    await signInWithHandle(page, "@bob.test");
+    await openLink(page, "/site/post-unshared/");
+    await expect(page.locator("#target-notice")).toContainText("No Bluesky post was found");
+    await expect(page.locator("#target-name")).toHaveText("Alice");
+    await expect(action(page, "Follow")).toBeEnabled();
+  });
+
+  for (const name of ["post-fedi", "post-plain"]) {
     test(`${name} has no Bluesky post to open`, async ({ page }) => {
       await signInWithHandle(page, "@alice.test");
       await page.fill("#post-url", mockUrl(page, `/site/${name}/`));
