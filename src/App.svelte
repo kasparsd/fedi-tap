@@ -53,6 +53,7 @@
     {#if app.preview}
       <section id="preview">
         <h2 class="sr">Shared link</h2>
+        {#if app.preview.notice}<p id="target-notice" class="notice" role="status">{app.preview.notice}</p>{/if}
         <div class="card"><TargetCard object={app.preview} preview /></div>
         <PreviewActions object={app.preview} />
       </section>
@@ -92,6 +93,7 @@
           aria-busy={app.opening ? "true" : undefined}
           data-loading={(app.opening && app.showProgress) || app.stale ? "" : undefined}
         >
+          {#if app.resolved.notice}<p id="target-notice" class="notice" role="status">{app.resolved.notice}</p>{/if}
           <div class="card">
             <TargetCard object={app.resolved} />
           </div>

@@ -9,7 +9,6 @@
 
 {#if object}
   <article id="target-card" class="post">
-    {#if object.notice}<p id="target-notice" class="quiet" role="note">{object.notice}</p>{/if}
     <div class="byline">
       <div>
         {#if object.name}<strong id="target-name">{object.name}</strong>{/if}
