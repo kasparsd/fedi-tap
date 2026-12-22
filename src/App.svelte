@@ -50,6 +50,7 @@
       Like, repost, reply, bookmark, follow and post on the Fediverse and Bluesky using the default
       <span class="symbol"><ShareIcon /> Share</span> card of your device.
     </p>
+    <LookupForm />
     {#if app.preview}
       <section id="preview">
         <h2 class="sr">Shared link</h2>
@@ -57,7 +58,7 @@
         <div class="card"><TargetCard object={app.preview} preview /></div>
         <PreviewActions object={app.preview} />
       </section>
-    {:else if app.targetValue}
+    {:else if app.targetValue && app.targetValue === app.previewFor}
       <section id="pending-card">
         <h2>Shared link</h2>
         <p id="pending-link" class="quiet">{app.targetValue}</p>
