@@ -123,6 +123,8 @@ class AppState {
 
   // The link field and the sign-in field.
   targetValue = $state.raw("");
+  // Signed out: the link a preview was asked for, which keeps the plain card when there is none.
+  previewFor = $state.raw("");
   targetInvalid = $state.raw(false);
   targetDescribedBy = $state.raw(null);
   accountValue = $state.raw("");
@@ -710,6 +712,8 @@ export function onTargetInput(value) {
   app.targetValue = value;
   app.targetInvalid = false;
   app.targetDescribedBy = null;
+  // A preview belongs to the link it was read from. (With an account, what is open stays on screen.)
+  app.preview = null;
   clearMessages("lookup");
   dropTargetParam();
 }
@@ -829,8 +833,8 @@ async function openAsAccounts(href, signal) {
 
 /** `keepNotice` leaves the actions' status line. */
 export async function findTarget({ keepNotice = false } = {}) {
-  if (app.busy || !app.accounts.length) return;
-  if (!app.usable.length) {
+  if (app.busy) return;
+  if (app.accounts.length && !app.usable.length) {
     focusFirst(document.querySelector("[data-reauth] [data-action=reconnect]"));
     return;
   }
@@ -860,6 +864,9 @@ export async function findTarget({ keepNotice = false } = {}) {
     return;
   }
   if (target) setTarget(target);
+  // Signed out, a link only previews.
+  const signedOut = !app.accounts.length;
+  if (signedOut) app.preview = null;
   const found = await runTask(
     "lookup",
     "",
@@ -870,7 +877,7 @@ export async function findTarget({ keepNotice = false } = {}) {
         target = profile;
         setTarget(target);
       }
-      await openAsAccounts(target.href, signal);
+      await (signedOut ? loadPreview(target.href) : openAsAccounts(target.href, signal));
     },
     {
       key: "open",
@@ -898,10 +905,11 @@ export async function findTarget({ keepNotice = false } = {}) {
 
 // Paste sits inside the link field: it reads the clipboard, fills the field and opens the link at once.
 export async function pasteLink() {
-  if (app.busy || !app.usable.length) return;
+  const stuck = () => app.busy || (app.accounts.length && !app.usable.length);
+  if (stuck()) return;
   const previous = app.targetValue;
   const copied = await readClipboard();
-  if (app.busy || !app.usable.length || app.targetValue !== previous) return;
+  if (stuck() || app.targetValue !== previous) return;
   const target = httpsUrl(copied ?? "")?.href ?? (parseHandle(copied ?? "") ? copied.trim() : null);
   if (!target) {
     if (copied) fail("lookup", "No link copied.", "Copy a post or profile link first.");
@@ -917,7 +925,7 @@ export async function pasteLink() {
 // A whole link pasted into the field replaces what is there and opens at once, as the Paste button
 // does. Anything else pastes as usual, so part of an address can still be edited.
 export function onTargetPaste(event) {
-  if (app.busy || !app.usable.length) return;
+  if (app.busy || (app.accounts.length && !app.usable.length)) return;
   const text = event.clipboardData?.getData("text").trim() ?? "";
   const target = /\s/u.test(text)
     ? null
@@ -1992,13 +2000,15 @@ function onStorage(event) {
  * blocks this page, or a link that isn't Fediverse data, leaves the plain "Shared link" card.
  */
 async function loadPreview(value) {
+  app.previewFor = value;
   const target = httpsUrl(value);
   if (!target) return;
+  const current = () => !app.accounts.length && app.targetValue === value;
   try {
     const object = await previewLink(target.href);
-    if (!app.accounts.length && app.targetValue === value) app.preview = object;
+    if (current()) app.preview = object;
   } catch {
-    app.preview = null;
+    if (current()) app.preview = null;
   }
 }
 

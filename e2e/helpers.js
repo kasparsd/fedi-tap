@@ -16,11 +16,14 @@ export const profileLink = (page, user) => `${new URL(page.url()).origin}/users/
 /** Any post or profile on the mock server, as a link. */
 export const mockUrl = (page, path) => `${new URL(page.url()).origin}${path}`;
 
+/** The link field once an account is connected: signed out, the page has one too. */
+export const SIGNED_IN_LINK = 'main:not([data-view="signed-out"]) #post-url';
+
 /**
  * Signs in as a mock user with a profile link, through the mock's authorize page, and waits for
  * the page to come back. `from` is the first address (a shared link, for example).
  */
-export async function signIn(page, user, { from = "/", ready = "#post-url" } = {}) {
+export async function signIn(page, user, { from = "/", ready = SIGNED_IN_LINK } = {}) {
   await page.goto(from);
   const origin = new URL(page.url()).origin;
   await page.fill("#account-input", `${origin}/users/${user}`);

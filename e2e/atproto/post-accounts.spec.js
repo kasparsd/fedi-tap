@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addAccount, openLink, resetMock } from "../helpers.js";
+import { addAccount, openLink, resetMock, SIGNED_IN_LINK } from "../helpers.js";
 
 // The Post tab with a Bluesky and a Fediverse account: a box each, the same words by default, and
 // handles that belong to the other network written differently.
@@ -13,7 +13,7 @@ test.describe("post to several accounts", () => {
     await page.fill("#account-input", "@alice.test");
     await Promise.all([page.waitForURL(/oauth\/atproto-authorize/), page.click("#continue")]);
     await page.click("button[value=approve]");
-    await page.waitForSelector("#post-url", { timeout: 30000 });
+    await page.waitForSelector(SIGNED_IN_LINK, { timeout: 30000 });
     await addAccount(page, "alice");
     await page.getByRole("tab", { name: "Post" }).click();
   });
@@ -227,7 +227,7 @@ test("removing a Bluesky account ends its session in this browser", async ({ pag
   await page.fill("#account-input", "@alice.test");
   await Promise.all([page.waitForURL(/oauth\/atproto-authorize/), page.click("#continue")]);
   await page.click("button[value=approve]");
-  await page.waitForSelector("#post-url", { timeout: 30000 });
+  await page.waitForSelector(SIGNED_IN_LINK, { timeout: 30000 });
   const sessions = () =>
     page.evaluate(
       () =>

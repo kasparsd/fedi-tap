@@ -8,6 +8,7 @@ import {
   openLink,
   problem,
   resetMock,
+  SIGNED_IN_LINK,
 } from "../helpers.js";
 
 // Bluesky and its WordPress plugin, against the mock server's PDS (tools/mock-atproto.js, reached by the
@@ -17,7 +18,7 @@ const records = (page) =>
   page.evaluate(() => fetch("/_dev/atproto-records").then((response) => response.json()));
 
 /** Signs in with a handle through the mock's authorization page. */
-async function signInWithHandle(page, handle, { from = "/", ready = "#post-url" } = {}) {
+async function signInWithHandle(page, handle, { from = "/", ready = SIGNED_IN_LINK } = {}) {
   await page.goto(from);
   await page.fill("#account-input", handle);
   await Promise.all([page.waitForURL(/oauth\/atproto-authorize/), page.click("#continue")]);
@@ -193,7 +194,15 @@ test.describe("atproto", () => {
     await expect(action(page, "Follow")).toBeVisible();
   });
 
-  for (const name of ["post-unshared", "post-fedi", "post-plain"]) {
+  test("a document never shared on Bluesky opens its author, saying why", async ({ page }) => {
+    await signInWithHandle(page, "@bob.test");
+    await openLink(page, "/site/post-unshared/");
+    await expect(page.locator("#target-notice")).toContainText("No Bluesky post was found");
+    await expect(page.locator("#target-name")).toHaveText("Alice");
+    await expect(action(page, "Follow")).toBeEnabled();
+  });
+
+  for (const name of ["post-fedi", "post-plain"]) {
     test(`${name} has no Bluesky post to open`, async ({ page }) => {
       await signInWithHandle(page, "@alice.test");
       await page.fill("#post-url", mockUrl(page, `/site/${name}/`));

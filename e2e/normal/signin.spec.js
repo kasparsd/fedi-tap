@@ -231,3 +231,16 @@ test("both setup options show on every device, closed", async ({ page }) => {
   await page.locator("#shortcut-android summary").click();
   await expect(page.locator("#shortcut-android")).toContainText("Add to Home screen");
 });
+
+test("signed out, the link field stays and previews what is typed into it", async ({ page }) => {
+  await page.goto("/");
+  await expectView(page, "signed-out");
+  await page.fill("#post-url", mockUrl(page, "/notes/1"));
+  await page.click("#open-link");
+  await expect(page.locator("#preview #target-excerpt")).not.toBeEmpty();
+  await expect(page.locator("#post-url")).toHaveValue(/\/notes\/1$/);
+  // Editing the link drops the preview that was for the old one.
+  await page.fill("#post-url", mockUrl(page, "/notes/2"));
+  await expect(page.locator("#preview")).toHaveCount(0);
+  await expect(page.locator("#pending-card")).toHaveCount(0);
+});
