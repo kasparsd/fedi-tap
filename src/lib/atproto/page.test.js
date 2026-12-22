@@ -150,3 +150,71 @@ describe("previewPage", () => {
     expect(await previewPage("http://blog.example/")).toBeNull();
   });
 });
+
+describe("previewPage of a page the browser may not read", () => {
+  const publication = `at://${did}/site.standard.publication/3kpublication`;
+  const address = "https://blocked.example/hello/?utm_source=x";
+
+  function blocked(card, url = "https://blocked.example") {
+    const fetcher = vi.fn(async (input) => {
+      const at = new URL(input instanceof URL ? input.href : input);
+      if (at.hostname === "blocked.example") throw new TypeError("blocked");
+      if (at.hostname === "cardyb.bsky.app") return Response.json(card);
+      if (at.pathname === `/${did}`) {
+        return Response.json({
+          service: [
+            {
+              id: "#atproto_pds",
+              type: "AtprotoPersonalDataServer",
+              serviceEndpoint: "https://pds.example",
+            },
+          ],
+        });
+      }
+      if (at.hostname === "pds.example") {
+        return Response.json({
+          value:
+            at.searchParams.get("collection") === "site.standard.publication"
+              ? { url }
+              : { site: publication, path: "/hello", bskyPostRef: { uri: post } },
+        });
+      }
+      if (at.pathname.endsWith("getProfile")) return Response.json({ did, handle: "alice.test" });
+      return Response.json({
+        posts: [{ uri: post, cid: "bafy", author: { did, handle: "alice.test" }, record: {} }],
+      });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    return fetcher;
+  }
+
+  it("opens the post of the document the card service names", async () => {
+    const fetcher = blocked({ associated_refs: [{ uri: document }, { uri: publication }] });
+    expect(await previewPage(address)).toMatchObject({ id: post, link: address });
+    const asked = fetcher.mock.calls.map(([url]) => new URL(url));
+    expect(asked.find((url) => url.hostname === "cardyb.bsky.app").searchParams.get("url")).toBe(
+      address,
+    );
+  });
+
+  it("opens the post the card service found in the head", async () => {
+    blocked({ at_tags: [{ name: "at:alternate", uri: post }] });
+    expect((await previewPage(address)).id).toBe(post);
+  });
+
+  it("ignores a document published somewhere else", async () => {
+    blocked({ associated_refs: [{ uri: document }] }, "https://other.example");
+    expect(await previewPage(address)).toBeNull();
+  });
+
+  it("returns null when the card service finds nothing", async () => {
+    blocked({ error: "Unable to generate link card" });
+    expect(await previewPage(address)).toBeNull();
+  });
+
+  it("doesn't ask about a page that could be read", async () => {
+    const fetcher = serve({ page: "<head></head>" });
+    await previewPage("https://blog.example/");
+    expect(fetcher.mock.calls).toHaveLength(1);
+  });
+});

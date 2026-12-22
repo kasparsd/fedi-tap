@@ -11,5 +11,8 @@ export const CLIENT_HOSTS = new Set((env.VITE_ATPROTO_CLIENT_HOSTS || "bsky.app"
 /** The directory that resolves `did:plc` identifiers to their documents (and so to their server). */
 export const PLC_DIRECTORY = env.VITE_ATPROTO_PLC || "https://plc.directory/";
 
+/** Bluesky's link card service, asked about a page the browser may not read (`card.js`). */
+export const CARDYB = env.VITE_ATPROTO_CARDYB || "https://cardyb.bsky.app";
+
 /** What Bluesky takes in a post: 300 graphemes, four images of up to a million bytes each. */
 export const LIMITS = { characters: 300, images: 4, imageBytes: 1000000 };

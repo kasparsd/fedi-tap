@@ -3,6 +3,7 @@
 //
 //   - the public AppView (`/xrpc/app.bsky.actor.getProfile`, `app.bsky.feed.getPosts`), CORS open;
 //   - a PDS record read (`/xrpc/com.atproto.repo.getRecord`), for the long-form records below;
+//   - Bluesky's link card service (`/v1/extract`), for a page the browser may not read;
 //   - the well-known addresses of a WordPress site running the Automattic ATmosphere plugin (the publication's
 //     `at://` address and the site's DID); the pages themselves, with their head tags, are in tools/mock-site.js.
 //
@@ -34,6 +35,9 @@ export const POST_KEY = "3kpostaaaaaaa";
 export const DOCUMENT_KEY = "3kdocumentaaa";
 /** A long-form document that was never shared as a Bluesky post: nothing to act on. */
 export const UNSHARED_DOCUMENT_KEY = "3kunsharedaaa";
+// For /site/post-blocked/ on the other host name (`pds.`), so another origin than the page's.
+export const BLOCKED_DOCUMENT_KEY = "3kblockedaaaa";
+const BLOCKED_PUBLICATION_KEY = "3kblockedpubl";
 export const PUBLICATION_KEY = "3kpublication";
 
 export const ALICE = ACCOUNTS["alice.test"].did;
@@ -63,6 +67,22 @@ function records(origin) {
       title: "Hello, atproto",
       publishedAt: "2026-11-17T09:00:00.000Z",
       textContent: "A long post about publishing to the open social web.",
+      bskyPostRef: {
+        uri: `at://${alice}/app.bsky.feed.post/${POST_KEY}`,
+        cid: POSTS[`at://${alice}/app.bsky.feed.post/${POST_KEY}`].cid,
+      },
+    },
+    [`${alice}/site.standard.publication/${BLOCKED_PUBLICATION_KEY}`]: {
+      $type: "site.standard.publication",
+      url: pdsOrigin(origin),
+      name: "Mock blog",
+    },
+    [`${alice}/site.standard.document/${BLOCKED_DOCUMENT_KEY}`]: {
+      $type: "site.standard.document",
+      site: `at://${alice}/site.standard.publication/${BLOCKED_PUBLICATION_KEY}`,
+      path: "/site/post-blocked/",
+      title: "Can't be read from the page",
+      publishedAt: "2026-11-19T09:00:00.000Z",
       bskyPostRef: {
         uri: `at://${alice}/app.bsky.feed.post/${POST_KEY}`,
         cid: POSTS[`at://${alice}/app.bsky.feed.post/${POST_KEY}`].cid,
@@ -370,6 +390,16 @@ export async function atproto(req, res, url, { send, origin, readBody, readBytes
         };
       });
     return send(res, 200, { posts }) ?? true;
+  }
+
+  // Bluesky's link card service: only the one page it is needed for is known.
+  if (path === "/v1/extract") {
+    const known = url.searchParams.get("url") === `${server}/site/post-blocked/`;
+    const uri = `at://${ALICE}/site.standard.document/${BLOCKED_DOCUMENT_KEY}`;
+    return (
+      send(res, 200, known ? { error: "", associated_refs: [{ uri }] } : { error: "Unknown" }) ??
+      true
+    );
   }
 
   if (path === "/xrpc/com.atproto.repo.getRecord") {

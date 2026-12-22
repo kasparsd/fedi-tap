@@ -71,6 +71,7 @@ export default defineConfig({
       // The page reads atproto from the mock server on its own origin, not from Bluesky.
       ...(host && { PUBLIC_HOST: host }),
       VITE_ATPROTO_APPVIEW: `https://${host ?? "localhost"}:${port}`,
+      VITE_ATPROTO_CARDYB: `https://${host ?? "localhost"}:${port}`,
       VITE_ATPROTO_PLC: `https://${host ?? "localhost"}:${port}/`,
       VITE_ATPROTO_CLIENT_HOSTS: host ?? "localhost",
     },
