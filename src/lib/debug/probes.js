@@ -100,9 +100,67 @@ export const failureLine = (error) =>
         .filter(Boolean)
         .join(" · ");
 
+// What each request is for, told from its address and `Accept`. The first that matches counts.
+const PURPOSES = [
+  [
+    /\/v1\/extract\?/u,
+    "Ask Bluesky’s card service what the page names, as the browser can’t read it",
+  ],
+  [/\/\.well-known\/webfinger/u, "Look up the handle with WebFinger"],
+  [/resolveHandle/u, "Find the account behind the handle"],
+  [/getRecord\?.*site\.standard\.document/u, "Read the page’s document record"],
+  [/getRecord\?.*site\.standard\.publication/u, "Read the site’s publication record"],
+  [/app\.bsky\.actor\.getProfile/u, "Read the Bluesky profile"],
+  [/app\.bsky\.feed\./u, "Read the Bluesky post"],
+  [/\/did\.json$|\/did:(?:plc|web):[^/]*$/u, "Find the server that holds the author’s records"],
+  [/\/api\/v2\/search\?/u, "Ask your server to find the link"],
+];
+
+export function purpose({ method, url, accept, auth, body }) {
+  const known = PURPOSES.find(([pattern]) => pattern.test(url));
+  if (known) return known[1];
+  if (auth && method === "POST") return "Ask your server to fetch the link";
+  if (auth) return "Ask your server";
+  if (/activity\+json|ld\+json/u.test(accept)) {
+    // An answer that is an actor is a profile, usually the author's.
+    return /"type": "(?:Person|Organization|Group|Service|Application)"/u.test(body ?? "")
+      ? "Read a profile over ActivityPub"
+      : "Ask the address for ActivityPub";
+  }
+  if (/text\/html/u.test(accept)) return "Read the web page, for what its head names";
+  return "Read the address";
+}
+
 /** What was asked, as it is shown. */
-export const requestText = ({ method, url, accept }) =>
-  `${method} ${url}${accept ? `\nAccept: ${accept}` : ""}`;
+export const requestText = ({ method, url, accept, auth, data }) =>
+  [
+    `${method} ${url}`,
+    accept && `Accept: ${accept}`,
+    auth && "Authorization: (hidden)",
+    data && `\n${data}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+const quoted = (text) => `'${text.replaceAll("'", `'\\''`)}'`;
+
+/**
+ * The request as a `curl` command, sent with this page's `Origin` so the answer shows whether a browser may
+ * read it. A token is never included: the command has a placeholder for it.
+ */
+export function curlCommand({ method, url, accept, contentType, auth, data }, origin) {
+  const headers = [
+    origin && `Origin: ${origin}`,
+    accept && `Accept: ${accept}`,
+    contentType && `Content-Type: ${contentType}`,
+    auth && "Authorization: Bearer YOUR_TOKEN",
+  ].filter(Boolean);
+  return [
+    `curl -sS -i${method === "GET" ? "" : ` -X ${method}`} ${quoted(url)}`,
+    ...headers.map((header) => `-H ${quoted(header)}`),
+    ...(data ? [`--data-raw ${quoted(data)}`] : []),
+  ].join(" \\\n  ");
+}
 
 /** What came back, as it is shown. */
 export const responseText = ({ status, type, body, failed }) =>
@@ -120,6 +178,8 @@ export const report = (href, results, date = new Date()) =>
         ...result.lines.map((line) => `- ${line}`),
         "",
         ...result.requests.flatMap((request) => [
+          "",
+          `**${purpose(request)}**`,
           "",
           "```",
           requestText(request),

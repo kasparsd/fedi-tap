@@ -19,6 +19,7 @@ test("records each request and its answer, and puts fetch back", async () => {
       method: "GET",
       url: "https://example.com/a",
       accept: "text/html",
+      auth: true,
       status: 404,
       type: "text/html",
       body: "",
@@ -43,4 +44,15 @@ test("shows JSON indented without tokens, and a web page as the tags of its head
       "text/html",
     ),
   ).toBe('<title>A</title>\n<meta name="at:me" content="x">');
+});
+
+test("keeps what a request sent, hiding what signs in", async () => {
+  vi.stubGlobal("fetch", async () => new Response(""));
+  const { requests } = await traced(() =>
+    fetch("https://example.com/token", {
+      method: "POST",
+      body: new URLSearchParams({ id: "x", refresh_token: "abc" }),
+    }),
+  );
+  expect(requests[0].data).toBe("id=x&refresh_token=%28hidden%29");
 });

@@ -28,9 +28,8 @@
   void start();
 
   const usable = $derived(app.view === "ready" || app.view === "loaded");
-  const traced = $derived(
-    app.looked === app.targetValue ? (httpsUrl(app.targetValue.trim())?.href ?? "") : "",
-  );
+  // The last link that finished loading, kept while the next one loads so nothing below it moves.
+  const traced = $derived(httpsUrl(app.looked.trim())?.href ?? "");
   const openingHost = $derived(httpsUrl(app.targetValue.trim())?.hostname ?? "");
   let aboutFooter = $state();
   const letters = $derived(initials(app.accounts.map((account) => account.handle)));

@@ -17,6 +17,9 @@ test("signed out, the discovery traces are closed until asked for", async ({ pag
   await expect(probe(page, "head-link")).toHaveAttribute("data-state", "found");
   await expect(probe(page, "atproto-page")).toHaveAttribute("data-state", "nothing");
   await expect(probe(page, "preview")).toHaveAttribute("data-state", "found");
+  await expect(
+    probe(page, "head-link").getByRole("button", { name: "Copy as curl" }).first(),
+  ).toBeVisible();
   await expect(probe(page, "head-link")).toContainText(`GET ${link}`);
   await expect(probe(page, "head-link").locator("pre").nth(1)).toContainText("200 text/html");
 });

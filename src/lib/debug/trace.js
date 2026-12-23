@@ -1,6 +1,6 @@
 // Records the requests a piece of code makes, so the debug page shows what discovery really did without
-// the discovery code knowing about it. Of a request, only the method, address and `Accept` are kept, never
-// a header that carries a token; of an answer, its status, type and a readable part of its body, with
+// the discovery code knowing about it. Of a request, the method, address, `Accept`, `Content-Type` and body
+// are kept, and of a token only that one was sent; of an answer, its status, type and a readable part of its body, with
 // anything named like a token or secret hidden. It listens to the page's one `fetch`, so recordings take turns.
 
 let last = Promise.resolve();
@@ -25,6 +25,25 @@ async function start(response) {
 }
 
 const hide = (key, value) => (/token|secret|password/iu.test(key) ? "(hidden)" : value);
+
+/** A request's body with anything that signs in hidden, or "" when there is none. */
+function sent(body) {
+  if (!body) return "";
+  const secret = /token|secret|password|code|verifier|assertion/iu;
+  if (body instanceof URLSearchParams) {
+    const shown = new URLSearchParams();
+    for (const [key, value] of body) shown.append(key, secret.test(key) ? "(hidden)" : value);
+    return String(shown);
+  }
+  if (typeof body !== "string") return "(not shown)";
+  try {
+    return JSON.stringify(JSON.parse(body), (key, value) =>
+      secret.test(key) ? "(hidden)" : value,
+    );
+  } catch {
+    return secret.test(body) ? "(not shown)" : body;
+  }
+}
 
 /** A body to read: JSON indented, a web page cut down to the tags of its head, anything else as it is. */
 export function readable(text, type) {
@@ -63,6 +82,12 @@ async function record(run) {
       accept: headers.get("Accept") ?? "",
     };
     requests.push(entry);
+    const contentType = headers.get("Content-Type");
+    if (contentType) entry.contentType = contentType;
+    if (headers.has("Authorization")) entry.auth = true;
+    // A `Request`'s own body is read from a copy, so the one that is sent stays whole.
+    const body = init?.body ?? (request?.body ? await request.clone().text() : null);
+    if (body) entry.data = sent(body);
     try {
       const response = await original(input, init);
       entry.status = response.status;

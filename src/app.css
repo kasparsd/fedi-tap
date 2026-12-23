@@ -1448,9 +1448,17 @@ section:empty {
   padding: var(--space-1);
   max-block-size: 12rem;
   overflow: auto;
-  border: var(--rule);
   border-radius: var(--radius);
+  background: var(--fill);
   font-size: var(--small);
   /* Lines stay whole and scroll sideways, so a block stays short. */
   white-space: pre;
+}
+.exchange h4 {
+  margin: var(--space-2) 0 0;
+  font-size: var(--small);
+}
+.exchange .copy-curl {
+  margin-block-start: var(--space-1);
+  font-size: var(--small);
 }

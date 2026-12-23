@@ -112,7 +112,7 @@ flowchart TD
 
 ## Discovery traces
 
-**Discovery traces**, under a link, runs each route above through the app's own code. It shows each result with its requests and responses: JSON indented, web pages cut to their head tags, long bodies trimmed. It works without an account. With accounts, it also asks each account's server.
+**Discovery traces**, under a link, runs each route above through the app's own code. It shows each result with its requests and responses: JSON indented, web pages cut to their head tags, long bodies trimmed. **Copy as curl** copies a request as a command with this page's `Origin`; a token is never included. It works without an account. With accounts, it also asks each account's server.
 
 Nothing is requested until you open it. Add `&debug` to the address to open it straight away.
 

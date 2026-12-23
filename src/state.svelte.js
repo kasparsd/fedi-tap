@@ -716,6 +716,7 @@ export function onTargetInput(value) {
   app.targetDescribedBy = null;
   // A preview belongs to the link it was read from. (With an account, what is open stays on screen.)
   app.preview = null;
+  if (!app.accounts.length) app.looked = "";
   clearMessages("lookup");
   dropTargetParam();
 }

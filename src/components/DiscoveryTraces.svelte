@@ -2,7 +2,7 @@
   // What discovery tries for the link on screen, route by route, under a disclosure. Nothing is asked
   // until it is opened (`?debug` on the address opens it); then each route runs again, with its requests.
   import { onDestroy } from "svelte";
-  import { failureLine, probes, report, requestText, responseText } from "../lib/debug/probes.js";
+  import { curlCommand, failureLine, probes, purpose, report, requestText, responseText } from "../lib/debug/probes.js";
   import { traced } from "../lib/debug/trace.js";
   import { app } from "../state.svelte.js";
 
@@ -38,6 +38,19 @@
     running = false;
   }
 
+  // The request whose command was just copied, to say so on its own button.
+  let copied = $state.raw(null);
+
+  async function copyCurl(request, id) {
+    try {
+      await navigator.clipboard.writeText(curlCommand(request, location.origin));
+      copied = request.url + id;
+      message = "Command copied.";
+    } catch {
+      message = "Couldn’t copy.";
+    }
+  }
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(report(href, results));
@@ -69,10 +82,14 @@
       {#if result.requests.length}
         {#each result.requests as request}
           <div class="exchange">
+            <h4>{purpose(request)}</h4>
             <p class="quiet">Request</p>
             <pre><code>{requestText(request)}</code></pre>
             <p class="quiet">Response</p>
             <pre><code>{responseText(request)}</code></pre>
+            <button type="button" class="copy-curl" onclick={() => copyCurl(request, result.id)}>
+              {copied === request.url + result.id ? "Copied" : "Copy as curl"}
+            </button>
           </div>
         {/each}
       {/if}
