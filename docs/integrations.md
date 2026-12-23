@@ -2,7 +2,7 @@
 
 Checked on 2026-12-23 against the live sites, with FediTap built from `main` at `a9f76a7`, **signed out**, in Chromium. Opening links with a connected account was not re-tested against live sites here. Sites change, so re-run the steps before reporting anything upstream.
 
-This is the canonical list of gaps, meant to be linked to. Every gap has a permanent id, such as [`#ghost-discovery-link`](#ghost-discovery-link). Never delete, rename or reuse one. When a gap is fixed, tick its box, add "Done" with the date and how it was checked, and update the summary. What a site should publish is in [how discovery should work](discovery.md).
+This is the canonical list of gaps, meant to be linked to. Every gap has a permanent id, such as [`#ghost-discovery-link`](#ghost-discovery-link). Never delete, rename or reuse one. When a gap is fixed, tick its box, add "Done" with the date and how it was checked, and update the summary. When a gap is reported upstream, add "Reported:" with a link to the issue at the end of its line. What a site should publish is in [how discovery should work](discovery.md).
 
 ## Summary
 
@@ -103,7 +103,7 @@ curl -sSI -X OPTIONS -H 'Origin: https://kasparsd.github.io' -H 'Access-Control-
 
 ### Gaps
 
-- [ ] <a id="microblog-id-redirect"></a>[`microblog-id-redirect`](#microblog-id-redirect) **An object's `id` redirects to another host.** Serve each object at its `id` without redirecting, or use the `www` address as the `id`. This is the likely reason for the WordPress failure: the plugin accepts a document only under its own `id` (inferred from its code, not traced on the server).
+- [ ] <a id="microblog-id-redirect"></a>[`microblog-id-redirect`](#microblog-id-redirect) **An object's `id` redirects to another host.** Serve each object at its `id` without redirecting, or use the `www` address as the `id`. This is the likely reason for the WordPress failure: the plugin accepts a document only under its own `id` (inferred from its code, not traced on the server). Reported: [microdotblog/issues#270](https://github.com/microdotblog/issues/issues/270).
 - [ ] <a id="microblog-discovery-link"></a>[`microblog-discovery-link`](#microblog-discovery-link) **Post pages name no ActivityPub object.** Add the `rel="alternate"` link.
 - [ ] <a id="microblog-preflight"></a>[`microblog-preflight`](#microblog-preflight) **`OPTIONS` preflights are refused.** Answer them with CORS headers.
 - [ ] <a id="microblog-document-link"></a>[`microblog-document-link`](#microblog-document-link) **Post pages name no `site.standard.document`.** Add the link.
