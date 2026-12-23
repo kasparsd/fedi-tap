@@ -330,22 +330,36 @@ function makeRow(id) {
       left: closest.offsetLeft + closest.offsetWidth / 2 - node.clientWidth / 2,
       behavior: smooth && !reduced.matches ? "smooth" : "instant",
     });
+    return closest;
+  };
+
+  // Of each form's three copies, screen readers get the one nearest the middle, which is the one on
+  // screen. The chosen form is the row's only tab stop; the arrow keys move between forms.
+  row.expose = () => {
+    const away = (each) => Math.abs(row.middle(each) - node.clientWidth / 2);
+    const shownCopy = new Map();
+    for (const each of node.children) {
+      const best = shownCopy.get(each.dataset.id);
+      if (!best || away(each) < away(best)) shownCopy.set(each.dataset.id, each);
+    }
+    for (const each of node.children) {
+      const exposed = shownCopy.get(each.dataset.id) === each;
+      each.tabIndex = exposed && each.dataset.id === row.chosen ? 0 : -1;
+      if (exposed) each.removeAttribute("aria-hidden");
+      else each.setAttribute("aria-hidden", "true");
+    }
   };
 
   row.fill = (ids, chosen) => {
     row.ids = ids;
     node.replaceChildren(
-      ...[0, 1, 2].flatMap((copy) =>
+      ...[0, 1, 2].flatMap(() =>
         ids.map((formId) => {
           const f = form(formId);
           const leaf = el("button", "", "form");
           leaf.type = "button";
           leaf.dataset.id = formId;
           leaf.setAttribute("aria-label", f.name);
-          if (copy !== 1) {
-            leaf.tabIndex = -1;
-            leaf.setAttribute("aria-hidden", "true");
-          }
           leaf.append(icon(f.icon), el("span", f.name));
           leaf.addEventListener("click", () => {
             if (row.dragged) return;
@@ -354,11 +368,6 @@ function makeRow(id) {
               left: leaf.offsetLeft + leaf.offsetWidth / 2 - node.clientWidth / 2,
               behavior: reduced.matches ? "instant" : "smooth",
             });
-          });
-          leaf.addEventListener("focus", () => {
-            if (!leaf.matches(":focus-visible")) return;
-            stop();
-            row.center(formId, false);
           });
           return leaf;
         }),
@@ -371,16 +380,26 @@ function makeRow(id) {
 
   // Once scrolling stops, move back to the middle copy without any visible jump.
   row.recentre = () => {
-    if (row.drag) return;
+    if (row.drag || moving) return;
     const lap = row.lap();
     const index = [...node.children].indexOf(row.nearest());
     if (index < row.ids.length) node.scrollLeft += lap;
     else if (index >= row.ids.length * 2) node.scrollLeft -= lap;
+    else return;
+    // The focus stays with the card that is now in the middle.
+    const focused = node.contains(document.activeElement);
+    follow();
+    if (focused) node.querySelector('[tabindex="0"]').focus({ preventScroll: true });
   };
 
+  const ends = "onscrollend" in window;
+  if (ends) node.addEventListener("scrollend", row.recentre);
   node.addEventListener("scroll", () => {
-    clearTimeout(row.settle);
-    row.settle = setTimeout(row.recentre, 120);
+    // Older browsers do not say when a scroll ends, so a short pause stands for it.
+    if (!ends) {
+      clearTimeout(row.settle);
+      row.settle = setTimeout(row.recentre, 120);
+    }
     follow();
   });
   // Touch and trackpad scrolling are the browser's own. These only stop the playing.
@@ -492,6 +511,17 @@ function remember() {
   }
 }
 
+// Tells screen readers the pair once it has stopped changing, but not while it changes by itself.
+let saying = 0;
+let loaded = false;
+function announce(pair) {
+  clearTimeout(saying);
+  if (!loaded || playing) return;
+  saying = setTimeout(() => {
+    $("status").textContent = pair;
+  }, 400);
+}
+
 // Marks the form in the middle of each row, and describes the pair when it changes.
 function follow() {
   for (const row of Object.values(rows)) {
@@ -499,6 +529,7 @@ function follow() {
     row.chosen = leaf.dataset.id;
     for (const each of row.node.children)
       each.setAttribute("aria-current", String(each.dataset.id === row.chosen));
+    row.expose();
   }
   // Which forms can be linked to depends on the source and the kind of thing.
   const ids = destinations(rows.from.chosen);
@@ -514,6 +545,9 @@ function follow() {
     shown = now;
     explain(form(rows.from.chosen), form(rows.to.chosen));
     remember();
+    announce(
+      `${THINGS[thing].name}: ${form(rows.from.chosen).name} to ${form(rows.to.chosen).name}`,
+    );
   }
 }
 
@@ -574,7 +608,9 @@ function explain(from, to) {
   // The guide has a section for some protocols: the destination's first, else the source's.
   const section = SECTIONS[to.id] ?? SECTIONS[from.id];
   $("more").href = section ? `${GUIDE}#${section[1]}` : GUIDE;
-  $("more").textContent = section ? `More on ${section[0]} discovery` : "More on how discovery works";
+  $("more").textContent = section
+    ? `More on ${section[0]} discovery`
+    : "More on how discovery works";
   $("bubble-title").textContent = `${from.name} to ${to.name}`;
   $("how").replaceChildren(...items);
 }
@@ -585,7 +621,6 @@ function update() {
   symbol.setAttribute("height", 14);
   $("pause").setAttribute("aria-label", `Animate: ${playing ? "stop" : "play"}`);
   $("pause").replaceChildren(symbol, playing ? "Stop" : "Play");
-  $("address").setAttribute("aria-live", playing ? "off" : "polite");
   for (const button of $("kinds").children) {
     button.setAttribute("aria-pressed", String(button.textContent === THINGS[thing].name));
   }
@@ -606,8 +641,8 @@ function step(row, places) {
   const list = row.ids;
   const next = list[(list.indexOf(row.chosen) + places + list.length) % list.length];
   const focused = row.node.contains(document.activeElement);
-  row.center(next, true);
-  if (focused) row.node.children[list.length + list.indexOf(next)].focus({ preventScroll: true });
+  const target = row.center(next, true);
+  if (focused) target.focus({ preventScroll: true });
 }
 
 ICONS.back = { d: "M15 5l-7 7 7 7" };
@@ -710,6 +745,16 @@ window.addEventListener("pointerup", (event) => {
   }
 });
 
+window.addEventListener("pointercancel", () => {
+  for (const row of Object.values(rows)) {
+    if (!row.drag) continue;
+    row.drag = null;
+    row.node.classList.remove("dragging");
+    for (const each of Object.values(rows)) each.node.parentElement.removeAttribute("data-drop");
+    row.center(row.nearest().dataset.id, true);
+  }
+});
+
 // The bubble stops the playing, so that what it says holds still.
 function bubble(open) {
   const dialog = $("bubble");
@@ -729,6 +774,9 @@ $("info").addEventListener("click", () => {
   const open = !$("bubble").open;
   $("info").setAttribute("aria-expanded", String(open));
   bubble(open);
+});
+document.querySelector(".linkwrap").addEventListener("focusout", (event) => {
+  if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) bubble(false);
 });
 document.addEventListener("pointerdown", (event) => {
   if (!event.target.closest(".linkwrap")) bubble(false);
@@ -774,3 +822,4 @@ card(THINGS[thing].name);
 rows.from.fill(sources, start.from);
 rows.to.fill(destinations(start.from), start.to);
 update();
+loaded = true;

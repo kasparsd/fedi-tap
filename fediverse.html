@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>One URL, many forms</title>
 <link rel="stylesheet" href="./src/fediverse/fediverse.css">
 </head>
@@ -41,7 +42,7 @@
             <h2 id="bubble-title"></h2>
             <button type="button" class="close" id="close" aria-label="Close">&times;</button>
           </div>
-          <ul class="how" id="how" tabindex="-1"></ul>
+          <ul class="how" id="how" tabindex="0" aria-label="Ways to publish this link"></ul>
           <p class="more"><a id="more" target="_blank" rel="noopener"></a></p>
         </dialog>
       </div>
@@ -55,6 +56,7 @@
   </div>
 
   <p class="note">"Proposed" marks a link no specification defines. Swipe either row, or use the arrow keys. The person and addresses are made up.</p>
+  <p class="hidden" role="status" id="status"></p>
 </main>
 
 <script type="module" src="./src/fediverse/fediverse.js"></script>
