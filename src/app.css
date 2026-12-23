@@ -1437,3 +1437,9 @@ section:empty {
 .lane > legend.lane-name + * {
   margin-block-start: var(--space-1);
 }
+
+/* Debug discovery (Debug.svelte): one card for each route tried. Addresses are long, so they break anywhere. */
+.probe {
+  padding: var(--space-2);
+  overflow-wrap: anywhere;
+}

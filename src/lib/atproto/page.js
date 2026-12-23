@@ -129,12 +129,14 @@ async function blockedRecords(page) {
  * front page that names only its publication, the account that publishes it. Returns null when the page
  * names nothing. A page the browser may not read is asked about through Bluesky's card service.
  */
-export async function previewPage(href) {
+export async function previewPage(href, seen) {
   const read = await readPage(href);
   if (!read) return null;
   const { alternate, document, publication } = read.blocked
     ? await blockedRecords(read.page).catch(() => ({}))
     : pageRecords(read.tags);
+  // For the debug page: whether the card service had to be asked, and the records that count.
+  seen?.({ blocked: Boolean(read.blocked), records: { alternate, document, publication } });
   const post =
     alternate ?? (document ? await companionOf(document).catch(() => undefined) : undefined);
   if (post) return { ...(await previewAtLink(post)), link: read.page.href };

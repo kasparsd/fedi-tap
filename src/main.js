@@ -1,5 +1,6 @@
 import { mount } from "svelte";
 import App from "./App.svelte";
+import Debug from "./Debug.svelte";
 import "./app.css";
 import { framed } from "./lib/frame.js";
 
@@ -16,5 +17,5 @@ if (framed()) {
   link.textContent = "Open FediTap";
   target.append(message, link);
 } else {
-  mount(App, { target });
+  mount(new URLSearchParams(location.search).has("debug") ? Debug : App, { target });
 }

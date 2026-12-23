@@ -1,0 +1,122 @@
+import { previewTarget } from "../activitypub/activity.js";
+import { alternateIn } from "../activitypub/page.js";
+import { parseAtLink } from "../atproto/link.js";
+import { previewPage } from "../atproto/page.js";
+import { previewAtLink } from "../atproto/read.js";
+import { backendFor, previewLink } from "../backend.js";
+import { readPage } from "../head.js";
+import { withAccount } from "../store.js";
+
+// Each route discovery can take, on its own, through the same code the app runs. A probe's `run` returns
+// `{ found, lines }`: whether it led anywhere, and what it saw. A thrown failure is reported as it is.
+
+const target = (object) => ({
+  found: true,
+  lines: [
+    `${object.isActor ? "Profile" : "Post"}: ${object.name ?? ""} ${object.handle ?? ""}`.trim(),
+    `id: ${object.id}`,
+    ...(object.link && object.link !== object.id ? [`page: ${object.link}`] : []),
+    ...(object.notice ? [object.notice] : []),
+  ],
+});
+
+const nothing = (...lines) => ({ found: false, lines });
+
+async function headLink(href) {
+  const page = await readPage(href);
+  if (!page) return nothing("No HTML page to read at this address.");
+  if (page.blocked) return nothing("The browser may not read the page, so its head is unknown.");
+  const alternate = alternateIn(page);
+  if (!alternate) return nothing('The page\'s head names no ActivityPub object (rel="alternate").');
+  const read = target(await previewTarget(alternate));
+  return { ...read, lines: [`The page names ${alternate}`, ...read.lines] };
+}
+
+async function atprotoPage(href) {
+  const lines = [];
+  const object = await previewPage(href, ({ blocked, records }) => {
+    if (blocked)
+      lines.push("The browser may not read the page, so Bluesky's card service was asked.");
+    for (const [name, address] of Object.entries(records)) {
+      if (address) lines.push(`${name}: ${address}`);
+    }
+  });
+  if (!object) return nothing(...lines, "No record that names this address was found.");
+  const read = target(object);
+  return { ...read, lines: [...lines, ...read.lines] };
+}
+
+/**
+ * The probes for `href`. `accounts` are the saved ones: each one's own server is asked too. Those are
+ * marked `private`, and are left out of the report that is meant to be pasted elsewhere.
+ */
+export function probes(href, accounts = []) {
+  return [
+    {
+      id: "activitypub",
+      title: "ActivityPub at this address",
+      run: async () => target(await previewTarget(href)),
+    },
+    { id: "head-link", title: "ActivityPub named by the page", run: () => headLink(href) },
+    ...(parseAtLink(href)
+      ? [
+          {
+            id: "atproto-address",
+            title: "atproto address",
+            run: async () => target(await previewAtLink(href)),
+          },
+        ]
+      : []),
+    {
+      id: "atproto-page",
+      title: "atproto records named by the page",
+      run: () => atprotoPage(href),
+    },
+    {
+      id: "preview",
+      title: "What FediTap shows without an account",
+      run: async () => target(await previewLink(href)),
+    },
+    ...accounts
+      .filter((account) => !account.needsReauth)
+      .map((account) => ({
+        id: `account-${account.actor}`,
+        title: `Your server, as ${account.handle}`,
+        private: true,
+        run: () =>
+          withAccount(account.actor, backendFor, async (own, renew) =>
+            target(await backendFor(own).resolve(own, href, renew)),
+          ),
+      })),
+  ];
+}
+
+/** A failure as one line: what went wrong, why, and the technical detail when there is one. */
+export const failureLine = (error) =>
+  // What `fetch` throws says only that it failed, in words that differ between browsers.
+  error instanceof TypeError
+    ? "The request got no readable answer: the site doesn't allow this page (CORS), or it is unreachable."
+    : [error?.title, error?.message, error?.detail && `(${error.detail})`]
+        .filter(Boolean)
+        .join(" · ");
+
+/** One request as a line of the report. */
+export const requestLine = ({ method, url, accept, status, type, failed }) =>
+  `${method} ${url}${accept ? ` [Accept: ${accept}]` : ""} → ${failed ?? `${status} ${type}`.trim()}`;
+
+/** The results as Markdown, to paste into an issue. Account probes are left out. */
+export const report = (href, results, date = new Date()) =>
+  [
+    `Discovery of ${href} (FediTap, ${date.toISOString().slice(0, 10)})`,
+    ...results
+      .filter((result) => !result.private && result.state !== "running")
+      .flatMap((result) => [
+        "",
+        `### ${result.title}: ${result.state}`,
+        ...result.lines.map((line) => `- ${line}`),
+        "",
+        "```",
+        ...result.requests.map(requestLine),
+        "```",
+      ]),
+  ].join("\n");

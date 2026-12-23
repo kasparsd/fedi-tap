@@ -6,8 +6,10 @@ import { previewTarget } from "./activity.js";
  * in its head, as the WordPress ActivityPub plugin and Mastodon's own pages write it. Resolved against the
  * page's address, and null when the page names none.
  */
-export async function alternateOf(href) {
-  const read = await readPage(href);
+export const alternateOf = async (href) => alternateIn(await readPage(href));
+
+/** The same, from a page already read (`readPage`). */
+export function alternateIn(read) {
   const tag = read?.tags.find(
     (entry) =>
       hasRel(entry, "alternate") &&
