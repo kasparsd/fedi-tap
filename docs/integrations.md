@@ -1,64 +1,41 @@
-# Publisher compatibility
+# Integrations: what works and where the gaps are
 
-Why some links don't open, how to reproduce each case, and what the publishing side would have to change. Everything under "Observed" was checked on 2026-12-23 against the live sites, with FediTap built from `main` at `a9f76a7`, signed out, in Chromium. Sites change, so re-run the steps before reporting anything upstream.
+Checked on 2026-12-23 against the live sites, with FediTap built from `main` at `a9f76a7`, **signed out**, in Chromium. Opening links with a connected account was not re-tested against live sites here. Sites change, so re-run the steps before reporting anything upstream. What a site should publish is in [how discovery should work](discovery.md).
 
-## What a web page should publish
+## Summary
 
-### Fediverse (ActivityPub)
+| Publisher | Link tested | Signed out | Gap |
+| --- | --- | --- | --- |
+| [WordPress](#wordpress-with-the-activitypub-plugin) with the ActivityPub plugin | post, front page | works | none for opening |
+| [Bluesky](#bluesky) | post, profile | works | none for opening |
+| [Leaflet](#bluesky-atproto-publishing-tools) | post, front page | works | no CORS |
+| [Micro.blog](#microblog) (`manton.org`) | post, front page | works | `id` redirects; no discovery link |
+| [pckt and Offprint](#bluesky-atproto-publishing-tools) | posts | author only | no `bskyPostRef`, no CORS |
+| [Mastodon](#mastodon) (`mastodon.social`) | post, profile | does not open | no CORS |
+| [Ghost](#ghost) | post, front page | does not open | no discovery link, no CORS |
+| [GreenGale](#greengale) | post, `hyl.st` front page | does not open | no CORS on the post, publication address mismatch |
 
-[ActivityPub](https://www.w3.org/TR/activitypub/#retrieving-objects) (W3C Recommendation) is about the object's own address, its `id`: a server MUST present the object for `Accept: application/ld+json; profile="https://www.w3.org/ns/activitystreams"` and SHOULD also for `application/activity+json`. It does not say how to get from a web page to that object.
+"Works" means the link opens the post or profile it stands for. The Follow and reaction buttons need an account.
 
-That is covered by [ActivityPub and HTML Discovery](https://swicg.github.io/activitypub-html-discovery/), a **draft** report of the W3C Social Web Incubator Group, not a standard. For a page about a post or profile:
+## WordPress with the ActivityPub plugin
 
-| Level | The page should |
-| --- | --- |
-| SHOULD | have the same URL as the object's `id` and choose HTML or ActivityPub by the `Accept` header (a `303` to the object is also allowed) |
-| SHOULD | name the object in its head: `<link rel="alternate" type="application/activity+json" href="…id…">` |
-| SHOULD | send the same as a header: `Link: <…id…>; rel="alternate"; type="application/activity+json"` |
-| SHOULD | name its author: `<link rel="author" type="application/activity+json" href="…actor id…">` |
-| MAY | add `<meta name="fediverse:creator" content="@user@example.com">` (credits the author, does not identify the page's object) |
+Checked on `https://kaspars.net/blog/activitypub-and-webmentions` and `https://kaspars.net/`. This is what [discovery](discovery.md) asks for: the same address answers with ActivityPub, the head and the `Link` header both name the object, and both allow any origin.
 
-The object, in turn, SHOULD name the page in `url`, as a `Link` with `mediaType: "text/html"`.
+## Bluesky
 
-For a browser app such as FediTap, the responses also need CORS: `Access-Control-Allow-Origin` on the page and on the object. No discovery document asks for this; it is how browsers work. A request with the `profile` form of `Accept` is preceded by an `OPTIONS` preflight, which must succeed too.
+`https://bsky.app/profile/bsky.app` and one of its posts open from Bluesky's public API. The web pages themselves are not read.
 
-### atproto
+## Mastodon
 
-There is no W3C or IETF standard. [standard.site](https://standard.site/docs/verification/) is a community convention for long-form writing:
-
-- A post page has `<link rel="site.standard.document" href="at://did/site.standard.document/rkey">`.
-- The domain serves `/.well-known/site.standard.publication` with the publication's `at://` address (with the publication's path appended when it isn't at the root).
-- The publication record's `url` plus the document's `path` is the page's address. This is how a reader checks the claim.
-- The document's `bskyPostRef` (optional) names the Bluesky post. Without it there is nothing to like, repost or reply to on Bluesky.
-
-`<meta name="at:canonical">` and `<meta name="at:alternate">` are also in use; I found no specification for them in the standard.site docs. FediTap reads `at:canonical` only when it names a `site.standard.document`, and `at:alternate` only when it names an `app.bsky.feed.post`, because sites differ. CORS matters here too.
-
-## Check a link
+`https://mastodon.social/@Gargron/117834334795873919` names its object in both the head and the `Link` header, and the same address answers with ActivityPub. It does not open signed out, because neither the page nor the object sends `Access-Control-Allow-Origin`, and the actor document refuses unsigned requests (401). A connected account asks its own server instead, which needs no CORS.
 
 ```sh
-u=https://example.com/a-post
-o=https://kasparsd.github.io
-
-# 1. What the page names, and whether a browser may read it
-curl -sS -D headers -o page.html -H "Origin: $o" "$u"
-grep -iE '^(HTTP|location|link|access-control)' headers
-grep -oE '<(link|meta)[^>]*(activity\+json|at://|fediverse:creator|rel="author")[^>]*>' page.html
-
-# 2. Whether the same address answers with ActivityPub
-curl -sS -o /dev/null -w '%{http_code} %{content_type} %{redirect_url}\n' -H 'Accept: application/activity+json' "$u"
-curl -sS -o /dev/null -w '%{http_code} %{content_type}\n' -H 'Accept: application/ld+json; profile="https://www.w3.org/ns/activitystreams"' "$u"
-
-# 3. atproto verification
-curl -sS "$(echo "$u" | cut -d/ -f1-3)/.well-known/site.standard.publication"
+for u in https://mastodon.social/@Gargron/117834334795873919 https://mastodon.social/users/Gargron; do
+  curl -sS -D- -o /dev/null -H 'Origin: https://kasparsd.github.io' -H 'Accept: application/activity+json' "$u" | grep -iE '^(HTTP|access-control)'
+done
 ```
 
-To read an atproto record, find the author's server and ask it:
-
-```sh
-did=did:plc:…; collection=site.standard.document; rkey=…
-pds=$(curl -sS "https://plc.directory/$did" | jq -r '.service[0].serviceEndpoint')
-curl -sS "$pds/xrpc/com.atproto.repo.getRecord?repo=$did&collection=$collection&rkey=$rkey" | jq .value
-```
+**Fix (Mastodon):** allow cross-origin reads of public posts. A server that requires signed requests (authorized fetch) can't be previewed by any browser app.
 
 ## Ghost
 
@@ -72,7 +49,7 @@ Checked on `joshuawold.com` (Ghost 6.84 with its ActivityPub endpoint).
 
 ### Reproduce
 
-1. Run "Check a link" on the post. The head names no ActivityPub object, and both `Accept` headers get `200 text/html`. The page sends no `Access-Control-Allow-Origin`.
+1. Run [Check a link](discovery.md#check-a-link) on the post. The head names no ActivityPub object, and both `Accept` headers get `200 text/html`. The page sends no `Access-Control-Allow-Origin`.
 2. Find the object through the author's outbox:
 
 ```sh
