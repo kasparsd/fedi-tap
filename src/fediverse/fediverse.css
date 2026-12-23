@@ -263,7 +263,7 @@ svg {
   display: flex;
   flex-wrap: wrap;
   align-self: stretch;
-  align-items: center;
+  align-items: baseline;
   gap: 14px;
   font-size: 0.875rem;
   margin: 0 0 6px;
@@ -273,15 +273,16 @@ svg {
 }
 /* About and the animation control look like links. */
 .controls button {
-  display: flex;
-  align-items: center;
-  gap: 4px;
   min-height: 44px;
   padding: 0 2px;
   border: 0;
   background: none;
   font-size: 0.875rem;
   text-decoration: underline;
+}
+.controls button svg {
+  margin-right: 4px;
+  vertical-align: -2px;
 }
 .how {
   width: 100%;
