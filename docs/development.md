@@ -179,9 +179,9 @@ Components read `app` from `state.svelte.js` and call its functions. Views are `
 
 ## Docs pages
 
-The build publishes the Markdown files under `docs/` as pages next to the app, with an index at `docs/index.html` (`tools/docs-pages.js`, styles in `tools/docs.css`). The dev server renders them at the same paths.
+The build publishes the Markdown files under `docs/`, except `docs/checkpoints/`, as pages next to the app, with an index at `docs/index.html` (`tools/docs-pages.js`, styles in `tools/docs.css`). The dev server renders them at the same paths.
 
-Every file starts with front matter that names its `title` and `description`; the index lists both. Links between docs stay on the site, and links to other files in the repository go to GitHub. The build fails on a missing front matter, file or heading.
+Every file starts with front matter that names its `title` and `description`; the index lists both. Links between docs stay on the site, and links to checkpoints and other files in the repository go to GitHub. The build fails on a missing front matter, file or heading.
 
 The pages run no script, so a Mermaid diagram shows as its source with a link to GitHub, which draws it. The mock pages in `docs/research/` and `docs/ux/` are not published.
 

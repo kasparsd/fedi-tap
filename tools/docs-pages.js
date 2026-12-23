@@ -1,4 +1,4 @@
-// Publishes the Markdown files under docs/ as pages of the site: docs/x.md becomes docs/x.html, with
+// Publishes the Markdown files under docs/, except the checkpoints, as pages of the site: docs/x.md becomes docs/x.html, with
 // an index of them all. Each file starts with front matter that names its `title` and `description`.
 // A link that leads nowhere on the site, or from a doc to a missing file or heading, fails the build.
 
@@ -17,7 +17,12 @@ const walk = (dir) =>
     const path = join(dir, name);
     return statSync(path).isDirectory() ? walk(path) : [path];
   });
-const files = () => walk(docs).map((path) => relative(docs, path).split("\\").join("/"));
+// Dated evidence stays in the repository.
+const published = (name) => !name.startsWith("checkpoints/");
+const files = () =>
+  walk(docs)
+    .map((path) => relative(docs, path).split("\\").join("/"))
+    .filter(published);
 
 const escapeHtml = (text) =>
   text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -50,8 +55,9 @@ function target(href, from) {
   const inRoot = posix.normalize(posix.join("docs", posix.dirname(from), path));
   const inDocs = inRoot.startsWith("docs/") ? inRoot.slice(5) : null;
   if (!existsSync(join(root, inRoot))) throw new Error(`docs/${from} links to a missing ${inRoot}`);
-  if (inDocs?.endsWith(".md")) return `${path.slice(0, -3)}.html${hash}`;
-  if (inDocs && (PAGES.includes(inDocs) || /\.(png|jpe?g)$/.test(inDocs))) return href;
+  const onSite = inDocs && published(inDocs);
+  if (onSite && inDocs.endsWith(".md")) return `${path.slice(0, -3)}.html${hash}`;
+  if (onSite && (PAGES.includes(inDocs) || /\.(png|jpe?g)$/.test(inDocs))) return href;
   return `${GITHUB}${inRoot}${hash}`;
 }
 
@@ -112,7 +118,6 @@ const GROUPS = {
   ux: "Interface",
   plans: "Plans",
   research: "Research",
-  checkpoints: "Checkpoints",
 };
 
 function index(pages) {
