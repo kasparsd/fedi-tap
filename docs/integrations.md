@@ -25,31 +25,40 @@ Each publisher has the same **Works** checklist, for links opened signed out. A 
 
 ## WordPress with ActivityPub
 
-Headers and tags were checked on 2026-12-23 on a clean install: WordPress 7.2 with only [ActivityPub](https://wordpress.org/plugins/activitypub/) 9.6.0, default settings unless noted.
+Checked on 2026-12-23 on a clean install: WordPress 7.2 with [ActivityPub](https://wordpress.org/plugins/activitypub/) 9.6.0, with and without WebFinger 4.2.0.
 
-| Page | ActivityPub in head, `Link` header and response | Any origin allowed |
-| --- | --- | --- |
-| Post | yes | yes |
-| Author page | yes | yes |
-| Front page, author profiles only (default) | no | no |
-| Front page, blog profile on | yes | yes |
+The plugin has three profile modes. A page below "yes" names its ActivityPub object in the head and the `Link` header, answers with it, and allows any origin. A "no" page does none of these.
+
+| Page | Author profiles only (default, multi-user) | Blog profile only (single-user) | Both |
+| --- | --- | --- | --- |
+| Post | yes, by its author | yes, by the blog | yes, by its author |
+| Author page | yes | no | yes |
+| Front page | no | yes, the blog (`Person`) | yes, the blog (`Group`) |
+| WebFinger for an author | yes | no `self` link | yes |
+| WebFinger for the blog, or the front page address | 404 | yes | yes |
+
+Setting `ACTIVITYPUB_SINGLE_USER_MODE` in `wp-config.php` behaves like "Blog profile only".
+
+### WebFinger plugin
+
+The [WebFinger](https://wordpress.org/plugins/webfinger/) plugin serves `/.well-known/webfinger`. It adds no tags or headers to pages. It also answers for a post address, with links to the post and its author but no ActivityPub object. FediTap does not ask WebFinger about a post or front page link, so the plugin changes nothing about how those resolve. ActivityPub answers WebFinger for its own profiles without it.
 
 FediTap was not run against the clean install. It resolved a post on a live WordPress site with the plugin.
 
 ### Works
 
 - [x] A post link resolves to the post
-- [ ] The front page or profile link resolves to the account (author pages publish it; the front page only with the blog profile on; not tested in FediTap)
+- [ ] The front page or profile link resolves to the account (published as in the table above; not tested in FediTap)
 - [x] Browsers can read the post page (CORS)
 - [x] The post page names its object or record
 
 ### Known issues
 
-None found. With author profiles only, the front page has no account to point to.
+None found. A front page with no blog profile has no account to point to.
 
 ### Reproduce
 
-On a clean install at `$site` with a post at `/hello/`:
+On a clean install at `$site` with a post at `/hello/`, in each mode (Settings, ActivityPub):
 
 ```sh
 for u in "$site/hello/" "$site/" "$site/author/name/"; do
