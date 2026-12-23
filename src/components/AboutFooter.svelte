@@ -1,8 +1,4 @@
 <script>
-  import { app } from "../state.svelte.js";
-
-  // Carries the link on screen over to the debug page.
-  const debugLink = $derived(`?${new URLSearchParams({ debug: "", url: app.targetValue.trim() })}`);
   let details;
 
   export function showDetails() {
@@ -67,8 +63,7 @@
   <footer>
     <p class="quiet">
       Built by <a href="https://kaspars.net/">Kaspars Dambis</a> ·
-      <a href="https://github.com/kasparsd/fedi-tap">Source on GitHub</a> ·
-      <a id="debug-link" href={debugLink}>Debug discovery</a>
+      <a href="https://github.com/kasparsd/fedi-tap">Source on GitHub</a>
     </p>
   </footer>
 </div>

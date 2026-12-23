@@ -125,6 +125,8 @@ class AppState {
   targetValue = $state.raw("");
   // Signed out: the link a preview was asked for, which keeps the plain card when there is none.
   previewFor = $state.raw("");
+  // The link whose loading has finished, opened or not: its discovery traces can be shown.
+  looked = $state.raw("");
   targetInvalid = $state.raw(false);
   targetDescribedBy = $state.raw(null);
   accountValue = $state.raw("");
@@ -892,6 +894,7 @@ export async function findTarget({ keepNotice = false } = {}) {
           : [],
     },
   );
+  app.looked = app.targetValue;
   if (found) return;
   // A link that didn't open leaves nothing on screen that belongs to the link in the field.
   app.resolved = null;
@@ -2010,6 +2013,7 @@ async function loadPreview(value) {
   } catch {
     if (current()) app.preview = null;
   }
+  if (current()) app.looked = value;
 }
 
 async function run() {

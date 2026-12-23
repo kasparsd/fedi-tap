@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { traced } from "./trace.js";
+import { readable, traced } from "./trace.js";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -21,6 +21,7 @@ test("records each request and its answer, and puts fetch back", async () => {
       accept: "text/html",
       status: 404,
       type: "text/html",
+      body: "",
     },
     {
       method: "GET",
@@ -30,4 +31,16 @@ test("records each request and its answer, and puts fetch back", async () => {
     },
   ]);
   expect(globalThis.fetch).toBe(fake);
+});
+
+test("shows JSON indented without tokens, and a web page as the tags of its head", () => {
+  expect(readable('{"id":"x","access_token":"abc"}', "application/activity+json")).toBe(
+    '{\n  "id": "x",\n  "access_token": "(hidden)"\n}',
+  );
+  expect(
+    readable(
+      '<head><title>A</title><meta name="at:me" content="x"></head><body><link></body>',
+      "text/html",
+    ),
+  ).toBe('<title>A</title>\n<meta name="at:me" content="x">');
 });

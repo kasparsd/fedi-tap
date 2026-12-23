@@ -110,9 +110,9 @@ flowchart TD
   ask -- no --> fail
 ```
 
-## Debug a link
+## Discovery traces
 
-Add `&debug` to a FediTap address that has a link (`?url=…&debug`), or use **Debug discovery** in the footer. The page runs each route above on its own, through the same code the app uses, and shows what it found and every request it made. It works without an account; with accounts, each one's server is asked too. Opening it makes those requests, including the one to Bluesky's card service for a page the browser can't read.
+Under a loaded link, or one that didn't open, **Discovery traces** (closed at first) runs each route above on its own, through the same code the app uses, and shows what it found and every request and response: JSON indented, a web page as the tags of its head, long bodies cut. It works without an account; with accounts, each one's server is asked too. Nothing is requested until it is opened. `&debug` on the address opens it.
 
 **Copy report** gives Markdown to paste into an upstream issue. It leaves out the accounts' results. A request that got no answer and one refused by CORS look the same, because the browser doesn't say which.
 

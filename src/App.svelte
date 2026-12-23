@@ -8,6 +8,7 @@
   import ActionsPlaceholder from "./components/ActionsPlaceholder.svelte";
   import AccountActions from "./components/AccountActions.svelte";
   import Composer from "./components/Composer.svelte";
+  import DiscoveryTraces from "./components/DiscoveryTraces.svelte";
   import Header from "./components/Header.svelte";
   import LookupForm from "./components/LookupForm.svelte";
   import Messages from "./components/Messages.svelte";
@@ -27,6 +28,9 @@
   void start();
 
   const usable = $derived(app.view === "ready" || app.view === "loaded");
+  const traced = $derived(
+    app.looked === app.targetValue ? (httpsUrl(app.targetValue.trim())?.href ?? "") : "",
+  );
   const openingHost = $derived(httpsUrl(app.targetValue.trim())?.hostname ?? "");
   let aboutFooter = $state();
   const letters = $derived(initials(app.accounts.map((account) => account.handle)));
@@ -64,6 +68,7 @@
         <p id="pending-link" class="quiet">{app.targetValue}</p>
       </section>
     {/if}
+    {#if traced}{#key traced}<DiscoveryTraces href={traced} />{/key}{/if}
     <SignInForm />
     <p class="quiet">
       Your account details are saved only in this browser. Works with any ActivityPub API server
@@ -111,6 +116,7 @@
         <ActionsPlaceholder />
       {/if}
       <Messages section="actions" />
+      {#if traced}{#key traced}<DiscoveryTraces href={traced} />{/key}{/if}
     </div>
     <!-- Post: a new post, with no reference. -->
     <div role="tabpanel" id="panel-post" aria-labelledby="tab-post" hidden={app.tab !== "post"}>

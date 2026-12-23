@@ -100,9 +100,13 @@ export const failureLine = (error) =>
         .filter(Boolean)
         .join(" · ");
 
-/** One request as a line of the report. */
-export const requestLine = ({ method, url, accept, status, type, failed }) =>
-  `${method} ${url}${accept ? ` [Accept: ${accept}]` : ""} → ${failed ?? `${status} ${type}`.trim()}`;
+/** What was asked, as it is shown. */
+export const requestText = ({ method, url, accept }) =>
+  `${method} ${url}${accept ? `\nAccept: ${accept}` : ""}`;
+
+/** What came back, as it is shown. */
+export const responseText = ({ status, type, body, failed }) =>
+  failed ?? [`${status} ${type}`.trim(), body].filter(Boolean).join("\n\n");
 
 /** The results as Markdown, to paste into an issue. Account probes are left out. */
 export const report = (href, results, date = new Date()) =>
@@ -115,8 +119,14 @@ export const report = (href, results, date = new Date()) =>
         `### ${result.title}: ${result.state}`,
         ...result.lines.map((line) => `- ${line}`),
         "",
-        "```",
-        ...result.requests.map(requestLine),
-        "```",
+        ...result.requests.flatMap((request) => [
+          "",
+          "```",
+          requestText(request),
+          "",
+          // A body may hold the fence itself.
+          responseText(request).replaceAll("```", "` ` `"),
+          "```",
+        ]),
       ]),
   ].join("\n");

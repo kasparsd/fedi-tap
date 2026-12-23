@@ -1443,3 +1443,13 @@ section:empty {
   padding: var(--space-2);
   overflow-wrap: anywhere;
 }
+.exchange pre {
+  margin: 0;
+  padding: var(--space-1);
+  max-block-size: 20rem;
+  overflow: auto;
+  border: var(--rule);
+  border-radius: var(--radius);
+  font-size: var(--small);
+  white-space: pre-wrap;
+}
