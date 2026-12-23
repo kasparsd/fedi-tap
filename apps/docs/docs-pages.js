@@ -10,6 +10,8 @@ import { Marked } from "marked";
 const root = new URL("../..", import.meta.url).pathname;
 const app = new URL(".", import.meta.url).pathname;
 const docs = join(root, "docs");
+// Link previews need absolute addresses.
+const SITE = "https://kasparsd.github.io/fedi-tap/docs/";
 const GITHUB = "https://github.com/kasparsd/fedi-tap/blob/main/";
 // Pages built from HTML beside this file. A doc links to the source, which the site serves by name.
 const PAGES = { "apps/docs/social-web.html": "social-web.html" };
@@ -37,17 +39,50 @@ const slug = (text) =>
     .trim()
     .replace(/\s/g, "-");
 
-export function readDoc(source, name) {
+// The `key: value` lines between two `---` at the top of a file, and the rest of it.
+function frontMatter(source) {
   const found = /^---\n([\s\S]*?)\n---\n/.exec(source);
   const meta = {};
   for (const line of found?.[1].split("\n") ?? []) {
     const [, key, value] = /^(\w+):\s*(.*)$/.exec(line) ?? [];
     if (key) meta[key] = value.trim();
   }
+  return { meta, body: source.slice(found?.[0].length ?? 0) };
+}
+
+export function readDoc(source, file) {
+  const { meta, body } = frontMatter(source);
   if (!meta.title || !meta.description) {
-    throw new Error(`docs/${name} needs front matter with a title and a description`);
+    throw new Error(`${file} needs front matter with a title and a description`);
   }
-  return { ...meta, body: source.slice(found[0].length) };
+  return { ...meta, body };
+}
+
+// What a shared link to the page shows. `image` is relative to the page, under docs/.
+function previewTags({ name, title, description, image, imageAlt }) {
+  const url = new URL(name, SITE).href;
+  const tags = {
+    "og:type": "website",
+    "og:title": title,
+    "og:description": description,
+    "og:url": url,
+  };
+  if (image) {
+    const file = posix.join("docs", posix.dirname(name), image);
+    const bytes = readFileSync(join(root, file));
+    if (bytes.toString("latin1", 1, 4) !== "PNG") throw new Error(`${file} must be a PNG`);
+    Object.assign(tags, {
+      "og:image": new URL(image, url).href,
+      "og:image:width": String(bytes.readUInt32BE(16)),
+      "og:image:height": String(bytes.readUInt32BE(20)),
+      ...(imageAlt && { "og:image:alt": imageAlt }),
+    });
+  }
+  return [
+    ...Object.entries(tags).map(([property, content]) => ({ property, content })),
+    { name: "twitter:card", content: image ? "summary_large_image" : "summary" },
+    { name: "description", content: description },
+  ];
 }
 
 // Where a link written in docs/<from> leads from the built page.
@@ -65,7 +100,7 @@ function target(href, from) {
 }
 
 export function renderDoc(source, name) {
-  const { title, description, body } = readDoc(source, name);
+  const { body, ...meta } = readDoc(source, `docs/${name}`);
   const anchors = new Map();
   const marked = new Marked({
     walkTokens(token) {
@@ -92,10 +127,17 @@ export function renderDoc(source, name) {
       },
     },
   });
-  return { title, description, html: marked.parse(body) };
+  return { ...meta, html: marked.parse(body) };
 }
 
-export function page({ name, title, description, html, csp }) {
+export function page({ html, csp, ...meta }) {
+  const { name, title } = meta;
+  const preview = previewTags({ ...meta, name: name.replace(/md$/, "html") })
+    .map((tag) => {
+      const attributes = Object.entries(tag).map(([key, value]) => `${key}="${escapeHtml(value)}"`);
+      return `<meta ${attributes.join(" ")}>`;
+    })
+    .join("\n");
   const up = "../".repeat(name.split("/").length - 1);
   return `<!doctype html>
 <html lang="en">
@@ -103,7 +145,7 @@ export function page({ name, title, description, html, csp }) {
 <meta charset="utf-8">${csp ? `\n<meta http-equiv="Content-Security-Policy" content="${csp}">` : ""}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="${escapeHtml(description)}">
+${preview}
 <title>${escapeHtml(title)} · FediTap</title>
 <link rel="stylesheet" href="${up}docs.css">
 </head>
@@ -170,6 +212,26 @@ export function docsPages(csp) {
   const types = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".png": "image/png" };
   return {
     name: "feditap-docs",
+    // The HTML pages carry the same front matter as the docs; it becomes their title and preview tags.
+    transformIndexHtml: {
+      order: "pre",
+      handler(source, { filename }) {
+        const file = relative(root, filename);
+        const name = relative(app, filename);
+        const { body, ...meta } = readDoc(source, file);
+        return {
+          html: body,
+          tags: [
+            { tag: "title", children: meta.title, injectTo: "head" },
+            ...previewTags({ ...meta, name }).map((attrs) => ({
+              tag: "meta",
+              attrs,
+              injectTo: "head",
+            })),
+          ],
+        };
+      },
+    },
     generateBundle() {
       for (const [name, source] of build(csp)) {
         this.emitFile({ type: "asset", fileName: name, source });

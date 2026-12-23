@@ -192,6 +192,8 @@ The pages run no script, so a Mermaid diagram shows as its source with a link to
 
 The Social Web illustration is `apps/docs/social-web.html`, published beside the docs. A doc links to it by that relative path.
 
+Front matter can also name an `image:` (a PNG, relative to the page) and its `imageAlt:` for link previews; the Social Web page has the same kind of front matter. Its image is made by `node apps/docs/og-image.js` from `docs/images/social-web.png`.
+
 ## Lint, format, test and validate
 
 ```bash

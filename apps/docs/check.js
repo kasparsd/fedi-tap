@@ -20,6 +20,9 @@ for (const name of pages) {
   if (/<script(?![^>]*\ssrc=)[^>]*>|<style[\s>]|<[a-z][^>]*\s(style|on[a-z]+)="/i.test(html)) {
     errors.push(`docs/${name} has inline code or styles`);
   }
+  if (name === "social-web.html" && !/property="og:image"/.test(html)) {
+    errors.push(`docs/${name} has no og:image`);
+  }
   for (const [, url] of html.matchAll(/<[a-z][^>]*\s(?:href|src)="([^"]+)"/g)) {
     const [file] = url.split(/[?#]/);
     if (
