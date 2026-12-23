@@ -262,6 +262,8 @@ svg {
 }
 
 .controls {
+  display: flex;
+  gap: 8px;
   align-self: flex-end;
   align-items: center;
   font-size: 14px;
