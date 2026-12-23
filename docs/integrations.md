@@ -1,6 +1,8 @@
 # Integrations: what works and where the gaps are
 
-Checked on 2026-12-23 against the live sites, with FediTap built from `main` at `a9f76a7`, **signed out**, in Chromium. Opening links with a connected account was not re-tested against live sites here. Sites change, so re-run the steps before reporting anything upstream. What a site should publish is in [how discovery should work](discovery.md).
+Checked on 2026-12-23 against the live sites, with FediTap built from `main` at `a9f76a7`, **signed out**, in Chromium. Opening links with a connected account was not re-tested against live sites here. Sites change, so re-run the steps before reporting anything upstream.
+
+This is the canonical list of gaps, meant to be linked to. Every gap has a permanent id, such as [`#ghost-discovery-link`](#ghost-discovery-link). Never delete, rename or reuse one. When a gap is fixed, tick its box, add "Done" with the date and how it was checked, and update the summary. What a site should publish is in [how discovery should work](discovery.md).
 
 ## Summary
 
@@ -35,7 +37,9 @@ for u in https://mastodon.social/@Gargron/117834334795873919 https://mastodon.so
 done
 ```
 
-**Fix (Mastodon):** allow cross-origin reads of public posts. A server that requires signed requests (authorized fetch) can't be previewed by any browser app.
+### Gaps
+
+- [ ] <a id="mastodon-cors"></a>[`mastodon-cors`](#mastodon-cors) **Public posts send no CORS header.** Allow cross-origin reads of public posts. A server that requires signed requests (authorized fetch) still can't be previewed by any browser app.
 
 ## Ghost
 
@@ -62,15 +66,12 @@ curl -sS -H 'Accept: application/activity+json' "$first" | jq '.orderedItems[0].
 3. The `id` it prints is an `Article` whose `url` is the post. That address answers with ActivityPub and allows FediTap's origin.
 4. On a WordPress site with the ActivityPub plugin, `POST /wp-json/activitypub/1.0/proxy` with the post's address fails (502), and with the article's `id` returns the article.
 
-### Fix (Ghost)
+### Gaps
 
-- Add `<link rel="alternate" type="application/activity+json" href="…article id…">` to the post's head, or answer ActivityPub requests at the post's address.
-- Allow cross-origin reads of the post page (`Access-Control-Allow-Origin: *`). Without it the link above helps servers but not browser apps.
-- Smaller: the article's `url` is a plain string, where the draft asks for a `Link` with `mediaType: "text/html"`.
-
-### Open
-
-One Mastodon server did not resolve the article's `id` in search, although the same address resolved through WordPress. The cause is not known. `mastodon.social` lists the article under `@joshua@joshuawold.com`, so federation by delivery works.
+- [ ] <a id="ghost-discovery-link"></a>[`ghost-discovery-link`](#ghost-discovery-link) **Post pages don't point to their ActivityPub object.** Add `<link rel="alternate" type="application/activity+json" href="…article id…">` to the head, or answer ActivityPub requests at the post's address.
+- [ ] <a id="ghost-cors"></a>[`ghost-cors`](#ghost-cors) **Post pages send no CORS header.** Send `Access-Control-Allow-Origin: *`. Without it the discovery link helps servers but not browser apps.
+- [ ] <a id="ghost-url-link"></a>[`ghost-url-link`](#ghost-url-link) **The article's `url` is a plain string.** The draft asks for a `Link` with `mediaType: "text/html"`. Minor.
+- [ ] <a id="ghost-mastodon-search"></a>[`ghost-mastodon-search`](#ghost-mastodon-search) **One Mastodon server did not resolve the article's `id` in search.** Cause unknown, so it may not be Ghost's: the same address resolved through WordPress, and `mastodon.social` lists the article under `@joshua@joshuawold.com`.
 
 ## Micro.blog
 
@@ -100,12 +101,12 @@ curl -sS -H 'Accept: application/activity+json' "https://www.$u" | jq '{id, url}
 curl -sSI -X OPTIONS -H 'Origin: https://kasparsd.github.io' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: accept' "https://www.$u" | grep -iE '^(HTTP|access-control)'
 ```
 
-### Fix (Micro.blog)
+### Gaps
 
-- Serve each object at its `id` without redirecting, or use the `www` address as the `id`. The likely reason for the WordPress failure is that the plugin accepts a document only under its own `id`, which here always redirects (inferred from the plugin's code, not traced on the server).
-- Add the `rel="alternate"` link to post pages.
-- Answer `OPTIONS` preflights with CORS headers.
-- For atproto, add the `site.standard.document` link to post pages.
+- [ ] <a id="microblog-id-redirect"></a>[`microblog-id-redirect`](#microblog-id-redirect) **An object's `id` redirects to another host.** Serve each object at its `id` without redirecting, or use the `www` address as the `id`. This is the likely reason for the WordPress failure: the plugin accepts a document only under its own `id` (inferred from its code, not traced on the server).
+- [ ] <a id="microblog-discovery-link"></a>[`microblog-discovery-link`](#microblog-discovery-link) **Post pages name no ActivityPub object.** Add the `rel="alternate"` link.
+- [ ] <a id="microblog-preflight"></a>[`microblog-preflight`](#microblog-preflight) **`OPTIONS` preflights are refused.** Answer them with CORS headers.
+- [ ] <a id="microblog-document-link"></a>[`microblog-document-link`](#microblog-document-link) **Post pages name no `site.standard.document`.** Add the link.
 
 ### FediTap's side
 
@@ -132,15 +133,23 @@ curl -sS "https://cardyb.bsky.app/v1/extract?url=$u" | jq '{error, at_tags, asso
 
 WhiteWind (which uses its own `com.whtwnd.blog.entry` records) and WordPress with the ATmosphere plugin were not tested against live sites.
 
-### All of them
+### Reproduce
 
-**Fix:** send `Access-Control-Allow-Origin: *` on public pages. Readers then need no third party to find out what a page is.
+For a missing `bskyPostRef`, read the document record named by the page's `site.standard.document` link ([how](discovery.md#check-a-link)) and look for the field. Ten pckt, fifteen Offprint and six GreenGale documents were sampled on 2026-12-22 and none had it. `at:alternate` on Leaflet, pckt and Offprint names the publication, not a Bluesky post; that breaks nothing in FediTap, which checks the collection, so it is not listed as a gap.
 
-### Leaflet, pckt, Offprint
+### Leaflet
 
-`at:alternate` names the publication, not a Bluesky post. That breaks nothing in FediTap, which checks the collection.
+- [ ] <a id="leaflet-cors"></a>[`leaflet-cors`](#leaflet-cors) **Post pages send no CORS header.** Send `Access-Control-Allow-Origin: *`, so no third party is needed to find out what a page is.
 
-**Fix (pckt, Offprint):** set `bskyPostRef` on the document when the post is shared to Bluesky. To reproduce, read the document record named by the page's `site.standard.document` link and look for the field. Ten pckt, fifteen Offprint and six GreenGale documents were sampled on 2026-12-22 and none had it.
+### pckt
+
+- [ ] <a id="pckt-cors"></a>[`pckt-cors`](#pckt-cors) **Post pages send no CORS header.** Send `Access-Control-Allow-Origin: *`.
+- [ ] <a id="pckt-post-ref"></a>[`pckt-post-ref`](#pckt-post-ref) **Documents have no `bskyPostRef`.** Set it when the post is shared to Bluesky.
+
+### Offprint
+
+- [ ] <a id="offprint-cors"></a>[`offprint-cors`](#offprint-cors) **Post pages send no CORS header.** Send `Access-Control-Allow-Origin: *`.
+- [ ] <a id="offprint-post-ref"></a>[`offprint-post-ref`](#offprint-post-ref) **Documents have no `bskyPostRef`.** Set it when the post is shared to Bluesky.
 
 ### GreenGale
 
@@ -154,4 +163,7 @@ pds=$(curl -sS "https://plc.directory/$did" | jq -r '.service[0].serviceEndpoint
 curl -sS "$pds/xrpc/com.atproto.repo.getRecord?repo=$did&collection=site.standard.publication&rkey=3mhi33vidg2sv" | jq .value.url
 ```
 
-**Fix (GreenGale):** make the publication's `url` match where its posts are, set `bskyPostRef`, and allow cross-origin reads of post pages. Only this one publication was checked for the address mismatch.
+- [ ] <a id="greengale-cors"></a>[`greengale-cors`](#greengale-cors) **The tested post page sends no CORS header.** Send `Access-Control-Allow-Origin: *`.
+- [ ] <a id="greengale-publication-url"></a>[`greengale-publication-url`](#greengale-publication-url) **A publication's `url` is on another domain than its posts.** Make it match. Only this one publication was checked.
+- [ ] <a id="greengale-front-page"></a>[`greengale-front-page`](#greengale-front-page) **`hyl.st`'s served HTML names no record.** Name the publication in the head.
+- [ ] <a id="greengale-post-ref"></a>[`greengale-post-ref`](#greengale-post-ref) **Documents have no `bskyPostRef`.** Set it when the post is shared to Bluesky.
