@@ -1,37 +1,47 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { readable, traced } from "./trace.js";
+import { clear, entries, readable, record, traced } from "./trace.js";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  clear();
+});
 
-test("records each request and its answer, and puts fetch back", async () => {
-  const fake = vi.fn(async (url) => {
+/** Stubs `fetch` with `fake` and records it. */
+const recording = (fake) => {
+  vi.stubGlobal("fetch", fake);
+  record();
+};
+
+test("records each request and its answer, leaving the answer to the caller", async () => {
+  recording(async (url) => {
     if (url.endsWith("/blocked")) throw new TypeError("Failed to fetch");
     return new Response("{}", { status: 404, headers: { "Content-Type": "text/html" } });
   });
-  vi.stubGlobal("fetch", fake);
   const { error, requests } = await traced(async () => {
-    await fetch("https://example.com/a", { headers: { Accept: "text/html", Authorization: "x" } });
+    const answer = await fetch("https://example.com/a", {
+      headers: { Accept: "text/html", Authorization: "Bearer x" },
+    });
+    expect(await answer.text()).toBe("{}");
     await fetch("https://example.com/blocked");
   });
   expect(error.message).toBe("Failed to fetch");
   expect(requests).toEqual([
-    {
-      method: "GET",
+    expect.objectContaining({
       url: "https://example.com/a",
       accept: "text/html",
-      auth: true,
+      auth: "Bearer",
       status: 404,
-      type: "text/html",
       body: "",
-    },
-    {
-      method: "GET",
-      url: "https://example.com/blocked",
-      accept: "",
-      failed: "blocked (CORS) or no answer",
-    },
+    }),
+    expect.objectContaining({ failed: "blocked (CORS) or no answer" }),
   ]);
-  expect(globalThis.fetch).toBe(fake);
+  expect(entries()).toHaveLength(2);
+});
+
+test("records requests made outside a traced run, hiding a secret in the address", async () => {
+  recording(async () => new Response(""));
+  await fetch("https://example.com/cb?code=abc&state=1");
+  expect(entries()[0].url).toBe("https://example.com/cb?code=%28hidden%29&state=1");
 });
 
 test("shows JSON indented without tokens, and a web page as the tags of its head", () => {
@@ -47,7 +57,7 @@ test("shows JSON indented without tokens, and a web page as the tags of its head
 });
 
 test("keeps what a request sent, hiding what signs in", async () => {
-  vi.stubGlobal("fetch", async () => new Response(""));
+  recording(async () => new Response(""));
   const { requests } = await traced(() =>
     fetch("https://example.com/token", {
       method: "POST",

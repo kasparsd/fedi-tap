@@ -3,9 +3,8 @@ import { alternateIn } from "../activitypub/page.js";
 import { parseAtLink } from "../atproto/link.js";
 import { previewPage } from "../atproto/page.js";
 import { previewAtLink } from "../atproto/read.js";
-import { backendFor, previewLink } from "../backend.js";
+import { previewLink } from "../backend.js";
 import { readPage } from "../head.js";
-import { withAccount } from "../store.js";
 
 // Each route discovery can take, on its own, through the same code the app runs. A probe's `run` returns
 // `{ found, lines }`: whether it led anywhere, and what it saw. A thrown failure is reported as it is.
@@ -51,10 +50,10 @@ async function atprotoPage(href) {
 }
 
 /**
- * The probes for `href`. `accounts` are the saved ones: each one's own server is asked too. Those are
- * marked `private`, and are left out of the report that is meant to be pasted elsewhere.
+ * The probes for `href`. `accounts` are the saved ones: each one's own server is asked too, with `readAs`,
+ * the way the app reads a link. Those are marked `private`, and are left out of the report.
  */
-export function probes(href, accounts = []) {
+export function probes(href, accounts = [], readAs = undefined) {
   return [
     {
       id: "activitypub",
@@ -87,10 +86,7 @@ export function probes(href, accounts = []) {
         id: `account-${account.actor}`,
         title: `Your server, as ${account.handle}`,
         private: true,
-        run: () =>
-          withAccount(account.actor, backendFor, async (own, renew) =>
-            target(await backendFor(own).resolve(own, href, renew)),
-          ),
+        run: async () => target(await readAs(account.actor, href)),
       })),
   ];
 }
@@ -104,27 +100,45 @@ export const failureLine = (error) =>
         .filter(Boolean)
         .join(" · ");
 
-// What each request is for, told from its address and `Accept`. The first that matches counts.
+// What each request is for, told from its method and address. The first that matches counts.
 const PURPOSES = [
   [
     /\/v1\/extract\?/u,
     "Ask Bluesky’s card service what the page names, as the browser can’t read it",
   ],
   [/\/\.well-known\/webfinger/u, "Look up the handle with WebFinger"],
+  [/\/\.well-known\/oauth-/u, "Ask how to sign in"],
+  [/^POST .*(?:\/oauth\/token|\/token$)/u, "Sign in: get or renew the access token"],
+  [/^POST .*\/oauth\/(?:par|authorize)/u, "Sign in: send the request"],
+  [/^POST .*(?:\/api\/v1\/apps|\/register)/u, "Sign in: register this app"],
+  [/verify_credentials/u, "Read your account"],
+  [/^POST .*createRecord/u, "Create a record: a post, like, repost or follow"],
+  [/^POST .*deleteRecord/u, "Delete a record: undo"],
+  [/^POST .*uploadBlob/u, "Upload an image"],
+  [/^POST .*\/api\/v2\/media/u, "Upload an image"],
+  [/^GET .*\/api\/v1\/media\//u, "Check on an uploaded image"],
+  [/^POST .*\/(?:un)?favourite$/u, "Like, or take it back"],
+  [/^POST .*\/(?:un)?reblog$/u, "Repost, or take it back"],
+  [/^POST .*\/(?:un)?bookmark$/u, "Bookmark, or take it back"],
+  [/^POST .*\/(?:un)?follow$/u, "Follow, or take it back"],
+  [/^POST .*\/api\/v1\/statuses$/u, "Publish a post"],
   [/resolveHandle/u, "Find the account behind the handle"],
   [/getRecord\?.*site\.standard\.document/u, "Read the page’s document record"],
   [/getRecord\?.*site\.standard\.publication/u, "Read the site’s publication record"],
-  [/getRecord\?.*app\.bsky\.feed\.post/u, "Read the Bluesky post, to check it links the page"],
   [/app\.bsky\.actor\.getProfile/u, "Read the Bluesky profile"],
   [/app\.bsky\.feed\./u, "Read the Bluesky post"],
   [/\/did\.json$|\/did:(?:plc|web):[^/]*$/u, "Find the server that holds the author’s records"],
   [/\/api\/v2\/search\?/u, "Ask your server to find the link"],
+  [/\/api\/v[12]\/instance/u, "Ask what kind of server this is"],
 ];
 
-export function purpose({ method, url, accept, auth, body }) {
-  const known = PURPOSES.find(([pattern]) => pattern.test(url));
+export function purpose({ method, url, accept, auth, data, body }) {
+  const known = PURPOSES.find(([pattern]) => pattern.test(`${method} ${url}`) || pattern.test(url));
   if (known) return known[1];
-  if (auth && method === "POST") return "Ask your server to fetch the link";
+  if (auth && method === "POST") {
+    // An ActivityPub server's proxy takes only the id to fetch.
+    return data?.startsWith("id=") ? "Ask your server to fetch the link" : "Send to your server";
+  }
   if (auth) return "Ask your server";
   if (/activity\+json|ld\+json/u.test(accept)) {
     // An answer that is an actor is a profile, usually the author's.
@@ -133,7 +147,7 @@ export function purpose({ method, url, accept, auth, body }) {
       : "Ask the address for ActivityPub";
   }
   if (/text\/html/u.test(accept)) return "Read the web page, for what its head names";
-  return "Read the address";
+  return method === "GET" ? "Read the address" : "Send to the server";
 }
 
 /** What was asked, as it is shown. */
@@ -141,7 +155,7 @@ export const requestText = ({ method, url, accept, auth, data }) =>
   [
     `${method} ${url}`,
     accept && `Accept: ${accept}`,
-    auth && "Authorization: (hidden)",
+    auth && `Authorization: ${auth} (hidden)`,
     data && `\n${data}`,
   ]
     .filter(Boolean)
@@ -158,7 +172,9 @@ export function curlCommand({ method, url, accept, contentType, auth, data }, or
     origin && `Origin: ${origin}`,
     accept && `Accept: ${accept}`,
     contentType && `Content-Type: ${contentType}`,
-    auth && "Authorization: Bearer YOUR_TOKEN",
+    auth && `Authorization: ${auth} YOUR_TOKEN`,
+    // A DPoP token also needs a proof signed for this request, which only the app can make.
+    auth === "DPoP" && "DPoP: YOUR_PROOF",
   ].filter(Boolean);
   return [
     `curl -sS -i${method === "GET" ? "" : ` -X ${method}`} ${quoted(url)}`,
@@ -169,10 +185,28 @@ export function curlCommand({ method, url, accept, contentType, auth, data }, or
 
 /** What came back, as it is shown. */
 export const responseText = ({ status, type, body, failed }) =>
-  failed ?? [`${status} ${type}`.trim(), body].filter(Boolean).join("\n\n");
+  failed ?? (status ? [`${status} ${type}`.trim(), body].filter(Boolean).join("\n\n") : "Waiting…");
 
-/** The results as Markdown, to paste into an issue. Account probes are left out. */
-export const report = (href, results, date = new Date()) =>
+/**
+ * Whether a request may go into a report: a plain public read that names none of the person's accounts.
+ * The app keeps working while discovery is traced, so what it asks then must not slip in.
+ */
+function publishable({ method, url, auth, data }, href, accounts) {
+  if (method !== "GET" || auth || data) return false;
+  if (new URL(url).origin === new URL(href).origin) return true;
+  const asked = decodeURIComponent(url).toLowerCase();
+  return !accounts.some((account) =>
+    [account.actor, account.handle?.replace(/^@/u, ""), account.api, account.origin]
+      .filter(Boolean)
+      .some((name) => asked.includes(String(name).toLowerCase())),
+  );
+}
+
+// Text from other sites goes in a fence, which it can't close, so none of it is read as Markdown.
+const fenced = (text) => ["```", text.replaceAll("```", "` ` `"), "```"];
+
+/** The results as Markdown, to paste into an issue: public probes and public requests only. */
+export const report = (href, results, accounts = [], date = new Date()) =>
   [
     `Discovery of ${href} (FediTap, ${date.toISOString().slice(0, 10)})`,
     ...results
@@ -180,18 +214,14 @@ export const report = (href, results, date = new Date()) =>
       .flatMap((result) => [
         "",
         `### ${result.title}: ${result.state}`,
-        ...result.lines.map((line) => `- ${line}`),
-        "",
-        ...result.requests.flatMap((request) => [
-          "",
-          `**${purpose(request)}**`,
-          "",
-          "```",
-          requestText(request),
-          "",
-          // A body may hold the fence itself.
-          responseText(request).replaceAll("```", "` ` `"),
-          "```",
-        ]),
+        ...fenced(result.lines.join("\n")),
+        ...result.requests
+          .filter((request) => publishable(request, href, accounts))
+          .flatMap((request) => [
+            "",
+            `**${purpose(request)}**`,
+            "",
+            ...fenced(`${requestText(request)}\n\n${responseText(request)}`),
+          ]),
       ]),
   ].join("\n");

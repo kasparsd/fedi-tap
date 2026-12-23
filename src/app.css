@@ -1438,7 +1438,7 @@ section:empty {
   margin-block-start: var(--space-1);
 }
 
-/* Debug discovery (Debug.svelte): one card for each route tried. Addresses are long, so they break anywhere. */
+/* Debug discovery (Traces.svelte): one card for each route tried. Addresses are long, so they break anywhere. */
 .probe {
   padding: var(--space-2);
   overflow-wrap: anywhere;
@@ -1453,6 +1453,20 @@ section:empty {
   font-size: var(--small);
   /* Lines stay whole and scroll sideways, so a block stays short. */
   white-space: pre;
+}
+/* Traces sit apart from the setup cards, and each part under them is set in. */
+#traces {
+  margin-block-start: var(--space-2);
+}
+#traces > details {
+  margin-inline-start: var(--space-1);
+}
+.action h4 {
+  margin: var(--space-2) 0 0;
+}
+.request {
+  margin-block-start: var(--space-1);
+  overflow-wrap: anywhere;
 }
 .exchange h4 {
   margin: var(--space-2) 0 0;

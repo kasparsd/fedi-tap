@@ -1,9 +1,7 @@
-// Records the requests a piece of code makes, so the debug page shows what discovery really did without
-// the discovery code knowing about it. Of a request, the method, address, `Accept`, `Content-Type` and body
-// are kept, and of a token only that one was sent; of an answer, its status, type and a readable part of its body, with
-// anything named like a token or secret hidden. It listens to the page's one `fetch`, so recordings take turns.
-
-let last = Promise.resolve();
+// Records every request the app makes, so a person can see what it did: discovery, signing in, posting,
+// reacting. The record is kept in memory only, and is gone when the page closes. Of a request, the method,
+// address, `Accept`, `Content-Type` and body are kept, and of a token only that one was sent; of an answer,
+// its status, type and a readable part of its body. Anything named like a token or secret is hidden.
 
 // How much of a body is read, and how much of it is shown.
 const READ = 200000;
@@ -23,6 +21,9 @@ async function start(response) {
   reader.cancel().catch(() => {});
   return text;
 }
+
+// How many requests are kept, the oldest dropped first.
+const KEPT = 100;
 
 const hide = (key, value) => (/token|secret|password/iu.test(key) ? "(hidden)" : value);
 
@@ -64,49 +65,159 @@ export function readable(text, type) {
   return out.length > SHOWN ? `${out.slice(0, SHOWN)}\n… (cut)` : out;
 }
 
-export function traced(run) {
-  const next = last.then(() => record(run));
-  last = next;
-  return next;
+const log = [];
+let made = 0;
+const listeners = new Set();
+const notify = () => {
+  for (const listener of listeners) listener();
+};
+
+// The actions under way. A request belongs to the one started last; with none, to no action.
+const actions = [];
+const OTHER = { id: 0, title: "Other requests" };
+
+/** Notes that an action has started, so its requests are listed together. Returns how to end it. */
+export function action(title) {
+  const started = { id: ++made, title };
+  actions.push(started);
+  const end = () => {
+    const at = actions.indexOf(started);
+    if (at >= 0) actions.splice(at, 1);
+  };
+  return Object.assign(end, { group: started });
 }
 
-async function record(run) {
-  const original = globalThis.fetch;
-  const requests = [];
-  globalThis.fetch = async (input, init) => {
+/** Runs `run` as an action. */
+export async function during(title, run) {
+  const end = action(title);
+  try {
+    return await run();
+  } finally {
+    end();
+  }
+}
+
+/** The requests made so far, oldest first. */
+export const entries = () => [...log];
+
+/** Calls `listener` whenever a request is made or answered. Returns how to stop. */
+export function subscribe(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function clear() {
+  log.length = 0;
+  notify();
+}
+
+/** An address with any secret in its query hidden. */
+function shownUrl(href) {
+  try {
+    const url = new URL(href, globalThis.location?.href);
+    let hidden = false;
+    for (const key of [...url.searchParams.keys()]) {
+      if (/token|secret|password|^code$|verifier/iu.test(key)) {
+        url.searchParams.set(key, "(hidden)");
+        hidden = true;
+      }
+    }
+    return hidden ? url.href : href;
+  } catch {
+    return href;
+  }
+}
+
+const TEXT = /json|html|text|xml|x-www-form-urlencoded/iu;
+
+/** Starts recording: replaces `scope.fetch` with one that notes each request and passes it on unchanged. */
+export function record(scope = globalThis) {
+  const original = scope.fetch;
+  scope.fetch = (input, init) => {
     const request = input instanceof Request ? input : null;
     const headers = new Headers(init?.headers ?? request?.headers);
     const entry = {
+      seq: ++made,
+      at: Date.now(),
+      group: actions.at(-1) ?? OTHER,
       method: init?.method ?? request?.method ?? "GET",
-      url: String(request?.url ?? input),
+      url: shownUrl(String(request?.url ?? input)),
       accept: headers.get("Accept") ?? "",
     };
-    requests.push(entry);
     const contentType = headers.get("Content-Type");
     if (contentType) entry.contentType = contentType;
-    if (headers.has("Authorization")) entry.auth = true;
-    // A `Request`'s own body is read from a copy, so the one that is sent stays whole.
-    const body = init?.body ?? (request?.body ? await request.clone().text() : null);
-    if (body) entry.data = sent(body);
-    try {
-      const response = await original(input, init);
-      entry.status = response.status;
-      entry.type = response.headers.get("Content-Type") ?? "";
-      entry.body = await start(response.clone())
-        .then((text) => readable(text, entry.type))
-        .catch(() => "");
-      return response;
-    } catch (error) {
-      // The browser doesn't say whether a site refused this page (CORS) or never answered.
-      entry.failed = error?.name === "TimeoutError" ? "timed out" : "blocked (CORS) or no answer";
-      throw error;
-    }
+    const scheme = headers.get("Authorization")?.split(" ")[0];
+    if (scheme) entry.auth = scheme;
+    // A `Request`'s own body is read from a copy, taken before it is sent. Files are not read.
+    const type = contentType ?? "";
+    const copy = !init?.body && request?.body && TEXT.test(type) ? request.clone() : null;
+    const noted = Promise.resolve(copy ? copy.text() : (init?.body ?? (request?.body ? {} : null)))
+      .then((body) => {
+        if (body) entry.data = sent(body);
+      })
+      .catch(() => {});
+    log.push(entry);
+    if (log.length > KEPT) log.shift();
+
+    const answer = original.call(scope, input, init);
+    // The caller gets its answer at once; the copy is read alongside.
+    const read = answer.then(
+      async (response) => {
+        entry.status = response.status;
+        entry.type = response.headers.get("Content-Type") ?? "";
+        if (!TEXT.test(entry.type)) return;
+        const copied = response.clone();
+        entry.body = await start(copied)
+          .then((text) => readable(text, entry.type))
+          .catch(() => "");
+      },
+      (error) => {
+        // The browser doesn't say whether a site refused this page (CORS) or never answered.
+        entry.failed =
+          { TimeoutError: "timed out", AbortError: "cancelled" }[error?.name] ??
+          "blocked (CORS) or no answer";
+      },
+    );
+    // Not enumerable, so it stays out of copies of the entry.
+    Object.defineProperty(entry, "done", {
+      value: Promise.all([noted, read]).then(notify, () => {}),
+    });
+    notify();
+    return answer;
   };
-  try {
-    return { value: await run(), requests };
-  } catch (error) {
-    return { error, requests };
-  } finally {
-    globalThis.fetch = original;
-  }
+  return () => {
+    scope.fetch = original;
+  };
+}
+
+let last = Promise.resolve();
+
+/** The action that discovery traces run as. */
+export const DISCOVERY = "Discovery traces";
+
+/**
+ * Runs `run`, one of discovery's routes, and returns what it returned or threw, with its requests. Traced
+ * runs take turns; a request the app makes on its own meanwhile is in the list too.
+ */
+export function traced(run) {
+  const next = last.then(async () => {
+    const end = action(DISCOVERY);
+    const own = new Set();
+    const stop = subscribe(() => {
+      for (const entry of log) if (entry.group === end.group) own.add(entry);
+    });
+    let outcome;
+    try {
+      outcome = { value: await run() };
+    } catch (error) {
+      outcome = { error };
+    }
+    stop();
+    end();
+    const requests = [...own];
+    await Promise.all(requests.map((entry) => entry.done));
+    return { ...outcome, requests };
+  });
+  last = next;
+  return next;
 }

@@ -100,6 +100,21 @@ function serve({ page = head, type = "text/html", site = "https://blog.example" 
 }
 
 describe("previewPage", () => {
+  it("reads a did:web record", () => {
+    const web = "at://did:web:blog.example/site.standard.document/3k";
+    expect(
+      pageRecords(headTags(`<link rel="site.standard.document" href="${web}">`)).document,
+    ).toBe(web);
+  });
+
+  it("says so when only the site's publication could be confirmed", async () => {
+    serve({ page: head.replace(/<meta name="at:alternate".*>\n/u, "") });
+    expect(await previewPage("https://blog.example/another/")).toMatchObject({
+      id: did,
+      notice: expect.stringContaining("couldn’t be confirmed"),
+    });
+  });
+
   it("opens the Bluesky post a page names, keeping the page as its link", async () => {
     serve();
     const target = await previewPage("https://blog.example/hello/");
@@ -197,9 +212,9 @@ describe("previewPage", () => {
 
 describe("previewPage of a page the browser may not read", () => {
   const publication = `at://${did}/site.standard.publication/3kpublication`;
-  const address = "https://blocked.example/hello/?utm_source=x";
+  const address = "https://blocked.example/hello/?utm_source=x&ref_src=y";
 
-  function blocked(card, url = "https://blocked.example", link = address) {
+  function blocked(card, url = "https://blocked.example") {
     const fetcher = vi.fn(async (input) => {
       const at = new URL(input instanceof URL ? input.href : input);
       if (at.hostname === "blocked.example") throw new TypeError("blocked");
@@ -216,16 +231,11 @@ describe("previewPage of a page the browser may not read", () => {
         });
       }
       if (at.hostname === "pds.example") {
-        return Response.json({
-          value: {
-            "site.standard.publication": { url },
-            "app.bsky.feed.post": { embed: { external: { uri: link } } },
-          }[at.searchParams.get("collection")] ?? {
-            site: publication,
-            path: "/hello",
-            bskyPostRef: { uri: post },
-          },
-        });
+        const value =
+          at.searchParams.get("collection") === "site.standard.publication"
+            ? { url }
+            : { site: publication, path: "/hello", bskyPostRef: { uri: post } };
+        return Response.json({ value });
       }
       if (at.pathname.endsWith("getProfile")) return Response.json({ did, handle: "alice.test" });
       return Response.json({
@@ -245,18 +255,14 @@ describe("previewPage of a page the browser may not read", () => {
     );
   });
 
-  it("opens the post the card service found in the head", async () => {
+  it("takes a post in the head only from the author of a confirmed record", async () => {
     blocked({ at_tags: [{ name: "at:alternate", uri: post }] });
-    expect((await previewPage(address)).id).toBe(post);
-  });
-
-  it("ignores a post that doesn't link to the page and has no record vouching for it", async () => {
-    blocked(
-      { at_tags: [{ name: "at:alternate", uri: post }] },
-      undefined,
-      "https://other.example/",
-    );
     expect(await previewPage(address)).toBeNull();
+    blocked({
+      at_tags: [{ name: "at:alternate", uri: post }],
+      associated_refs: [{ uri: publication }],
+    });
+    expect(await previewPage("https://blocked.example/")).toMatchObject({ id: post });
   });
 
   it("ignores a document published somewhere else", async () => {

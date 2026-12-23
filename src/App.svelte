@@ -8,7 +8,6 @@
   import ActionsPlaceholder from "./components/ActionsPlaceholder.svelte";
   import AccountActions from "./components/AccountActions.svelte";
   import Composer from "./components/Composer.svelte";
-  import DiscoveryTraces from "./components/DiscoveryTraces.svelte";
   import Header from "./components/Header.svelte";
   import LookupForm from "./components/LookupForm.svelte";
   import Messages from "./components/Messages.svelte";
@@ -23,6 +22,7 @@
   import Tabs from "./components/Tabs.svelte";
   import TargetCard from "./components/TargetCard.svelte";
   import Unsupported from "./components/Unsupported.svelte";
+  import Traces from "./components/Traces.svelte";
 
   // Reads the accounts and the address before the first paint, then finishes any sign-in in flight.
   void start();
@@ -67,7 +67,6 @@
         <p id="pending-link" class="quiet">{app.targetValue}</p>
       </section>
     {/if}
-    {#if traced}{#key traced}<DiscoveryTraces href={traced} />{/key}{/if}
     <SignInForm />
     <p class="quiet">
       Your account details are saved only in this browser. Works with any ActivityPub API server
@@ -115,7 +114,6 @@
         <ActionsPlaceholder />
       {/if}
       <Messages section="actions" />
-      {#if traced}{#key traced}<DiscoveryTraces href={traced} />{/key}{/if}
     </div>
     <!-- Post: a new post, with no reference. -->
     <div role="tabpanel" id="panel-post" aria-labelledby="tab-post" hidden={app.tab !== "post"}>
@@ -126,6 +124,7 @@
   {#if app.view !== "unsupported"}
     <ShortcutCard />
     <ProtocolLinksCard />
+    <Traces href={traced} />
   {/if}
 </main>
 

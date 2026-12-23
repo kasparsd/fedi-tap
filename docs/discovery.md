@@ -74,9 +74,9 @@ Any page can name anyone's record, so FediTap uses a record only when it leads b
 
 | Record the page names | Used when |
 | --- | --- |
-| `site.standard.document` | its publication's `url` plus its `path` is the page's address |
+| `site.standard.document` | its publication's `url` plus its `path` is the page's address (tracking parameters are ignored) |
 | `site.standard.publication` (used when no document counts) | its `url` is the page's address or above it |
-| `app.bsky.feed.post` | the same account wrote the document or publication above, or the post links to the page |
+| `app.bsky.feed.post` | the same account wrote the document or publication above |
 
 ## How FediTap discovers
 
@@ -121,14 +121,18 @@ flowchart TD
   ask -- no --> fail
 ```
 
-## Discovery traces
+## Traces
 
-Open **Discovery traces** under a link to run each route above and see its result, requests and responses. It works without an account. With accounts connected, it also asks each account's server. Requests start only when you open it. To open it on page load, add `&debug` to a FediTap address that has `?url=…`.
+**Traces**, at the bottom of the page, shows what FediTap asked and what came back. It has two parts, each closed until you open it.
 
-- Responses are shortened: web pages show only their head tags, and long bodies are cut.
+- **Discovery of this link** runs each route above for the link on screen and shows its result. With accounts connected, it also asks each account's server. It runs only when you open it.
+- **Requests** lists every request since the page opened, grouped by the action that made it: signing in, opening a link, liking, posting. A request made while an action is under way is listed under it.
 - **Copy as curl** copies one request as a command, with FediTap's `Origin` and a placeholder for any token.
-- **Copy report** copies the results as Markdown for an upstream issue. It leaves out your accounts' results.
+- **Copy report** copies the discovery results as Markdown for an upstream issue. It holds public requests only, none naming your accounts.
+- Responses are shortened: web pages show only their head tags, and long bodies are cut. Signing in leaves the page, so requests made before that are not kept.
 - A CORS refusal and a missing answer look the same, because the browser does not tell them apart.
+
+To open Traces on page load, add `?debug` (or `&debug`) to the FediTap address.
 
 ## Check a link
 

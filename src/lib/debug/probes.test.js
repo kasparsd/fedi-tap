@@ -18,20 +18,43 @@ test("a web page gets no address probe, and each usable account one of its own",
   ]);
 });
 
-test("the report leaves account results out", () => {
-  const result = { state: "found", lines: ["id: x"], requests: [] };
-  const text = report("https://example.com/post", [
-    { ...result, title: "Public" },
-    { ...result, title: "Your server, as @me@example.org", private: true },
-  ]);
-  expect(text).toContain("### Public: found");
-  expect(text).not.toContain("@me@example.org");
+test("the report has public probes and public requests only", () => {
+  const get = (url, more) => ({ method: "GET", url, accept: "", status: 200, type: "", ...more });
+  const result = {
+    state: "found",
+    lines: ["Post: @someone [x](https://evil.example) ```"],
+    requests: [
+      get("https://example.com/post"),
+      get("https://me.example/.well-known/webfinger?resource=acct%3Ame%40me.example"),
+      get("https://home.example/inbox", { auth: "Bearer" }),
+      { ...get("https://home.example/outbox"), method: "POST", data: "a secret message" },
+    ],
+  };
+  const text = report(
+    "https://example.com/post",
+    [
+      { ...result, title: "Public" },
+      { ...result, title: "Your server, as @me@me.example", private: true },
+    ],
+    [{ actor: "https://me.example/users/me", handle: "@me@me.example" }],
+  );
+  expect(text).toContain("### Public: found\n```\nPost: @someone");
+  expect(text).toContain("GET https://example.com/post");
+  for (const private_ of ["webfinger", "inbox", "outbox", "a secret message", "Your server"]) {
+    expect(text).not.toContain(private_);
+  }
 });
 
 test("a request copies as a curl command, quoted, with no token", () => {
   expect(
     curlCommand(
-      { method: "POST", url: "https://a.example/p", accept: "a/b", auth: true, data: "id=it's" },
+      {
+        method: "POST",
+        url: "https://a.example/p",
+        accept: "a/b",
+        auth: "Bearer",
+        data: "id=it's",
+      },
       "https://app.example",
     ),
   ).toBe(

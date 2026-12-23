@@ -12,7 +12,7 @@ import { previewAtLink } from "./read.js";
 // `<link rel="site.standard.document">` for the long-form record, the way an ActivityPub site names its own.
 // A named record counts only when it leads back to the page.
 
-const AT_URI = /^at:\/\/(did:[a-z0-9:]+)\/([A-Za-z0-9.]+)\/([A-Za-z0-9._:~-]+)$/u;
+const AT_URI = /^at:\/\/(did:[a-z0-9:.%-]+)\/([A-Za-z0-9.]+)\/([A-Za-z0-9._:~-]+)$/u;
 
 /**
  * The records a page names, as `at://` addresses (undefined for any it doesn't): `alternate`, the Bluesky
@@ -88,11 +88,21 @@ async function recordOf(address) {
 
 const trim = (value) => value.replace(/\/+$/u, "");
 
-/** Whether `url` is the address of `page`: its origin, path and, when `url` has one, query. */
+// Parameters a link picks up on its way, which don't change what page it names.
+const TRACKING = /^(?:utm_[a-z_]+|fbclid|gclid|mc_cid|mc_eid|ref_src)$/iu;
+
+/** The query of an address without tracking parameters, in a set order. */
+function query(url) {
+  const kept = [...url.searchParams].filter(([name]) => !TRACKING.test(name));
+  kept.sort(([a], [b]) => a.localeCompare(b));
+  return String(new URLSearchParams(kept));
+}
+
+/** Whether `url` is the address of `page`: its origin, path and query. */
 const sameAddress = (url, page) =>
   url.origin === page.origin &&
   trim(url.pathname) === trim(page.pathname) &&
-  (!url.search || url.search === page.search);
+  query(url) === query(page);
 
 /**
  * The document record at `address`, when it says it is published at `page`: its publication's `url` (or
@@ -118,27 +128,10 @@ async function publicationCovers(address, page) {
   );
 }
 
-/** Whether the Bluesky post at `address` links to `page`, in its card or its text. */
-async function postLinks(address, page) {
-  const record = await recordOf(address);
-  const links = [
-    record?.embed?.external?.uri,
-    record?.embed?.media?.external?.uri,
-    ...[record?.facets]
-      .flat()
-      .flatMap((facet) => facet?.features ?? [])
-      .map((feature) => feature?.uri),
-  ];
-  return links.some((link) => {
-    const url = httpsUrl(link);
-    return Boolean(url) && sameAddress(url, page);
-  });
-}
-
 /**
  * The records a page names that lead back to it, since any page can name anyone's: a document published
- * at its address, else a publication whose `url` covers it, and a Bluesky post by the same author as one
- * of those, or else one that links to the page. `companion` is the post the document itself names.
+ * at its address, else a publication whose `url` covers it, and a Bluesky post by the same author as that
+ * record. `companion` is the post the document itself names.
  */
 async function confirmed(named, page) {
   const holds = (check) => check.catch(() => undefined);
@@ -150,10 +143,7 @@ async function confirmed(named, page) {
       : undefined;
   const author = AT_URI.exec(document ?? publication ?? "")?.[1];
   const alternate =
-    named.alternate &&
-    (AT_URI.exec(named.alternate)[1] === author || (await holds(postLinks(named.alternate, page))))
-      ? named.alternate
-      : undefined;
+    author && AT_URI.exec(named.alternate ?? "")?.[1] === author ? named.alternate : undefined;
   const uri = record?.bskyPostRef?.uri;
   return {
     records: { alternate, document, publication },
@@ -181,5 +171,11 @@ export async function previewPage(href, seen) {
   if (post) return { ...(await previewAtLink(post)), link: read.page.href };
   if (document) return authorOf(document, read.page.href);
   const account = AT_URI.exec(publication ?? "")?.[1];
-  return account ? { ...(await previewAtLink(`at://${account}`)), link: read.page.href } : null;
+  if (!account) return null;
+  const publisher = await previewAtLink(`at://${account}`);
+  // A page under the site whose own record didn't count: say that this is the site's account.
+  const notice =
+    named.document &&
+    "This page’s record couldn’t be confirmed, so this is the account that publishes the site.";
+  return { ...publisher, link: read.page.href, ...(notice ? { notice } : {}) };
 }

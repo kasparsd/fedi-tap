@@ -2,14 +2,14 @@
 
 Test results and open issues for each publisher whose links people open in FediTap. [How discovery should work](discovery.md) lists what a page should publish.
 
-Tested on 2026-12-23 against live sites (unless a section says otherwise), signed out, in Chromium, with FediTap built from `main` at `a9f76a7`. Links opened with a connected account were not re-tested. Sites change, so reproduce an issue before you report it.
+Current results, signed out. [How they were tested](checkpoints/2026-12-23-integrations.md) has the date, builds and links. Sites change, so reproduce an issue before you report it.
 
 ## Summary
 
 | Publisher | Links tested | Result signed out | Open issues |
 | --- | --- | --- | --- |
-| [WordPress with ActivityPub](#wordpress-with-activitypub) | post | resolves | none |
-| [WordPress with ATmosphere](#wordpress-with-atmosphere) | front page | no published post to test | [`atmosphere-missing-publication`](#atmosphere-missing-publication) |
+| [WordPress with ActivityPub](#wordpress-with-activitypub) | headers and tags only | not tested | none |
+| [WordPress with ATmosphere](#wordpress-with-atmosphere) | none | not tested | none |
 | [Bluesky](#bluesky) | post, profile | resolves | none |
 | [Mastodon](#mastodon) (`mastodon.social`) | post, profile | does not resolve | [`mastodon-cors`](#mastodon-cors) |
 | [Ghost](#ghost) | post, front page | does not resolve | [`ghost-discovery-link`](#ghost-discovery-link), [`ghost-cors`](#ghost-cors), [`ghost-url-link`](#ghost-url-link), [`ghost-mastodon-search`](#ghost-mastodon-search) |
@@ -43,11 +43,11 @@ Setting `ACTIVITYPUB_SINGLE_USER_MODE` in `wp-config.php` behaves like "Blog pro
 
 The [WebFinger](https://wordpress.org/plugins/webfinger/) plugin serves `/.well-known/webfinger`. It adds no tags or headers to pages. It also answers for a post address, with links to the post and its author but no ActivityPub object. FediTap does not ask WebFinger about a post or front page link, so the plugin changes nothing about how those resolve. ActivityPub answers WebFinger for its own profiles without it.
 
-FediTap was not run against the clean install. It resolved a post on a live WordPress site with the plugin.
+FediTap was not run against the clean install, so nothing about resolving is ticked.
 
 ### Works
 
-- [x] A post link resolves to the post
+- [ ] A post link resolves to the post (published as in the table above; not tested in FediTap)
 - [ ] The front page or profile link resolves to the account (published as in the table above; not tested in FediTap)
 - [x] Browsers can read the post page (CORS)
 - [x] The post page names its object or record
@@ -90,16 +90,7 @@ done
 
 ### Known issues
 
-- [ ] <a id="atmosphere-missing-publication"></a>[`atmosphere-missing-publication`](#atmosphere-missing-publication) **The site names a publication record that doesn't exist.** Seen on `kaspars.net` with ATmosphere 2.6.2. The front page and `.well-known` name the record, but the account's server answers `RecordNotFound` and holds no documents. The cause is unknown. To try: check the plugin's connection and publish again.
-
-### Reproduce
-
-```sh
-curl -sS https://kaspars.net/.well-known/site.standard.publication
-did=did:plc:fd7xarjj37v5axbxczpgqj5c
-pds=$(curl -sS "https://plc.directory/$did" | jq -r '.service[0].serviceEndpoint')
-curl -sS "$pds/xrpc/com.atproto.repo.getRecord?repo=$did&collection=site.standard.publication&rkey=3mqvlvldcxas4"
-```
+None recorded. The plugin has not been tested with a published post.
 
 ## Bluesky
 

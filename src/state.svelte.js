@@ -28,6 +28,7 @@ import {
   withLink,
 } from "./lib/compose.js";
 import { ACTIONS, DRAFTS_KEY, TAB_KEY, VISIBILITY_KEY } from "./lib/constants.js";
+import { clear, during, action as traceAction } from "./lib/debug/trace.js";
 import { actorForHandle, repostable } from "./lib/discovery.js";
 import { applySwaps, handlesIn, undoSwaps } from "./lib/handles.js";
 import { openLink } from "./lib/open.js";
@@ -402,7 +403,8 @@ export async function refreshDetails(actorId) {
   if (refreshed.has(actorId)) return;
   refreshed.add(actorId);
   try {
-    if (await refreshProfile(actorId, backendFor)) showRefreshed(actorId);
+    if (await during("Refresh a saved profile", () => refreshProfile(actorId, backendFor)))
+      showRefreshed(actorId);
   } catch {
     // The saved details stay, and the next page load tries again.
   }
@@ -462,7 +464,7 @@ async function runTask(
   section,
   message,
   task,
-  { key, busyLabel, announce, title, actions, cancellable = false } = {},
+  { key, busyLabel, announce, title, actions, cancellable = false, trace = "Action" } = {},
 ) {
   if (app.busy) return false;
   const controller = new AbortController();
@@ -475,6 +477,7 @@ async function runTask(
     controller,
   };
   setRequestSignal(cancellable ? controller.signal : null);
+  const endTrace = traceAction(trace);
   const timers = [
     setTimeout(() => {
       app.showProgress = true;
@@ -511,6 +514,7 @@ async function runTask(
     }
     return false;
   } finally {
+    endTrace();
     for (const timer of timers) clearTimeout(timer);
     setRequestSignal(null);
     app.showProgress = false;
@@ -596,6 +600,7 @@ export async function submitSignIn() {
       title: "Couldn’t connect",
       actions: (problem) =>
         problem.offerProfileLink ? [{ label: "Use profile link", run: useProfileLink }] : [],
+      trace: "Sign in",
     },
   );
   if (started) return;
@@ -617,6 +622,7 @@ export function reauthenticate(actor) {
       cancellable: true,
       title: "Couldn’t reconnect",
       actions: [{ label: "Try again", run: () => reauthenticate(actor) }],
+      trace: "Reconnect",
     },
   );
 }
@@ -682,6 +688,8 @@ export async function confirmRemove() {
     "sheet",
     "",
     async () => {
+      // What was asked for the account goes with it.
+      clear();
       await forgetAccounts(app.accounts.filter((account) => account.actor === actorId));
       await useStore((store) => {
         delete store.accounts[actorId];
@@ -695,7 +703,7 @@ export async function confirmRemove() {
       if (!app.accounts.length) resetPreview();
       else if (wasCard) showCardFrom(firstReady());
     },
-    { title: "Couldn’t remove the account" },
+    { title: "Couldn’t remove the account", trace: "Remove account" },
   );
   if (!removed) return;
   if (!app.accounts.length) {
@@ -751,7 +759,7 @@ let opened = 0;
 const canonicalOf = (value) => previewLink(value).then((read) => read.id);
 
 /** One account's own reading of a link, through its server. */
-const readAs = (actor, href) =>
+export const readAs = (actor, href) =>
   withSession(actor, (own, renew) =>
     openLink(href, (address) => backendFor(own).resolve(own, address, renew), canonicalOf),
   );
@@ -768,7 +776,7 @@ export async function retryLane(actor) {
   };
   set({ status: "loading" });
   try {
-    const object = await readAs(actor, href);
+    const object = await during("Open a link again", () => readAs(actor, href));
     if (set({ status: "ready", object })) adoptHeldReply();
   } catch (failure) {
     if (failure?.sessionEnded) refresh();
@@ -893,6 +901,7 @@ export async function findTarget({ keepNotice = false } = {}) {
         problem.postLink
           ? [{ label: "Write a post with this link", run: () => writeWithLink(problem.postLink) }]
           : [],
+      trace: "Open a link",
     },
   );
   app.looked = app.targetValue;
@@ -959,7 +968,12 @@ async function loadOutbox(cursor) {
       app.outbox = { owner, items: [...kept, ...page.items], next: page.next };
       return kept.length + page.items.length || page.next ? "" : "No posts to show.";
     },
-    { key: "outbox", busyLabel: "Loading…", title: "Couldn’t load the posts" },
+    {
+      key: "outbox",
+      busyLabel: "Loading…",
+      title: "Couldn’t load the posts",
+      trace: "List recent posts",
+    },
   );
 }
 
@@ -1013,6 +1027,7 @@ export async function perform(actorId, action) {
       key: `act:${actorId}:${action}`,
       busyLabel: labels.doing,
       title: `Couldn’t ${labels.verb}.`,
+      trace: `${action[0].toUpperCase()}${action.slice(1)} as ${handle}`,
     },
   );
   void settleFocus();
@@ -1033,7 +1048,12 @@ export async function undoLast(actorId, action) {
       app.done = rest;
       return targetOf(actorId) === object ? `${ACTIONS[action].undone}.` : "";
     },
-    { key: `undo:${actorId}:${action}`, busyLabel: "Undoing…", title: "Couldn’t undo." },
+    {
+      key: `undo:${actorId}:${action}`,
+      busyLabel: "Undoing…",
+      title: "Couldn’t undo.",
+      trace: `Undo ${action} as ${accountOf(actorId)?.handle}`,
+    },
   );
   if (!undone) void focusProblem("actions");
   void settleFocus();
@@ -1575,8 +1595,8 @@ export async function findPeople(query) {
     if (mine === finding && app.finder) app.finder = { ...app.finder, ...patch };
   };
   try {
-    const people = await withSession(current.actor, (own, renew) =>
-      backend.people(own, query.trim(), renew),
+    const people = await during("Find people", () =>
+      withSession(current.actor, (own, renew) => backend.people(own, query.trim(), renew)),
     );
     settle({ status: "done", people });
   } catch (error) {
@@ -1592,8 +1612,10 @@ export const suggestsPeople = (account) => backendFor(account)?.typeahead === tr
 
 /** People on an account's network matching `query`, for the suggestions under a handle's field. */
 export const suggestPeople = (actor, query, signal) =>
-  withSession(actor, (own, renew) =>
-    backendFor(own).people(own, query, renew, signal, { typing: true }),
+  during("Suggest people", () =>
+    withSession(actor, (own, renew) =>
+      backendFor(own).people(own, query, renew, signal, { typing: true }),
+    ),
   );
 
 /**
@@ -1855,6 +1877,7 @@ export async function sendCompose(mode) {
       key: `${mode}-send`,
       busyLabel: labels.doing,
       title: `Couldn’t ${labels.verb}.`,
+      trace: mode === "post" ? "Publish a post" : "Reply",
     },
   );
   if (sent) {
@@ -2009,7 +2032,7 @@ async function loadPreview(value) {
   if (!target) return;
   const current = () => !app.accounts.length && app.targetValue === value;
   try {
-    const object = await previewLink(target.href);
+    const object = await during("Preview a link", () => previewLink(target.href));
     if (current()) app.preview = object;
   } catch {
     if (current()) app.preview = null;
@@ -2068,7 +2091,12 @@ async function run() {
         app.accountValue = "";
         app.profileLinkMode = false;
       },
-      { key: "continue", busyLabel: "Connecting…", title: "Connection failed" },
+      {
+        key: "continue",
+        busyLabel: "Connecting…",
+        title: "Connection failed",
+        trace: "Finish signing in",
+      },
     );
     if (!signedIn) {
       app.accountInvalid = true;
