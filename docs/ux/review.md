@@ -5,7 +5,7 @@ description: A review of the interface and a plan to improve it.
 
 # FediTap UX review and improvement plan
 
-Scope: `index.html`, `app.js`, `style.css` at commit `f571c53`. Visual mocks of every flow below are in [`mocks.html`](mocks.html) (open it in a browser; each screen is the real page at phone width in a plain frame, follows the device's light/dark setting and has no toggle), built only from the shared components in `components.css` (since removed) and described in [`components.md`](components.md). Mock IDs such as **B3** refer to screens there.
+Scope: `apps/fedi-tap/index.html`, `app.js`, `style.css` at commit `f571c53`. Visual mocks of every flow below are in [`mocks.html`](mocks.html) (open it in a browser; each screen is the real page at phone width in a plain frame, follows the device's light/dark setting and has no toggle), built only from the shared components in `components.css` (since removed) and described in [`components.md`](components.md). Mock IDs such as **B3** refer to screens there.
 
 Design direction (updated): neutral and task-first. No logo, brand colour, gradient, shadow, emoji or avatar decoration (the connected accounts' avatars are controls, see [components.md](components.md)); system fonts and system colours only; dark mode follows the device automatically with no toggle; screens are titled by what the person is doing ("Sign in", "Open a link", "Post", "Accounts"), not by a product name. The name appears only where the system requires it (page `<title>`, Home Screen name). The app must also work well when added to the Home Screen (section 3a).
 
@@ -109,7 +109,7 @@ What changes when the page runs as a Home Screen web app, and what iOS does not 
 "Not from the Shortcut" cannot be inferred from `document.referrer`: the Shortcut's open-URL action sends no referrer, which looks identical to typing the address or opening a bookmark. Use explicit signals instead:
 
 1. A shared link is present (`?url=` or legacy `#url=`): the person arrived from the Shortcut. Hide the card and remember it.
-2. Change `fedi-tap.cherri` so the no-link launch opens `page + "?via=shortcut"` (the with-link launch already carries `?url=`). The app reads `via`, removes it from the address bar with `history.replaceState` (as it does for OAuth parameters), and remembers it. This needs the Shortcut rebuilt and re-signed, and existing installs without it keep seeing the card until they share a link once or tap "I already have it".
+2. Change `apps/fedi-tap/fedi-tap.cherri` so the no-link launch opens `page + "?via=shortcut"` (the with-link launch already carries `?url=`). The app reads `via`, removes it from the address bar with `history.replaceState` (as it does for OAuth parameters), and remembers it. This needs the Shortcut rebuilt and re-signed, and existing installs without it keep seeing the card until they share a link once or tap "I already have it".
 3. Remember "has the Shortcut" in `localStorage` (separate from the account store, e.g. `feditap.shortcut = "yes" | "dismissed"`). The card hides when set. Storage is per context, so Safari and the Home Screen app each learn separately.
 4. In standalone mode the person cannot have arrived from the Shortcut, so the card shows (with the one-line note that links open in Safari) until dismissed.
 
@@ -131,7 +131,7 @@ No tracking is involved; nothing leaves the device.
 
 ## 5. Implementation plan
 
-No framework. Keep the strict CSP: no inline scripts or styles, so every style goes in `style.css`. After editing `app.js`, regenerate the script hash in `index.html` as `docs/development.md` describes.
+No framework. Keep the strict CSP: no inline scripts or styles, so every style goes in `style.css`. After editing `app.js`, regenerate the script hash in `apps/fedi-tap/index.html` as `docs/development.md` describes.
 
 ### Phase 0 — Structure (small, unblocks the rest)
 - Add a view-state attribute on `<main>` (`data-state="signed-out | ready | loaded"`) and drive visibility from CSS plus one `render()` function, replacing scattered `hidden` toggles in `renderAccounts`, `showAccountManagement`, `resetPreview`, `showPreview`.
@@ -167,7 +167,7 @@ Done, and since replaced by the one-tap account switcher: [components.md, Header
 
 ### Phase 4b — Home Screen web app
 - Add `manifest.webmanifest`, icons and meta tags, `manifest-src 'self'` in the CSP, safe-area padding, standalone detection (section 3a).
-- Implement the Shortcut card rules (section 3b) and change `fedi-tap.cherri` to add `?via=shortcut`; rebuild and sign the Shortcut.
+- Implement the Shortcut card rules (section 3b) and change `apps/fedi-tap/fedi-tap.cherri` to add `?via=shortcut`; rebuild and sign the Shortcut.
 - Real-device test of the standalone OAuth round trip before documenting Home Screen as supported.
 - **Done when:** the page installs with the right name and icon, runs with correct safe areas, hides install hints when standalone, and the Shortcut card shows or hides per the rules.
 

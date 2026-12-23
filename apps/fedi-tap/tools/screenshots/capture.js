@@ -40,7 +40,7 @@ async function reset(page) {
   });
   const page = await context.newPage();
   const shot = async (name) => {
-    const path = `${root}docs/images/${name}.png`;
+    const path = `${root}../../docs/images/${name}.png`;
     await page.waitForTimeout(400); // sheets and focus rings settle
     await page.screenshot({ path });
     execFileSync("convert", [path, "-resize", "600x", "-strip", path]);
@@ -97,7 +97,7 @@ async function reset(page) {
   await page.getByLabel("Description of image 1").fill("A rusty bike chain on a workbench");
   await page.evaluate(() => document.activeElement?.blur());
   await page.waitForTimeout(400);
-  const path = `${root}docs/images/post.png`;
+  const path = `${root}../../docs/images/post.png`;
   await page.screenshot({ path, fullPage: true });
   execFileSync("convert", [path, "-resize", "600x", "-strip", path]);
   await context.close();

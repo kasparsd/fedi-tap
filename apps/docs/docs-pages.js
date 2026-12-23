@@ -7,11 +7,12 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, posix, relative } from "node:path";
 import { Marked } from "marked";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = new URL("../..", import.meta.url).pathname;
+const app = new URL(".", import.meta.url).pathname;
 const docs = join(root, "docs");
 const GITHUB = "https://github.com/kasparsd/fedi-tap/blob/main/";
-// Pages the build publishes from HTML in docs/, so a link to one stays on the site.
-const PAGES = ["social-web.html"];
+// Pages built from HTML beside this file. A doc links to the source, which the site serves by name.
+const PAGES = { "apps/docs/social-web.html": "social-web.html" };
 
 const walk = (dir) =>
   readdirSync(dir).flatMap((name) => {
@@ -56,9 +57,10 @@ function target(href, from) {
   const inRoot = posix.normalize(posix.join("docs", posix.dirname(from), path));
   const inDocs = inRoot.startsWith("docs/") ? inRoot.slice(5) : null;
   if (!existsSync(join(root, inRoot))) throw new Error(`docs/${from} links to a missing ${inRoot}`);
+  if (PAGES[inRoot]) return `${posix.relative(posix.dirname(from), PAGES[inRoot])}${hash}`;
   const onSite = inDocs && published(inDocs);
   if (onSite && inDocs.endsWith(".md")) return `${path.slice(0, -3)}.html${hash}`;
-  if (onSite && (PAGES.includes(inDocs) || /\.(png|jpe?g)$/.test(inDocs))) return href;
+  if (onSite && /\.(png|jpe?g)$/.test(inDocs)) return href;
   return `${GITHUB}${inRoot}${hash}`;
 }
 
@@ -146,7 +148,7 @@ export function build(csp) {
   );
   const home = { name: "index.md", title: "Documentation", description: "FediTap documentation." };
   output.set("index.html", page({ ...home, html: `<h1>Documentation</h1>\n${index(pages)}`, csp }));
-  output.set("docs.css", readFileSync(join(root, "tools/docs.css")));
+  output.set("docs.css", readFileSync(join(app, "docs.css")));
   for (const name of all.filter((file) => /\.(png|jpe?g)$/.test(file))) {
     output.set(name, readFileSync(join(docs, name)));
   }
@@ -170,18 +172,19 @@ export function docsPages(csp) {
     name: "feditap-docs",
     generateBundle() {
       for (const [name, source] of build(csp)) {
-        this.emitFile({ type: "asset", fileName: `docs/${name}`, source });
+        this.emitFile({ type: "asset", fileName: name, source });
       }
     },
-    // The dev server renders them as they are asked for. Vite serves the HTML files in docs/ itself.
+    // The dev server renders them as they are asked for. Vite serves the HTML files beside this one.
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
-        const path = /^\/docs\/([^?#]*)/.exec(request.url)?.[1];
-        if (path === undefined || PAGES.includes(path)) return next();
+        const path = /^\/([^?#]*)/.exec(request.url)[1] || "index.html";
+        if (Object.values(PAGES).includes(path) || !/\.(html|css|png|jpe?g)$/.test(path))
+          return next();
         try {
-          const source = build().get(path || "index.html");
+          const source = build().get(path);
           if (source === undefined) return next();
-          response.setHeader("content-type", types[posix.extname(path || ".html")] ?? "image/jpeg");
+          response.setHeader("content-type", types[posix.extname(path)] ?? "image/jpeg");
           response.end(source);
         } catch (error) {
           next(error);

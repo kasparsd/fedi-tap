@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { atproto, resetAtproto } from "./mock-atproto.js";
 import { SITE_LINKS, site } from "./mock-site.js";
 
-const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const ROOT = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 export const PORT = Number(process.env.PORT || 8443);
 const DELAY_MS = Number(process.env.DELAY_MS ?? 400);
 // The name other devices reach this server by, to try the app on a phone (PUBLIC_HOST=192.168.1.20).

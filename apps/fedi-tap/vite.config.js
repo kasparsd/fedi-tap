@@ -1,6 +1,5 @@
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vite";
-import { docsPages } from "./tools/docs-pages.js";
 import { certificate, mockServer, PORT } from "./tools/mock-server.js";
 
 // The published page may only load its own script and stylesheet and talk to HTTPS servers. It submits
@@ -55,13 +54,14 @@ const server = {
 export default defineConfig({
   // Relative URLs, so the page works under any path (GitHub Pages serves it at /fedi-tap/).
   base: "./",
-  plugins: [svelte(), mockServer(), contentSecurityPolicy(), docsPages(CSP)],
+  plugins: [svelte(), mockServer(), contentSecurityPolicy()],
   build: {
     // No data: URIs (img-src is 'self') and no inline polyfill.
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
-    // The app, and the illustration of how the forms of a post link to each other.
-    rollupOptions: { input: ["index.html", "docs/social-web.html"] },
+    // The published folder is at the root of the repository; the docs build adds docs/ to it.
+    outDir: "../../dist",
+    emptyOutDir: true,
   },
   server,
   preview: {

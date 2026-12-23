@@ -7,19 +7,19 @@
   },
   "files": {
     "includes": [
-      "src/**/*.js",
-      "src/**/*.css",
-      "index.html",
-      "vite.config.js",
-      "svelte.config.js",
-      "jsconfig.json",
-      "public/manifest.webmanifest",
-      "public/client.json",
+      "apps/*/src/**/*.js",
+      "apps/*/src/**/*.css",
+      "apps/fedi-tap/index.html",
+      "apps/*/*.js",
+      "apps/*/jsconfig.json",
+      "apps/fedi-tap/public/manifest.webmanifest",
+      "apps/fedi-tap/public/client.json",
       "package.json",
+      "apps/*/package.json",
       "biome.json",
-      "tools/**/*.js",
-      "e2e/**/*.js",
-      "playwright.config.js"
+      "apps/fedi-tap/tools/**/*.js",
+      "apps/fedi-tap/e2e/**/*.js",
+      "apps/docs/docs.css"
     ]
   },
   "formatter": {

@@ -11,9 +11,9 @@ Current results, signed out. [How they were tested](checkpoints/2026-12-23-integ
 
 ## How the forms link
 
-[![A post with its web address, and the link that leads from it to the same post on ActivityPub. Open the interactive illustration.](images/social-web.png)](social-web.html)
+[![A post with its web address, and the link that leads from it to the same post on ActivityPub. Open the interactive illustration.](images/social-web.png)](../apps/docs/social-web.html)
 
-*Social Web. It includes mappings no specification defines, marked "Proposed", and FediTap does not read all of them. [Try the illustration](social-web.html).*
+*Social Web. It includes mappings no specification defines, marked "Proposed", and FediTap does not read all of them. [Try the illustration](../apps/docs/social-web.html).*
 
 ## Summary
 

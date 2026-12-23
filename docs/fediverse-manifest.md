@@ -5,9 +5,9 @@ description: What fediverse users expect and contribute, and what builders ensur
 
 # The fediverse manifesto
 
-[![A post with its web address, and the link that leads from it to the same post on ActivityPub. Open the interactive illustration.](images/social-web.png)](social-web.html)
+[![A post with its web address, and the link that leads from it to the same post on ActivityPub. Open the interactive illustration.](images/social-web.png)](../apps/docs/social-web.html)
 
-*Social Web. [Try the illustration](social-web.html).*
+*Social Web. [Try the illustration](../apps/docs/social-web.html).*
 
 ## Users
 

@@ -50,5 +50,5 @@ jobs:
         if: failure()
         with:
           name: e2e-results
-          path: test-results
+          path: apps/fedi-tap/test-results
           retention-days: 7

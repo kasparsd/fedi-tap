@@ -1,0 +1,15 @@
+{
+  "name": "docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "node check.js"
+  },
+  "devDependencies": {
+    "marked": "^18.4.4",
+    "vite": "^8.3.8"
+  }
+}
