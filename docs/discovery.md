@@ -1,6 +1,6 @@
 # How discovery should work
 
-A shared link is usually a web page's address. To like, repost or reply, a reader has to get from that page to the object behind it: an ActivityPub object, or an atproto record. This is what a page has to publish for that. Which sites do it is in [integrations](integrations.md).
+A shared link is usually a web page. To like, repost or reply, FediTap has to find the ActivityPub object or atproto record behind it. This page says what a site should publish for that. [Integrations](integrations.md) says which sites do.
 
 ```mermaid
 flowchart LR
@@ -13,9 +13,9 @@ flowchart LR
 
 ## Fediverse (ActivityPub)
 
-[ActivityPub](https://www.w3.org/TR/activitypub/#retrieving-objects) (W3C Recommendation) is about the object's own address, its `id`: a server MUST present the object for `Accept: application/ld+json; profile="https://www.w3.org/ns/activitystreams"` and SHOULD also for `application/activity+json`. It does not say how to get from a web page to that object.
+[ActivityPub](https://www.w3.org/TR/activitypub/#retrieving-objects), a W3C Recommendation, only covers the object's own address, its `id`. A server MUST return the object there for `Accept: application/ld+json; profile="https://www.w3.org/ns/activitystreams"`, and SHOULD for `application/activity+json`.
 
-That is covered by [ActivityPub and HTML Discovery](https://swicg.github.io/activitypub-html-discovery/), a **draft** report of the W3C Social Web Incubator Group, not a standard. For a page about a post or profile:
+Getting from a web page to the object is covered by [ActivityPub and HTML Discovery](https://swicg.github.io/activitypub-html-discovery/), a **draft** from a W3C community group. It is not a standard.
 
 | Level | The page should |
 | --- | --- |
@@ -23,11 +23,11 @@ That is covered by [ActivityPub and HTML Discovery](https://swicg.github.io/acti
 | SHOULD | name the object in its head: `<link rel="alternate" type="application/activity+json" href="…id…">` |
 | SHOULD | send the same as a header: `Link: <…id…>; rel="alternate"; type="application/activity+json"` |
 | SHOULD | name its author: `<link rel="author" type="application/activity+json" href="…actor id…">` |
-| MAY | add `<meta name="fediverse:creator" content="@user@example.com">` (credits the author, does not identify the page's object) |
+| MAY | add `<meta name="fediverse:creator" content="@user@example.com">` (credits the author; does not identify the object) |
 
-The object, in turn, SHOULD name the page in `url`, as a `Link` with `mediaType: "text/html"`.
+The object SHOULD name the page in `url`, as a `Link` with `mediaType: "text/html"`.
 
-For a browser app such as FediTap, the responses also need CORS: `Access-Control-Allow-Origin` on the page and on the object. No discovery document asks for this; it is how browsers work. A request with the `profile` form of `Accept` is preceded by an `OPTIONS` preflight, which must succeed too.
+A browser app also needs `Access-Control-Allow-Origin` on the page and the object. No discovery document asks for it. The `profile` form of `Accept` also triggers an `OPTIONS` preflight, which must succeed.
 
 ```mermaid
 flowchart LR
@@ -47,10 +47,10 @@ There is no W3C or IETF standard. [standard.site](https://standard.site/docs/ver
 
 - A post page has `<link rel="site.standard.document" href="at://did/site.standard.document/rkey">`.
 - The domain serves `/.well-known/site.standard.publication` with the publication's `at://` address (with the publication's path appended when it isn't at the root).
-- The publication record's `url` plus the document's `path` is the page's address. This is how a reader checks the claim.
-- The document's `bskyPostRef` (optional) names the Bluesky post. Without it there is nothing to like, repost or reply to on Bluesky.
+- The publication's `url` plus the document's `path` is the page's address. Readers check this.
+- The document's optional `bskyPostRef` names the Bluesky post. Without it there is nothing to like, repost or reply to.
 
-`<meta name="at:canonical">` and `<meta name="at:alternate">` are also in use; I found no specification for them in the standard.site docs. FediTap reads `at:canonical` only when it names a `site.standard.document`, and `at:alternate` only when it names an `app.bsky.feed.post`, because sites differ. CORS matters here too.
+Sites also use `<meta name="at:canonical">` and `<meta name="at:alternate">`, which I found no specification for. They use them differently, so FediTap reads `at:canonical` only for a `site.standard.document` and `at:alternate` only for an `app.bsky.feed.post`. CORS matters here too.
 
 ```mermaid
 flowchart LR
@@ -66,7 +66,7 @@ flowchart LR
   pub -. "url + document path = page address" .-> page
 ```
 
-Solid lines are references to follow. The dotted line is the check: a record that doesn't lead back to the page proves nothing about it.
+Solid lines are references. The dotted line is the check: a record that doesn't lead back to the page is not trusted.
 
 ## How FediTap discovers
 
@@ -93,11 +93,11 @@ flowchart TD
   what -- nothing --> none([Plain shared link])
 ```
 
-FediTap does not read the `Link` header. Asking the card service is described under "Privacy and security" in the [README](../README.md).
+FediTap does not read the `Link` header. The [README](../README.md) explains what the card service learns.
 
 ### With a Fediverse account
 
-The account's server resolves the link, so the page's CORS doesn't matter to it, but the site's server-to-server behaviour does.
+Your server fetches the link, so CORS doesn't affect it. How the site answers other servers does.
 
 ```mermaid
 flowchart TD
@@ -112,9 +112,11 @@ flowchart TD
 
 ## Discovery traces
 
-Under a loaded link, or one that didn't open, **Discovery traces** (closed at first) runs each route above on its own, through the same code the app uses, and shows what it found and every request and response: JSON indented, a web page as the tags of its head, long bodies cut. It works without an account; with accounts, each one's server is asked too. Nothing is requested until it is opened. `&debug` on the address opens it.
+**Discovery traces**, under a link, runs each route above through the app's own code. It shows each result with its requests and responses: JSON indented, web pages cut to their head tags, long bodies trimmed. It works without an account. With accounts, it also asks each account's server.
 
-**Copy report** gives Markdown to paste into an upstream issue. It leaves out the accounts' results. A request that got no answer and one refused by CORS look the same, because the browser doesn't say which.
+Nothing is requested until you open it. Add `&debug` to the address to open it straight away.
+
+**Copy report** gives Markdown for an upstream issue, without your accounts' results. The browser can't tell a CORS refusal from no answer, so both look the same.
 
 ## Check a link
 
