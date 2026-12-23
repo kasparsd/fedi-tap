@@ -39,6 +39,7 @@ export const UNSHARED_DOCUMENT_KEY = "3kunsharedaaa";
 export const BLOCKED_DOCUMENT_KEY = "3kblockedaaaa";
 const BLOCKED_PUBLICATION_KEY = "3kblockedpubl";
 export const PUBLICATION_KEY = "3kpublication";
+export const DOCUMENT_ONLY_KEY = "3kdoconlyaaaa";
 
 export const ALICE = ACCOUNTS["alice.test"].did;
 
@@ -67,6 +68,17 @@ function records(origin) {
       title: "Hello, atproto",
       publishedAt: "2026-11-17T09:00:00.000Z",
       textContent: "A long post about publishing to the open social web.",
+      bskyPostRef: {
+        uri: `at://${alice}/app.bsky.feed.post/${POST_KEY}`,
+        cid: POSTS[`at://${alice}/app.bsky.feed.post/${POST_KEY}`].cid,
+      },
+    },
+    [`${alice}/site.standard.document/${DOCUMENT_ONLY_KEY}`]: {
+      $type: "site.standard.document",
+      site: `at://${alice}/site.standard.publication/${PUBLICATION_KEY}`,
+      path: "/site/post-document-only/",
+      title: "Hello again, atproto",
+      publishedAt: "2026-11-17T09:30:00.000Z",
       bskyPostRef: {
         uri: `at://${alice}/app.bsky.feed.post/${POST_KEY}`,
         cid: POSTS[`at://${alice}/app.bsky.feed.post/${POST_KEY}`].cid,

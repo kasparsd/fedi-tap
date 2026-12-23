@@ -19,6 +19,7 @@
 import {
   ALICE,
   DOCUMENT_KEY,
+  DOCUMENT_ONLY_KEY,
   POST_KEY,
   PUBLICATION_KEY,
   UNSHARED_DOCUMENT_KEY,
@@ -30,6 +31,7 @@ const HTML = "text/html; charset=utf-8";
 function tags(origin) {
   const document = `at://${ALICE}/site.standard.document/${DOCUMENT_KEY}`;
   const publication = `at://${ALICE}/site.standard.publication/${PUBLICATION_KEY}`;
+  const documentOnly = `at://${ALICE}/site.standard.document/${DOCUMENT_ONLY_KEY}`;
   return {
     activitypub: (href) => `<link rel="alternate" type="application/activity+json" href="${href}">`,
     // What the ATmosphere plugin writes on a post: the document, the publication, and the Bluesky post.
@@ -40,8 +42,8 @@ function tags(origin) {
       `<meta name="at:alternate" content="at://${ALICE}/app.bsky.feed.post/${POST_KEY}">`,
     ].join("\n"),
     documentOnly: [
-      `<link rel="site.standard.document" href="${document}">`,
-      `<meta name="at:canonical" content="${document}">`,
+      `<link rel="site.standard.document" href="${documentOnly}">`,
+      `<meta name="at:canonical" content="${documentOnly}">`,
     ].join("\n"),
     unshared: `<link rel="site.standard.document" href="at://${ALICE}/site.standard.document/${UNSHARED_DOCUMENT_KEY}">`,
     publication: `<link rel="site.standard.publication" href="${publication}">`,

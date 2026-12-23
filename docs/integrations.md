@@ -2,13 +2,13 @@
 
 Test results and open issues for each publisher whose links people open in FediTap. [How discovery should work](discovery.md) lists what a page should publish.
 
-Tested on 2026-12-23 against live sites, signed out, in Chromium, with FediTap built from `main` at `a9f76a7`. Links opened with a connected account were not re-tested. Sites change, so reproduce an issue before you report it.
+Tested on 2026-12-23 against live sites (unless a section says otherwise), signed out, in Chromium, with FediTap built from `main` at `a9f76a7`. Links opened with a connected account were not re-tested. Sites change, so reproduce an issue before you report it.
 
 ## Summary
 
 | Publisher | Links tested | Result signed out | Open issues |
 | --- | --- | --- | --- |
-| [WordPress with ActivityPub](#wordpress-with-activitypub) | post, front page | resolves | none |
+| [WordPress with ActivityPub](#wordpress-with-activitypub) | post | resolves | none |
 | [WordPress with ATmosphere](#wordpress-with-atmosphere) | front page | no published post to test | [`atmosphere-missing-publication`](#atmosphere-missing-publication) |
 | [Bluesky](#bluesky) | post, profile | resolves | none |
 | [Mastodon](#mastodon) (`mastodon.social`) | post, profile | does not resolve | [`mastodon-cors`](#mastodon-cors) |
@@ -25,18 +25,37 @@ Each publisher has the same **Works** checklist, for links opened signed out. A 
 
 ## WordPress with ActivityPub
 
-Tested on `https://kaspars.net/blog/activitypub-and-webmentions`. The address answers with ActivityPub, and the head and the `Link` header name the object. The page and the object allow any origin.
+Headers and tags were checked on 2026-12-23 on a clean install: WordPress 7.2 with only [ActivityPub](https://wordpress.org/plugins/activitypub/) 9.6.0, default settings unless noted.
+
+| Page | ActivityPub in head, `Link` header and response | Any origin allowed |
+| --- | --- | --- |
+| Post | yes | yes |
+| Author page | yes | yes |
+| Front page, author profiles only (default) | no | no |
+| Front page, blog profile on | yes | yes |
+
+FediTap was not run against the clean install. It resolved a post on a live WordPress site with the plugin.
 
 ### Works
 
 - [x] A post link resolves to the post
-- [x] The front page or profile link resolves to the account
+- [ ] The front page or profile link resolves to the account (author pages publish it; the front page only with the blog profile on; not tested in FediTap)
 - [x] Browsers can read the post page (CORS)
 - [x] The post page names its object or record
 
 ### Known issues
 
-None found.
+None found. With author profiles only, the front page has no account to point to.
+
+### Reproduce
+
+On a clean install at `$site` with a post at `/hello/`:
+
+```sh
+for u in "$site/hello/" "$site/" "$site/author/name/"; do
+  echo "$u"; curl -sS -D- -o /dev/null -H 'Origin: https://kasparsd.github.io' -H 'Accept: text/html' "$u" | grep -iE '^(HTTP|link|access-control-allow-origin)'
+done
+```
 
 ## WordPress with ATmosphere
 
