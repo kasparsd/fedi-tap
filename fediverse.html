@@ -12,6 +12,7 @@
   <h1>One URL, many forms</h1>
 
   <div class="controls">
+    <button type="button" class="about-open" id="about-open" aria-haspopup="dialog">About</button>
     <span aria-hidden="true">Animate:</span>
     <button type="button" id="pause"></button>
   </div>
@@ -55,8 +56,23 @@
     <button type="button" class="side on" data-row="to" data-places="1" aria-label="Next form to link to"></button>
   </div>
 
-  <p class="note">"Proposed" marks a link no specification defines. Swipe either row, or use the arrow keys. The person and addresses are made up.</p>
   <p class="hidden" role="status" id="status"></p>
+
+  <dialog class="about" id="about" aria-labelledby="about-title">
+    <div class="about-body">
+      <div class="bubble-head">
+        <h2 id="about-title">One URL, many forms</h2>
+        <button type="button" class="close" id="about-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="about-text">
+        <p>A post or a profile is one thing with many forms: a web page, an ActivityPub object, a record on ATproto, an entry in a feed. Links between them let you start from any one and reach the others.</p>
+        <p>The top row is the form you have, and the bottom row the one it links to. Swipe either row, or use the arrow keys. The <b>i</b> button shows how the link is published.</p>
+        <p>"Proposed" marks a link no specification defines. The person and addresses are made up.</p>
+        <p>FediTap opens a shared link in your own account, so you can reply, like and repost. It does not read all of the links shown here.</p>
+        <p><a href="https://kasparsd.github.io/fedi-tap/" target="_blank" rel="noopener">Open FediTap</a> · <a href="https://github.com/kasparsd/fedi-tap" target="_blank" rel="noopener">Source on GitHub</a></p>
+      </div>
+    </div>
+  </dialog>
 </main>
 
 <script type="module" src="./src/fediverse/fediverse.js"></script>

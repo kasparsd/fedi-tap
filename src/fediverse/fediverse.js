@@ -285,7 +285,11 @@ function avatar(size) {
   return svg;
 }
 
-function card(kind) {
+// How each protocol writes who this is. The rest go by the domain.
+const HANDLES = { ap: "@dana@dana.example", at: "@dana.example", nostr: "dana@dana.example" };
+
+function card(kind, source) {
+  const handle = HANDLES[source] ?? "dana.example";
   const object = $("object");
   object.className = `object ${{ Post: "post", Profile: "profile" }[kind]}`;
   object.setAttribute("aria-label", kind);
@@ -293,13 +297,13 @@ function card(kind) {
     object.replaceChildren(
       avatar(36),
       el("strong", "Dana Writer"),
-      el("span", "@dana@dana.example", "handle"),
+      el("span", handle, "handle"),
       el("p", "Grows things. Writes about most of them."),
     );
   } else {
     const who = el("div", "", "who");
     const name = el("div");
-    name.append(el("strong", "Dana Writer"), el("small", "dana.example"));
+    name.append(el("strong", "Dana Writer"), el("small", handle));
     who.append(avatar(36), name);
     object.replaceChildren(
       who,
@@ -543,6 +547,7 @@ function follow() {
   const now = `${thing} ${rows.from.chosen} ${rows.to.chosen}`;
   if (now !== shown) {
     shown = now;
+    card(THINGS[thing].name, rows.from.chosen);
     explain(form(rows.from.chosen), form(rows.to.chosen));
     remember();
     announce(
@@ -624,7 +629,6 @@ function update() {
   for (const button of $("kinds").children) {
     button.setAttribute("aria-pressed", String(button.textContent === THINGS[thing].name));
   }
-  card(THINGS[thing].name);
   shown = "";
   follow();
 }
@@ -685,7 +689,8 @@ document.addEventListener("keydown", (event) => {
     event.ctrlKey ||
     event.metaKey ||
     event.shiftKey ||
-    $("bubble").contains(event.target)
+    $("bubble").contains(event.target) ||
+    $("about").open
   )
     return;
   event.preventDefault();
@@ -755,6 +760,17 @@ window.addEventListener("pointercancel", () => {
   }
 });
 
+// What this page is. It stops the playing, and closes with Escape, its button or a click outside it.
+$("about-open").addEventListener("click", () => {
+  stop();
+  bubble(false);
+  $("about").showModal();
+});
+$("about-close").addEventListener("click", () => $("about").close());
+$("about").addEventListener("click", (event) => {
+  if (event.target === $("about")) $("about").close();
+});
+
 // The bubble stops the playing, so that what it says holds still.
 function bubble(open) {
   const dialog = $("bubble");
@@ -818,7 +834,6 @@ if (["kind", "from", "to"].some((name) => asked.has(name))) {
   start = { from, to };
 }
 
-card(THINGS[thing].name);
 rows.from.fill(sources, start.from);
 rows.to.fill(destinations(start.from), start.to);
 update();
