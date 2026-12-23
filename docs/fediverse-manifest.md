@@ -2,7 +2,7 @@
 
 [![A post with its web address, and the link that leads from it to the same post on ActivityPub. Open the interactive illustration.](images/one-url-many-forms.png)](https://kasparsd.github.io/fedi-tap/fediverse.html)
 
-*One URL, many forms. [Try the illustration](https://kasparsd.github.io/fedi-tap/fediverse.html).*
+*Fediverse Discovery. [Try the illustration](https://kasparsd.github.io/fedi-tap/fediverse.html).*
 
 ## Users
 
