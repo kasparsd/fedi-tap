@@ -21,9 +21,18 @@ Tested on 2026-12-23 against live sites, signed out, in Chromium, with FediTap b
 
 "Opens" means FediTap shows the post, or the profile or account behind a front page. Following and reacting need an account.
 
+Each publisher has the same **Works** checklist, for links opened signed out. A ticked item was seen working. Following and reacting with an account were not tested against live sites.
+
 ## WordPress with ActivityPub
 
 Tested on `https://kaspars.net/blog/activitypub-and-webmentions`. The address answers with ActivityPub, and the head and the `Link` header name the object. The page and the object allow any origin.
+
+### Works
+
+- [x] A post link opens the post
+- [x] The front page or profile link opens the account
+- [x] Browsers can read the post page (CORS)
+- [x] The post page names its object or record
 
 ### Known issues
 
@@ -44,6 +53,13 @@ None found.
 - The Bluesky post is optional, site-wide or per post. A long post can become a thread. Which post of a thread the tags name was not confirmed.
 - If the site also runs the ActivityPub plugin, FediTap opens the ActivityPub post first.
 
+### Works
+
+- [ ] A post link opens the post (not tested)
+- [ ] The front page or profile link opens the account (not tested)
+- [ ] Browsers can read the post page (CORS) (not tested)
+- [ ] The post page names its object or record (expected from the plugin's source, not tested)
+
 ### Known issues
 
 - [ ] <a id="atmosphere-missing-publication"></a>[`atmosphere-missing-publication`](#atmosphere-missing-publication) **The site names a publication record that doesn't exist.** Seen on `kaspars.net` with ATmosphere 2.6.2. The front page and `.well-known` name the record, but the account's server answers `RecordNotFound` and holds no documents. The cause is unknown. To try: check the plugin's connection and publish again.
@@ -61,6 +77,13 @@ curl -sS "$pds/xrpc/com.atproto.repo.getRecord?repo=$did&collection=site.standar
 
 Tested on `https://bsky.app/profile/bsky.app` and its posts. FediTap reads them from Bluesky's public API and does not load the web page.
 
+### Works
+
+- [x] A post link opens the post
+- [x] The front page or profile link opens the account
+- [x] Browsers can read the post page (CORS) (not needed: read from the public API)
+- [x] The post page names its object or record (not needed: the address names it)
+
 ### Known issues
 
 None found.
@@ -68,6 +91,13 @@ None found.
 ## Mastodon
 
 Tested on `https://mastodon.social/@Gargron/117834334795873919`. The post names its object in the head and the `Link` header, and answers with ActivityPub.
+
+### Works
+
+- [ ] A post link opens the post
+- [ ] The front page or profile link opens the account
+- [ ] Browsers can read the post page (CORS)
+- [x] The post page names its object or record
 
 ### Known issues
 
@@ -86,6 +116,13 @@ done
 Tested on `joshuawold.com`, Ghost 6.84 with ActivityPub on. The post (`https://joshuawold.com/the-ui-problem/`) and the front page do not open. The post's ActivityPub article opens at its own address:
 
 `https://joshuawold.com/.ghost/activitypub/article/21235407-7047-46bf-b99d-4606d6b3de14`
+
+### Works
+
+- [ ] A post link opens the post
+- [ ] The front page or profile link opens the account
+- [ ] Browsers can read the post page (CORS)
+- [ ] The post page names its object or record
 
 ### Known issues
 
@@ -115,6 +152,13 @@ Tested on `www.manton.org`. Other Micro.blog sites may differ. Signed out, FediT
 
 The signed-out post opens despite the issues below because FediTap sends a plain `Accept`, which needs no preflight, and accepts the `manton.org` id for the `www` page ([evidence](checkpoints/2026-12-17-signed-out-preview.md)).
 
+### Works
+
+- [x] A post link opens the post
+- [x] The front page or profile link opens the account
+- [x] Browsers can read the post page (CORS)
+- [ ] The post page names its object or record
+
 ### Known issues
 
 - [ ] <a id="microblog-id-redirect"></a>[`microblog-id-redirect`](#microblog-id-redirect) **An object's `id` redirects to another host.** The `manton.org` id redirects to `www.manton.org`. Fix: serve the object at its `id`, or use the `www` address as the `id`. This probably explains the WordPress failure, because the plugin's code accepts a document only under its own `id`. The failure was not traced on the server. Reported: [microdotblog/issues#270](https://github.com/microdotblog/issues/issues/270).
@@ -143,6 +187,13 @@ curl -sSI -X OPTIONS -H 'Origin: https://kasparsd.github.io' -H 'Access-Control-
 
 The post opens its Bluesky post, and the front page opens the publishing account. FediTap finds both through the [card service](#card-service). The post offers no ActivityPub object.
 
+### Works
+
+- [x] A post link opens the post (through the card service)
+- [x] The front page or profile link opens the account (through the card service)
+- [ ] Browsers can read the post page (CORS)
+- [x] The post page names its object or record
+
 ### Known issues
 
 - [ ] <a id="leaflet-cors"></a>[`leaflet-cors`](#leaflet-cors) **Post pages send no CORS header.** Browser apps can't read the page. Fix: send `Access-Control-Allow-Origin: *`.
@@ -154,6 +205,13 @@ Run [Check a link](discovery.md#check-a-link) on `https://lab.leaflet.pub/3n4nv7
 ## pckt
 
 A post opens its author with a notice, and the front page opens the publishing account. No ActivityPub object was offered.
+
+### Works
+
+- [ ] A post link opens the post (opens the author)
+- [x] The front page or profile link opens the account (through the card service)
+- [ ] Browsers can read the post page (CORS)
+- [x] The post page names its object or record
 
 ### Known issues
 
@@ -169,6 +227,13 @@ A post opens its author with a notice, and the front page opens the publishing a
 
 A post opens its author with a notice, and the front page opens the publishing account. No ActivityPub object was offered.
 
+### Works
+
+- [ ] A post link opens the post (opens the author)
+- [x] The front page or profile link opens the account (through the card service)
+- [ ] Browsers can read the post page (CORS)
+- [x] The post page names its object or record
+
 ### Known issues
 
 - [ ] <a id="offprint-cors"></a>[`offprint-cors`](#offprint-cors) **Post pages send no CORS header.** Browser apps can't read the page. Fix: send `Access-Control-Allow-Origin: *`.
@@ -182,6 +247,13 @@ A post opens its author with a notice, and the front page opens the publishing a
 ## GreenGale
 
 Tested on the post `https://greengale.app/greengale.app/3mhikwe7hyt2h` and the front page `https://greengale.app/hyl.st`. Neither opens. No ActivityPub object was offered.
+
+### Works
+
+- [ ] A post link opens the post
+- [ ] The front page or profile link opens the account
+- [ ] Browsers can read the post page (CORS)
+- [x] The post page names its object or record
 
 ### Known issues
 
