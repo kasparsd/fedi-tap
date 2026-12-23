@@ -11,6 +11,8 @@ flowchart LR
   post --> act
 ```
 
+[One URL, many forms](illustrations/one-url-many-forms.html) is a standalone illustration of how the forms of a post, profile or image can point to each other. Open the file in a browser. It includes mappings no specification defines, marked "Proposed", and FediTap does not read all of them.
+
 ## Fediverse (ActivityPub)
 
 [ActivityPub](https://www.w3.org/TR/activitypub/#retrieving-objects), a W3C Recommendation, covers only the object's own address, its `id`. A server MUST return the object at that address for `Accept: application/ld+json; profile="https://www.w3.org/ns/activitystreams"`, and SHOULD for `application/activity+json`.

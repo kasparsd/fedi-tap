@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One URL, many forms</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: #111; font-family: Helvetica, Arial, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 24px 12px 40px; display: flex; flex-direction: column; align-items: center; }
+  h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  button { font: inherit; color: inherit; cursor: pointer; background: #fff; border: 1.5px solid #111; }
+  button:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+  svg { flex: none; }
+  .row { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; }
+  .round { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; padding: 0; flex: none; }
+  .top { display: flex; align-items: center; justify-content: center; gap: 10px; width: 220px; max-width: 60%; height: 60px; border-radius: 30px; background: #111; color: #fff; font-weight: 600; border: 1.5px solid #111; }
+  .address { margin: 8px 0 0; font: 13px "Courier New", monospace; color: #444; overflow-wrap: anywhere; text-align: center; min-height: 18px; }
+  .stem { width: 1.5px; height: 30px; background: #111; }
+  .kinds { display: flex; gap: 4px; padding: 4px; margin-bottom: 8px; background: #f3f3f1; border-radius: 999px; }
+  .kinds button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: transparent; font-size: 14px; }
+  .kinds button[aria-pressed="true"] { background: #111; color: #fff; }
+  .object { width: 300px; max-width: 100%; height: 210px; padding: 18px; border: 1.5px solid #111; border-radius: 16px; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+  .object p { margin: 0; }
+  .who { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .who small, .handle { display: block; color: #555; font-size: 13px; }
+  .body { font-size: 18px; line-height: 1.4; }
+  .profile { align-items: center; text-align: center; gap: 6px; }
+  .profile strong { font-size: 20px; }
+  .picture svg { width: 100%; height: 130px; }
+  .rel { font-size: 20px; padding: 6px 0; }
+  .carriers { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .carriers li { font: 13px "Courier New", monospace; padding: 6px 12px; border: 1.5px solid #111; border-radius: 999px; transition: opacity .3s; }
+  .carriers li.off { opacity: .55; border-style: dashed; }
+  .strip { display: flex; gap: 8px; width: 100%; overflow-x: auto; scroll-snap-type: x proximity; padding: 8px 4px; scrollbar-width: thin; }
+  .leaf { flex: 0 0 calc((100% - 24px) / 4); height: 80px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; scroll-snap-align: center; font-size: 14px; padding: 0 4px; }
+  .leaf[aria-current="true"] { background: #111; color: #fff; }
+  .controls { display: flex; gap: 8px; align-items: center; margin: 4px 0 12px; }
+  .pause { min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 14px; }
+  .how { width: 100%; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .how li { background: #f3f3f1; border-radius: 12px; padding: 10px 14px; }
+  .how b { display: block; font-size: 12px; margin-bottom: 4px; font-weight: 600; color: #444; }
+  .how code { display: block; font: 12px/1.6 "Courier New", monospace; white-space: pre; overflow-x: auto; }
+  .how li.off { background: #fff; border: 1.5px dashed #bbb; }
+  .note { font-size: 13px; color: #555; text-align: center; margin: 14px 0 0; }
+  @media (max-width: 520px) { .leaf { flex-basis: calc((100% - 16px) / 3); font-size: 13px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>One URL, many forms: how representations of one thing point to each other</h1>
+
+  <div class="row">
+    <button type="button" class="round" id="prev" aria-label="Previous form as the URL"></button>
+    <div class="top" id="top" aria-live="polite"></div>
+    <button type="button" class="round" id="next" aria-label="Next form as the URL"></button>
+  </div>
+  <p class="address" id="address"></p>
+  <div class="stem"></div>
+  <div class="kinds" id="kinds" role="group" aria-label="Kind of thing"></div>
+  <article class="object" id="object"></article>
+  <div class="stem"></div>
+  <div class="rel">rel=alternate</div>
+  <ul class="carriers" id="carriers" aria-label="Where the link can be published"></ul>
+  <div class="stem"></div>
+  <div class="strip" id="strip" role="group" aria-label="Other forms of the same thing"></div>
+  <div class="controls"><button type="button" class="pause" id="pause"></button></div>
+  <ul class="how" id="how"></ul>
+  <p class="note">"Proposed" means no specification defines this mapping. The person and addresses are made up.</p>
+</main>
+
+<script>
+"use strict";
+
+// ActivityPub and RSS logos are from Simple Icons (CC0). The other marks are drawn here.
+const ICONS = {
+  globe: { d: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" },
+  activitypub: { fill: true, d: "M10.91 4.442L0 10.74v2.52L8.727 8.22v10.077l2.182 1.26zM6.545 12l-4.364 2.52 4.364 2.518zm6.545-2.52L17.455 12l-4.364 2.52zm0-5.038L24 10.74v2.52l-10.91 6.298v-2.52L21.819 12 13.091 6.96z" },
+  at: { d: "M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-4 7.5" },
+  nostr: { d: "M7.5 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M21.5 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M14.5 19a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M7.5 6h9M6.2 8.2l4.6 8.6M17.8 8.2l-4.6 8.6" },
+  feed: { fill: true, d: "M19.199 24C19.199 13.467 10.533 4.8 0 4.8V0c13.165 0 24 10.835 24 24h-4.801zM3.291 17.415c1.814 0 3.293 1.479 3.293 3.295 0 1.813-1.485 3.29-3.301 3.29C1.47 24 0 22.526 0 20.71s1.475-3.294 3.291-3.295zM15.909 24h-4.665c0-6.169-5.075-11.245-11.244-11.245V8.09c8.727 0 15.909 7.184 15.909 15.91z" },
+  atom: { d: "M13.5 12a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0M2 12c0-6 20-6 20 0S2 18 2 12M7 3.300c5.200-3 15.200 14.300 10 17.400S1.800 6.300 7 3.300M17 3.300c5.200 3-4.800 20.400-10 17.400S11.800.3 17 3.300" },
+  json: { d: "M9 3c-3 0-3 2-3 4.5S6 12 3 12c3 0 3 2 3 4.500S6 21 9 21M15 3c3 0 3 2 3 4.500S18 12 21 12c-3 0-3 2-3 4.500S18 21 15 21" },
+  embed: { d: "M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16" },
+  markdown: { d: "M2 5h20v14H2zM6 15V9l3 3 3-3v6M17 9v6M14.500 12.500L17 15l2.500-2.500" },
+  person: { d: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21c1-5 4-7 8-7s7 2 8 7" },
+  picture: { view: "0 0 112 90", d: "M12 6h88q6 0 6 6v66q0 6-6 6H12q-6 0-6-6V12q0-6 6-6M43 30a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 76l30-28 20 17 24-30 22 26" },
+};
+
+const FORMS = [
+  { id: "web", name: "Web", icon: "globe", type: "text/html" },
+  { id: "ap", name: "ActivityPub", icon: "activitypub", type: "application/activity+json" },
+  { id: "at", name: "ATproto", icon: "at", type: "application/json" },
+  { id: "nostr", name: "Nostr", icon: "nostr", type: "application/nostr+json" },
+  { id: "rss", name: "RSS", icon: "feed", type: "application/rss+xml" },
+  { id: "atom", name: "Atom", icon: "atom", type: "application/atom+xml" },
+  { id: "jsonfeed", name: "JSON Feed", icon: "json", type: "application/feed+json" },
+  { id: "oembed", name: "oEmbed", icon: "embed", type: "application/json+oembed" },
+  { id: "markdown", name: "Markdown", icon: "markdown", type: "text/markdown" },
+];
+
+const SITE = "https://dana.example";
+const DID = "did:plc:dana";
+const THINGS = [
+  { name: "Post", path: "/tomatoes", ap: SITE + "/?p=41", at: "at://" + DID + "/site.standard.document/3ktomato", nostr: "nostr:naddr1tomato" },
+  { name: "Profile", path: "/", ap: SITE + "/@dana", at: "at://" + DID, nostr: "nostr:nprofile1dana" },
+  { name: "Image", path: "/harvest", ap: SITE + "/?p=52", at: "at://" + DID + "/site.standard.document/3kharvest", nostr: "nostr:naddr1harvest" },
+];
+
+function address(thing, id) {
+  const page = SITE + thing.path;
+  const under = SITE + (thing.path === "/" ? "" : thing.path);
+  return {
+    web: page,
+    ap: thing.ap,
+    at: thing.at,
+    nostr: thing.nostr,
+    rss: under + "/feed.xml",
+    atom: under + "/atom.xml",
+    jsonfeed: under + "/feed.json",
+    oembed: SITE + "/oembed?url=" + encodeURIComponent(page),
+    markdown: under + "/index.md",
+  }[id];
+}
+
+// Each entry is [code or null, note].
+function mappings(thing, from, to) {
+  const href = address(thing, to.id);
+  const header = `Link: <${href}>;\n  rel="alternate"; type="${to.type}"`;
+  if (from.id === "at") {
+    return {
+      head: [null, "A record is not an HTML page"],
+      header: [null, "A record is not served with its own headers"],
+      known: [null, "The record itself is not on a domain"],
+      inside: [`"alternates": [{ "type": "${to.type}",\n  "uri": "${href}" }]`, "Proposed"],
+    };
+  }
+  if (from.id === "nostr") {
+    return {
+      head: [null, "An event is not an HTML page"],
+      header: [null, "An event has no HTTP headers"],
+      known: [null, "The event itself is not on a domain"],
+      inside: [`["alternate", "${href}", "${to.type}"]`, "Proposed"],
+    };
+  }
+  const isHtml = from.id === "web";
+  const link = `<link rel="alternate" type="${to.type}"\n  href="${href}">`;
+  const result = {
+    head: isHtml ? [link] : [null, "Only an HTML page has a head"],
+    header: [header],
+    known: [null, "No well-known address for this form"],
+  };
+  if (to.id === "ap") {
+    result.known = [`GET /.well-known/webfinger?resource=acct:dana@dana.example\n{ "rel": "self", "type": "${to.type}",\n  "href": "${SITE}/@dana" }`, "WebFinger finds the author, not one post"];
+  }
+  if (to.id === "at") {
+    if (isHtml && thing.name !== "Profile") {
+      result.head = [`<link rel="site.standard.document"\n  href="${href}">`, "standard.site uses its own rel value"];
+      result.header = [header, "Proposed"];
+    } else {
+      if (isHtml) result.head = [link, "Proposed"];
+      result.header = [header, "Proposed"];
+    }
+    result.known = thing.name === "Profile"
+      ? [`GET /.well-known/atproto-did\n${DID}`, "Proves the domain is this account's handle"]
+      : [`GET /.well-known/site.standard.publication\nat://${DID}/site.standard.publication/self`, "Names the publication the document belongs to"];
+  }
+  if (to.id === "nostr") {
+    if (isHtml) result.head = [`<link rel="${thing.name === "Profile" ? "me" : "alternate"}"\n  href="${href}">`, "NIP-21"];
+    result.header = [header, "Proposed"];
+    result.known = [`GET /.well-known/nostr.json?name=dana\n{ "names": { "dana": "<public key>" } }`, "NIP-05 finds the author, not one post"];
+  }
+  return result;
+}
+
+const CARRIERS = [
+  { key: "head", label: "<link> in the HTML head" },
+  { key: "header", label: "Link: response header" },
+  { key: "known", label: "/.well-known/ URI" },
+  { key: "inside", label: "Inside the record" },
+];
+
+const NS = "http://www.w3.org/2000/svg";
+function icon(name, stroke = 2) {
+  const { d, fill, size = [24, 24], view = "0 0 24 24" } = ICONS[name];
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("width", size[0]);
+  svg.setAttribute("height", size[1]);
+  svg.setAttribute("viewBox", view);
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(NS, "path");
+  path.setAttribute("d", d);
+  path.setAttribute("fill", fill ? "currentColor" : "none");
+  if (!fill) {
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", stroke);
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+  }
+  svg.append(path);
+  return svg;
+}
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+const $ = (id) => document.getElementById(id);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+let from = "web";
+let focus = "ap";
+let thing = 0;
+let playing = !reduced.matches;
+let hovering = false;
+
+const others = () => FORMS.filter((f) => f.id !== from);
+const form = (id) => FORMS.find((f) => f.id === id);
+
+// Changes what is highlighted, without rebuilding the leaves, so keyboard focus stays put.
+function show(id, scroll) {
+  focus = id;
+  const strip = $("strip");
+  for (const leaf of strip.children) {
+    const current = leaf.dataset.id === id;
+    leaf.setAttribute("aria-current", String(current));
+    if (current && scroll) {
+      strip.scrollTo({ left: leaf.offsetLeft - strip.offsetLeft - (strip.clientWidth - leaf.clientWidth) / 2, behavior: reduced.matches ? "auto" : "smooth" });
+    }
+  }
+  const found = mappings(THINGS[thing], form(from), form(id));
+  const carriers = CARRIERS.filter((c) => found[c.key]);
+  $("carriers").replaceChildren(...carriers.map((c) => el("li", c.label, found[c.key][0] ? "" : "off")));
+  $("how").replaceChildren(...carriers.map((c) => {
+    const [code, note] = found[c.key];
+    const item = el("li", "", code ? "" : "off");
+    item.append(el("b", note && code ? `${c.label} · ${note}` : c.label), el("code", code || note));
+    return item;
+  }));
+}
+
+function avatar(size) {
+  const svg = icon("person", 1.5);
+  svg.setAttribute("width", size);
+  svg.setAttribute("height", size);
+  return svg;
+}
+
+function card(kind) {
+  const object = $("object");
+  object.className = "object " + { Post: "post", Profile: "profile", Image: "picture" }[kind];
+  object.setAttribute("aria-label", kind);
+  if (kind === "Profile") {
+    object.replaceChildren(
+      avatar(64),
+      el("strong", "Dana Writer"),
+      el("span", "@dana@dana.example", "handle"),
+      el("p", "Grows things. Writes about most of them."),
+    );
+  } else if (kind === "Post") {
+    const who = el("div", "", "who");
+    const name = el("div");
+    name.append(el("strong", "Dana Writer"), el("small", "dana.example"));
+    who.append(avatar(36), name);
+    object.replaceChildren(who, el("p", "The garden finally has tomatoes. Forty days late and worth it.", "body"));
+  } else {
+    object.replaceChildren(icon("picture"), el("p", "First harvest, by Dana Writer"));
+  }
+}
+
+function render() {
+  const source = form(from);
+  $("top").replaceChildren(icon(source.icon), el("span", source.name + " URL"));
+  $("address").textContent = address(THINGS[thing], from);
+  for (const button of $("kinds").children) {
+    button.setAttribute("aria-pressed", String(button.textContent === THINGS[thing].name));
+  }
+  card(THINGS[thing].name);
+  $("strip").replaceChildren(...others().map((f) => {
+    const leaf = el("button", "", "leaf");
+    leaf.type = "button";
+    leaf.dataset.id = f.id;
+    leaf.setAttribute("aria-label", `${f.name}. Use as the URL`);
+    leaf.append(icon(f.icon), el("span", f.name));
+    leaf.addEventListener("click", () => use(f.id));
+    leaf.addEventListener("focus", () => show(f.id, true));
+    leaf.addEventListener("pointerenter", () => show(f.id, false));
+    return leaf;
+  }));
+  $("pause").textContent = playing ? "Pause rotation" : "Rotate mappings";
+  show(focus, true);
+}
+
+// The chosen form becomes the URL, and the old one takes its place among the leaves.
+function use(id) {
+  focus = from;
+  from = id;
+  render();
+}
+
+function step(by) {
+  const at = FORMS.findIndex((f) => f.id === from);
+  use(FORMS[(at + by + FORMS.length) % FORMS.length].id);
+}
+
+for (const [id, path] of [["prev", "M15 5l-7 7 7 7"], ["next", "M9 5l7 7-7 7"]]) {
+  ICONS[id] = { d: path };
+  $(id).append(icon(id));
+}
+$("prev").addEventListener("click", () => step(-1));
+$("next").addEventListener("click", () => step(1));
+$("kinds").append(...THINGS.map((t, i) => {
+  const button = el("button", t.name);
+  button.type = "button";
+  button.addEventListener("click", () => { thing = i; render(); });
+  return button;
+}));
+$("pause").addEventListener("click", () => { playing = !playing; render(); });
+reduced.addEventListener("change", () => { playing = !reduced.matches; render(); });
+for (const part of [$("strip"), $("how")]) {
+  part.addEventListener("pointerenter", () => { hovering = true; });
+  part.addEventListener("pointerleave", () => { hovering = false; });
+}
+
+setInterval(() => {
+  if (!playing || hovering || document.hidden || $("strip").contains(document.activeElement)) return;
+  const list = others();
+  show(list[(list.findIndex((f) => f.id === focus) + 1) % list.length].id, true);
+}, 3200);
+
+render();
+</script>
+</body>
+</html>
