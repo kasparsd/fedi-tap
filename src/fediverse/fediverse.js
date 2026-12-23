@@ -482,7 +482,12 @@ function remember() {
     if (playing) url.searchParams.delete(name);
     else url.searchParams.set(name, value);
   }
-  if (url.href !== location.href) history.replaceState(null, "", url);
+  if (url.href === location.href) return;
+  try {
+    history.replaceState(null, "", url);
+  } catch {
+    // A page shown inside another document may not change its address. The link is only a convenience.
+  }
 }
 
 // Marks the form in the middle of each row, and describes the pair when it changes.
