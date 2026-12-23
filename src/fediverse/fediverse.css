@@ -261,31 +261,26 @@ svg {
 
 .controls {
   display: flex;
-  gap: 8px;
-  align-self: stretch;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  align-self: stretch;
   align-items: center;
+  gap: 14px;
   font-size: 0.875rem;
   margin: 0 0 6px;
 }
+.controls h1 {
+  margin-right: 4px;
+}
+/* About and the animation control look like links. */
 .controls button {
-  min-height: 44px;
-  min-width: 44px;
-  border-radius: 999px;
-  font-size: 0.875rem;
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 0 16px;
-  gap: 6px;
-}
-.controls .about-open {
-  margin-right: auto;
-  padding: 0 4px;
-  min-width: 0;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 2px;
   border: 0;
   background: none;
+  font-size: 0.875rem;
   text-decoration: underline;
 }
 .how {
@@ -488,24 +483,4 @@ svg {
 }
 .about-text a {
   color: inherit;
-}
-/* On a phone the header stays one row: the button shows its symbol alone. */
-@media (max-width: 520px) {
-  .controls {
-    gap: 6px;
-  }
-  .controls h1 {
-    font-size: 1rem;
-  }
-  .controls button .word {
-    display: none;
-  }
-  .controls #pause {
-    padding: 0;
-  }
-}
-@media (max-width: 355px) {
-  .controls .label {
-    display: none;
-  }
 }
