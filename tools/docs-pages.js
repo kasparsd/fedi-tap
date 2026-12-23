@@ -1,4 +1,5 @@
-// Publishes the Markdown files under docs/, except the checkpoints, as pages of the site: docs/x.md becomes docs/x.html, with
+// Publishes the Markdown files under docs/, except the checkpoints and plans, as pages of the
+// site: docs/x.md becomes docs/x.html, with
 // an index of them all. Each file starts with front matter that names its `title` and `description`.
 // A link that leads nowhere on the site, or from a doc to a missing file or heading, fails the build.
 
@@ -17,8 +18,8 @@ const walk = (dir) =>
     const path = join(dir, name);
     return statSync(path).isDirectory() ? walk(path) : [path];
   });
-// Dated evidence stays in the repository.
-const published = (name) => !name.startsWith("checkpoints/");
+// Dated evidence and work in progress stay in the repository.
+const published = (name) => !/^(checkpoints|plans)\//.test(name);
 const files = () =>
   walk(docs)
     .map((path) => relative(docs, path).split("\\").join("/"))
@@ -116,7 +117,6 @@ ${html}</main>
 const GROUPS = {
   "": "Guides",
   ux: "Interface",
-  plans: "Plans",
   research: "Research",
 };
 
