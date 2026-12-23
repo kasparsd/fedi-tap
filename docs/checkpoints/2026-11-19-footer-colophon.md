@@ -1,3 +1,8 @@
+---
+title: Footer colophon · 2026-11-19
+description: Evidence for the footer colophon, checked in Safari.
+---
+
 # Footer colophon · 2026-11-19
 
 - Reviewed both states in Safari on the `open-in-fediverse` iOS 26.5 simulator. The closed disclosure aligns with the install options, and the expanded view shows compatibility, integration references, and credits together.

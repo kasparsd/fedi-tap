@@ -1,3 +1,8 @@
+---
+title: How discovery should work
+description: What a site should publish so that a shared link can be liked, reposted and replied to.
+---
+
 # How discovery should work
 
 A shared link is usually a web page. To like, repost or reply, FediTap must find the ActivityPub object or Bluesky post behind it. This page lists what a site should publish so that apps can find them. [Integrations](integrations.md) lists the results and open issues for each publisher.
@@ -11,7 +16,7 @@ flowchart LR
   post --> act
 ```
 
-[Social Web](https://kasparsd.github.io/fedi-tap/docs/social-web.html) is an illustration, at `social-web.html` in this folder and part of the app build, of how the forms of a post or profile can point to each other. It includes mappings no specification defines, marked "Proposed", and FediTap does not read all of them. Add `?kind=post&from=web&to=ap` to its address to open one pair without animation: `kind` is `post` or `profile`, and `from` and `to` are `web`, `ap`, `at`, `nostr`, `rss`, `atom`, `jsonfeed` or `markdown`; `to` also takes `indieweb`, and for a profile `email`, `matrix` or `xmpp`, all from the web only.
+[Social Web](social-web.html) is an illustration, at `social-web.html` in this folder and part of the app build, of how the forms of a post or profile can point to each other. It includes mappings no specification defines, marked "Proposed", and FediTap does not read all of them. Add `?kind=post&from=web&to=ap` to its address to open one pair without animation: `kind` is `post` or `profile`, and `from` and `to` are `web`, `ap`, `at`, `nostr`, `rss`, `atom`, `jsonfeed` or `markdown`; `to` also takes `indieweb`, and for a profile `email`, `matrix` or `xmpp`, all from the web only.
 
 ## Fediverse (ActivityPub)
 

@@ -1,5 +1,6 @@
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vite";
+import { docsPages } from "./tools/docs-pages.js";
 import { certificate, mockServer, PORT } from "./tools/mock-server.js";
 
 // The published page may only load its own script and stylesheet and talk to HTTPS servers. It submits
@@ -54,7 +55,7 @@ const server = {
 export default defineConfig({
   // Relative URLs, so the page works under any path (GitHub Pages serves it at /fedi-tap/).
   base: "./",
-  plugins: [svelte(), mockServer(), contentSecurityPolicy()],
+  plugins: [svelte(), mockServer(), contentSecurityPolicy(), docsPages(CSP)],
   build: {
     // No data: URIs (img-src is 'self') and no inline polyfill.
     assetsInlineLimit: 0,

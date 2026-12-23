@@ -1,3 +1,8 @@
+---
+title: Reply payload verification (2026-12-02)
+description: ActivityPub payload tests verify that content and contentMap contain only the written text, formatted as escaped HTML; the reply keeps inReplyTo, addressing, and a separate Mention tag.
+---
+
 # Reply payload verification (2026-12-02)
 
 - ActivityPub payload tests verify that `content` and `contentMap` contain only the written text, formatted as escaped HTML; the reply keeps `inReplyTo`, addressing, and a separate `Mention` tag.

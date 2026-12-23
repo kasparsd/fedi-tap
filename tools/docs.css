@@ -1,0 +1,49 @@
+/* The published docs: see tools/docs-pages.js. */
+:root {
+  color-scheme: light dark;
+  font-family: Helvetica, Arial, sans-serif;
+  line-height: 1.55;
+}
+body {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1rem 1rem 3rem;
+  overflow-wrap: break-word;
+}
+nav {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.875rem;
+}
+a {
+  color: LinkText;
+}
+img {
+  max-width: 100%;
+  height: auto;
+}
+code {
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+pre {
+  overflow-x: auto;
+  padding: 0.75rem;
+  border: 1px solid GrayText;
+  border-radius: 8px;
+}
+pre code {
+  overflow-wrap: normal;
+}
+table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 0.35rem 0.6rem;
+  border: 1px solid GrayText;
+  vertical-align: top;
+  text-align: left;
+}

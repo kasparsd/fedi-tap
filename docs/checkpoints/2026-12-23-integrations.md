@@ -1,3 +1,8 @@
+---
+title: Integration tests (2026-12-23)
+description: How the integration results were tested.
+---
+
 # Integration tests (2026-12-23)
 
 Evidence for [integrations](../integrations.md).

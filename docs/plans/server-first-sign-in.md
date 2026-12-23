@@ -1,3 +1,8 @@
+---
+title: Server-first sign-in with suggestions
+description: Connecting asks for just the server (example.com), still accepts a full address (@you@example.com) or a profile link, and suggests popular servers while typing.
+---
+
 # Server-first sign-in with suggestions
 
 Goal: connecting asks for just the server (`example.com`), still accepts a full address (`@you@example.com`) or a profile link, and suggests popular servers while typing.

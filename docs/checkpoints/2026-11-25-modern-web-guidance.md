@@ -1,3 +1,8 @@
+---
+title: Modern Web Guidance checkpoint (2026-11-25)
+description: Evidence for the fixes taken from the review.
+---
+
 # Modern Web Guidance checkpoint (2026-11-25)
 
 Evidence for the fixes taken from [the review](../research/modern-web-guidance.md). The rules now live in [`../ux/components.md`](../ux/components.md) and [`../development.md`](../development.md) (Content Security Policy); open items are in [`../roadmap.md`](../roadmap.md).

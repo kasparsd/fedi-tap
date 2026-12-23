@@ -1,3 +1,8 @@
+---
+title: Any account on sign-in, and no refetch when switching back
+description: The address typed when connecting only finds the server; the server decides who signed in.
+---
+
 # Any account on sign-in, and no refetch when switching back
 
 Goal: the address typed when connecting only finds the server; the server decides who signed in. Switching to an account that already loaded the open link reuses it.

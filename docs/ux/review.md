@@ -1,6 +1,11 @@
+---
+title: FediTap UX review and improvement plan
+description: A review of the interface and a plan to improve it.
+---
+
 # FediTap UX review and improvement plan
 
-Scope: `index.html`, `app.js`, `style.css` at commit `f571c53`. Visual mocks of every flow below are in [`mocks.html`](mocks.html) (open it in a browser; each screen is the real page at phone width in a plain frame, follows the device's light/dark setting and has no toggle), built only from the shared components in [`components.css`](components.css) and described in [`components.md`](components.md). Mock IDs such as **B3** refer to screens there.
+Scope: `index.html`, `app.js`, `style.css` at commit `f571c53`. Visual mocks of every flow below are in [`mocks.html`](mocks.html) (open it in a browser; each screen is the real page at phone width in a plain frame, follows the device's light/dark setting and has no toggle), built only from the shared components in `components.css` (since removed) and described in [`components.md`](components.md). Mock IDs such as **B3** refer to screens there.
 
 Design direction (updated): neutral and task-first. No logo, brand colour, gradient, shadow, emoji or avatar decoration (the connected accounts' avatars are controls, see [components.md](components.md)); system fonts and system colours only; dark mode follows the device automatically with no toggle; screens are titled by what the person is doing ("Sign in", "Open a link", "Post", "Accounts"), not by a product name. The name appears only where the system requires it (page `<title>`, Home Screen name). The app must also work well when added to the Home Screen (section 3a).
 

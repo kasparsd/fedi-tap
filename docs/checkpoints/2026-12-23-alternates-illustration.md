@@ -1,3 +1,8 @@
+---
+title: Alternates illustration
+description: Checks of the Social Web illustration.
+---
+
 # Alternates illustration
 
 `docs/social-web.html`, with `src/social-web/`, is a second page of the app, under the same content security policy and with no dependencies.

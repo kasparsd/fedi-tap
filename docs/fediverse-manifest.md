@@ -1,8 +1,13 @@
+---
+title: The fediverse manifesto
+description: What fediverse users expect and contribute, and what builders ensure.
+---
+
 # The fediverse manifesto
 
-[![A post with its web address, and the link that leads from it to the same post on ActivityPub. Open the interactive illustration.](images/social-web.png)](https://kasparsd.github.io/fedi-tap/docs/social-web.html)
+[![A post with its web address, and the link that leads from it to the same post on ActivityPub. Open the interactive illustration.](images/social-web.png)](social-web.html)
 
-*Social Web. [Try the illustration](https://kasparsd.github.io/fedi-tap/docs/social-web.html).*
+*Social Web. [Try the illustration](social-web.html).*
 
 ## Users
 

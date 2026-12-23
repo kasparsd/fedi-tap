@@ -1,3 +1,8 @@
+---
+title: Fediverse UI conventions
+description: Research input for the FediTap copy and panel layout.
+---
+
 # Fediverse UI conventions
 
 Research input for the FediTap copy and panel layout. Not canonical: decisions move into `docs/ux/components.md` (Copy) once the owner accepts them. Gathered 2026-11-18 from the sources linked inline. Where a source could not be fetched, the finding is marked as unverified.

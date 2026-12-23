@@ -1,3 +1,8 @@
+---
+title: Mastodon API support checkpoint (2026-11-18)
+description: Evidence for the second backend.
+---
+
 # Mastodon API support checkpoint (2026-11-18)
 
 Evidence for the second backend. The decisions are in [`../development.md`](../development.md) (server compatibility, mock users, test steps, storage, undo) and [`../ux/components.md`](../ux/components.md) (sign-in copy, reply sheet).

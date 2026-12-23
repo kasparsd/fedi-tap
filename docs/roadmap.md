@@ -1,3 +1,8 @@
+---
+title: Roadmap
+description: Open work that needs the owner's decision.
+---
+
 # Roadmap
 
 Open work that needs the owner's decision. Plans for work in progress are in `docs/plans/`.

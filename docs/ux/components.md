@@ -1,3 +1,8 @@
+---
+title: Interface components
+description: The interface rules of the app.
+---
+
 # Interface components
 
 The page is a web page, also usable as a Home Screen web app. It should look like a clean, well-made web page that uses the browser's own elements, not like an iPhone app. This document describes the small system behind it: a base layer for HTML elements, a handful of classes and a short token list, all in [`src/app.css`](../../src/app.css) (one file). The mocks in [`mocks.html`](mocks.html) show every screen and every component using that file alone. It is the app's stylesheet.

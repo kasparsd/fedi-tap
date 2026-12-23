@@ -1,3 +1,8 @@
+---
+title: FediTap development
+description: How FediTap is built, hosted and tested.
+---
+
 # FediTap development
 
 ## Hosting
@@ -171,6 +176,16 @@ playwright.config.js    the four mock servers and the browser setup for the test
 ```
 
 Components read `app` from `state.svelte.js` and call its functions. Views are `{#if}` blocks on `app.view`. A running task (`runTask`) sets `app.task`, which turns off the controls, shows the pulsing dot in the header and the slow notice, and labels the pressed button through the `BusyLabel` component; `app.busy` is true while it runs. See "Loading" in `docs/ux/components.md`. Only read-only requests can be cancelled: they take their signal from `src/lib/signal.js`. Message sections (`status` line plus one problem) are the `Messages` component and must stay mounted so screen readers announce them. Dialogs are the `Sheet` component, a native `<dialog>` driven by an `open` flag; its content exists only while open.
+
+## Docs pages
+
+The build publishes the Markdown files under `docs/` as pages next to the app, with an index at `docs/index.html` (`tools/docs-pages.js`, styles in `tools/docs.css`). The dev server renders them at the same paths.
+
+Every file starts with front matter that names its `title` and `description`; the index lists both. Links between docs stay on the site, and links to other files in the repository go to GitHub. The build fails on a missing front matter, file or heading.
+
+The pages run no script, so a Mermaid diagram shows as its source with a link to GitHub, which draws it. The mock pages in `docs/research/` and `docs/ux/` are not published.
+
+`docs/social-web.html` is the Social Web illustration, a second page of the app (`src/social-web/`).
 
 ## Lint, format, test and validate
 
