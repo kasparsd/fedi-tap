@@ -1,5 +1,7 @@
 // ActivityPub and RSS logos are from Simple Icons (CC0). The other marks are drawn here.
 const ICONS = {
+  play: { fill: true, d: "M7 4.5l13 7.5-13 7.5z" },
+  stop: { fill: true, d: "M6 6h12v12H6z" },
   globe: {
     d: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
   },
@@ -571,7 +573,10 @@ function explain(from, to) {
 }
 
 function update() {
-  $("pause").textContent = playing ? "Pause" : "Play";
+  const symbol = icon(playing ? "stop" : "play");
+  symbol.setAttribute("width", 14);
+  symbol.setAttribute("height", 14);
+  $("pause").replaceChildren(symbol, playing ? "Stop" : "Play");
   $("address").setAttribute("aria-live", playing ? "off" : "polite");
   for (const button of $("kinds").children) {
     button.setAttribute("aria-pressed", String(button.textContent === THINGS[thing].name));
