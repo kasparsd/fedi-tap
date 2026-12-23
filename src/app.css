@@ -1446,10 +1446,11 @@ section:empty {
 .exchange pre {
   margin: 0;
   padding: var(--space-1);
-  max-block-size: 20rem;
+  max-block-size: 12rem;
   overflow: auto;
   border: var(--rule);
   border-radius: var(--radius);
   font-size: var(--small);
-  white-space: pre-wrap;
+  /* Lines stay whole and scroll sideways, so a block stays short. */
+  white-space: pre;
 }
