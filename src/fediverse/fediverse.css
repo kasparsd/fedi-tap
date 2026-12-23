@@ -263,6 +263,8 @@ svg {
 
 .controls {
   align-self: flex-end;
+  align-items: center;
+  font-size: 14px;
   margin: 0 0 6px;
 }
 .controls button {
