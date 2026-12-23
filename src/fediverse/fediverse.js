@@ -625,7 +625,7 @@ function update() {
   symbol.setAttribute("width", 14);
   symbol.setAttribute("height", 14);
   $("pause").setAttribute("aria-label", `Animate: ${playing ? "stop" : "play"}`);
-  $("pause").replaceChildren(symbol, playing ? "Stop" : "Play");
+  $("pause").replaceChildren(symbol, el("span", playing ? "Stop" : "Play", "word"));
   for (const button of $("kinds").children) {
     button.setAttribute("aria-pressed", String(button.textContent === THINGS[thing].name));
   }

@@ -35,11 +35,8 @@ main {
   align-items: center;
 }
 h1 {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+  margin: 0;
+  font-size: 1.0625rem;
 }
 button {
   font: inherit;
@@ -266,6 +263,7 @@ svg {
   display: flex;
   gap: 8px;
   align-self: stretch;
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   font-size: 0.875rem;
@@ -285,6 +283,7 @@ svg {
 .controls .about-open {
   margin-right: auto;
   padding: 0 4px;
+  min-width: 0;
   border: 0;
   background: none;
   text-decoration: underline;
@@ -489,4 +488,24 @@ svg {
 }
 .about-text a {
   color: inherit;
+}
+/* On a phone the header stays one row: the button shows its symbol alone. */
+@media (max-width: 520px) {
+  .controls {
+    gap: 6px;
+  }
+  .controls h1 {
+    font-size: 1rem;
+  }
+  .controls button .word {
+    display: none;
+  }
+  .controls #pause {
+    padding: 0;
+  }
+}
+@media (max-width: 355px) {
+  .controls .label {
+    display: none;
+  }
 }
