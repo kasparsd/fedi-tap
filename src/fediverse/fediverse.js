@@ -521,6 +521,9 @@ function follow() {
 const wrapped = (url) =>
   url.split(/(?<=[^/]\/)(?=[^/])|(?=\?)/).flatMap((part) => [part, el("wbr")]);
 
+const GUIDE = "https://github.com/kasparsd/fedi-tap/blob/main/docs/discovery.md";
+const SECTIONS = { ap: ["ActivityPub", "fediverse-activitypub"], at: ["atproto", "atproto"] };
+
 // What the link box shows: the first way that works.
 const CARRIED = {
   head: "<link>",
@@ -568,6 +571,10 @@ function explain(from, to) {
         "off",
       ),
     );
+  // The guide has a section for some protocols: the destination's first, else the source's.
+  const section = SECTIONS[to.id] ?? SECTIONS[from.id];
+  $("more").href = section ? `${GUIDE}#${section[1]}` : GUIDE;
+  $("more").textContent = section ? `More on ${section[0]} discovery` : "More on how discovery works";
   $("bubble-title").textContent = `${from.name} to ${to.name}`;
   $("how").replaceChildren(...items);
 }

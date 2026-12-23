@@ -421,7 +421,6 @@ svg {
   max-height: min(400px, 55vh);
   overflow: auto;
   padding: 8px;
-  border-radius: 0 0 16px 16px;
 }
 .note {
   font-size: 13px;
@@ -440,4 +439,13 @@ svg {
   .address {
     font-size: 12px;
   }
+}
+.more {
+  margin: 0;
+  padding: 10px 14px;
+  border-top: 1.5px solid var(--ink);
+  font-size: 13px;
+}
+.more a {
+  color: inherit;
 }
