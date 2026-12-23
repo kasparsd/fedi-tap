@@ -4,6 +4,12 @@ Test results and open issues for each publisher whose links people open in FediT
 
 Current results, signed out. [How they were tested](checkpoints/2026-12-23-integrations.md) has the date, builds and links. Sites change, so reproduce an issue before you report it.
 
+## How the forms link
+
+[![A post with its web address, and the link that leads from it to the same post on ActivityPub. Open the interactive illustration.](images/one-url-many-forms.png)](https://kasparsd.github.io/fedi-tap/fediverse.html)
+
+*One URL, many forms. It includes mappings no specification defines, marked "Proposed", and FediTap does not read all of them. [Try the illustration](https://kasparsd.github.io/fedi-tap/fediverse.html).*
+
 ## Summary
 
 | Publisher | Links tested | Result signed out | Open issues |

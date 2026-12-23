@@ -37,8 +37,16 @@ if (/<style[\s>]/i.test(html) || /\sstyle="/i.test(html)) {
 }
 if (/\son[a-z]+="/i.test(html)) errors.push("dist/index.html has an inline event handler");
 
+// The second page is held to the same policy and has nothing inline either.
+const second = readFileSync(join(dist, "fediverse.html"), "utf8");
+if (!second.includes(csp))
+  errors.push("dist/fediverse.html has a different Content Security Policy");
+if (/<script(?![^>]*\ssrc=)[^>]*>|<style[\s>]|\sstyle="|\son[a-z]+="/i.test(second)) {
+  errors.push("dist/fediverse.html has inline code or styles");
+}
+
 // Local files the page and the manifest point at must exist.
-const files = [...html.matchAll(/\s(?:href|src)="([^"#:]+)"/g)].map((match) => match[1]);
+const files = [...(html + second).matchAll(/\s(?:href|src)="([^"#:]+)"/g)].map((match) => match[1]);
 const manifest = JSON.parse(readFileSync(join(dist, "manifest.webmanifest"), "utf8"));
 for (const icon of manifest.icons ?? []) files.push(icon.src);
 for (const file of new Set(files)) {

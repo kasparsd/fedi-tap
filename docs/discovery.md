@@ -11,6 +11,8 @@ flowchart LR
   post --> act
 ```
 
+[One URL, many forms](https://kasparsd.github.io/fedi-tap/fediverse.html) is an illustration, at `fediverse.html` in the app, of how the forms of a post or profile can point to each other. It includes mappings no specification defines, marked "Proposed", and FediTap does not read all of them. Add `?kind=post&from=web&to=ap` to its address to open one pair without animation: `kind` is `post` or `profile`, and `from` and `to` are `web`, `ap`, `at`, `nostr`, `rss`, `atom`, `jsonfeed` or `markdown`; `to` also takes `indieweb`, and for a profile `email`, `matrix` or `xmpp`, all from the web only.
+
 ## Fediverse (ActivityPub)
 
 [ActivityPub](https://www.w3.org/TR/activitypub/#retrieving-objects), a W3C Recommendation, covers only the object's own address, its `id`. A server MUST return the object at that address for `Accept: application/ld+json; profile="https://www.w3.org/ns/activitystreams"`, and SHOULD for `application/activity+json`.

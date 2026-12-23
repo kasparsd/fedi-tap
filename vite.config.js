@@ -59,6 +59,8 @@ export default defineConfig({
     // No data: URIs (img-src is 'self') and no inline polyfill.
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
+    // The app, and the illustration of how the forms of a post link to each other.
+    rollupOptions: { input: ["index.html", "fediverse.html"] },
   },
   server,
   preview: {

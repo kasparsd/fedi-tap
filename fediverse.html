@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One URL, many forms</title>
+<link rel="stylesheet" href="./src/fediverse/fediverse.css">
+</head>
+<body>
+<main>
+  <h1>One URL, many forms</h1>
+
+  <div class="strip">
+    <div class="row" id="from" role="group" aria-label="The form at the URL"></div>
+    <button type="button" class="side back" data-row="from" data-places="-1" aria-label="Previous form to link from"></button>
+    <button type="button" class="side on" data-row="from" data-places="1" aria-label="Next form to link from"></button>
+  </div>
+  <svg class="arrow" viewBox="0 0 16 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2V42M2 34L8 42L14 34"></path></svg>
+  <div class="middle">
+    <div class="kinds" id="kinds" role="group" aria-label="Kind of thing"></div>
+    <div class="thing">
+      <p class="address" id="address"></p>
+      <article class="object" id="object"></article>
+      <div class="linkwrap">
+        <div class="links" id="links">
+          <p class="prefix" id="prefix"></p>
+          <dl class="attrs">
+            <div><dt id="rel-name">rel</dt><dd id="rel"></dd></div>
+            <div><dt>type</dt><dd id="type"></dd></div>
+            <div><dt>href</dt><dd id="href"></dd></div>
+          </dl>
+        </div>
+        <button type="button" class="info" id="info" aria-label="How this link is published" aria-expanded="false" aria-controls="bubble">i</button>
+        <dialog class="bubble" id="bubble" aria-labelledby="bubble-title">
+          <div class="bubble-head">
+            <h2 id="bubble-title"></h2>
+            <button type="button" class="close" id="close" aria-label="Close">&times;</button>
+          </div>
+          <ul class="how" id="how" tabindex="-1"></ul>
+        </dialog>
+      </div>
+    </div>
+  </div>
+  <svg class="arrow" viewBox="0 0 16 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2V42M2 34L8 42L14 34"></path></svg>
+  <div class="strip">
+    <div class="row" id="to" role="group" aria-label="The form it links to"></div>
+    <button type="button" class="side back" data-row="to" data-places="-1" aria-label="Previous form to link to"></button>
+    <button type="button" class="side on" data-row="to" data-places="1" aria-label="Next form to link to"></button>
+  </div>
+
+
+  <div class="controls">
+    <button type="button" id="pause"></button>
+  </div>
+  <p class="note">"Proposed" marks a link no specification defines. Swipe either row, or use the arrow keys. The person and addresses are made up.</p>
+</main>
+
+<script type="module" src="./src/fediverse/fediverse.js"></script>
+</body>
+</html>
