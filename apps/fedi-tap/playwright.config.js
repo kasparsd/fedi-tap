@@ -70,6 +70,8 @@ export default defineConfig({
       DELAY_MS: String(delay),
       // The page reads atproto from the mock server on its own origin, not from Bluesky.
       ...(host && { PUBLIC_HOST: host }),
+      // Nostr is read from the mock server too, never from public relays.
+      VITE_NOSTR_RELAY: `wss://${host ?? "localhost"}:${port}/_dev/nostr-relay`,
       VITE_ATPROTO_APPVIEW: `https://${host ?? "localhost"}:${port}`,
       VITE_ATPROTO_CARDYB: `https://${host ?? "localhost"}:${port}`,
       VITE_ATPROTO_PLC: `https://${host ?? "localhost"}:${port}/`,
