@@ -12,7 +12,8 @@ Other places link to these issues by id, so never delete, rename or reuse one. W
 
 | Publisher | Link tested | Signed out | Problem |
 | --- | --- | --- | --- |
-| [WordPress](#wordpress) with the ActivityPub plugin | post, front page | works | none found |
+| [WordPress](#wordpress-with-activitypub) with the ActivityPub plugin | post, front page | works | none found |
+| [WordPress](#wordpress-with-atmosphere) with the ATmosphere plugin | front page | no published post to test | publication record missing on the test site |
 | [Bluesky](#bluesky) | post, profile | works | none found |
 | [Leaflet](#leaflet) | post, front page | works | no CORS |
 | [Micro.blog](#microblog) (`manton.org`) | post, front page | works | `id` redirects; no discovery link |
@@ -23,13 +24,40 @@ Other places link to these issues by id, so never delete, rename or reuse one. W
 
 "Works" means the link opens its post or profile. Following and reacting need an account.
 
-## WordPress
+## WordPress with ActivityPub
 
 Works with the ActivityPub plugin. On `https://kaspars.net/blog/activitypub-and-webmentions`, the address answers with ActivityPub, the head and the `Link` header name the object, and both allow any origin.
 
 ### Known issues
 
 None found.
+
+## WordPress with ATmosphere
+
+[ATmosphere](https://wordpress.org/plugins/atmosphere/) publishes a WordPress site to atproto. From its source (read 2026-12-23, not tested with a published post), a page is resolved like this:
+
+| Page | The plugin adds | FediTap opens |
+| --- | --- | --- |
+| A post already published to atproto | `link rel="site.standard.document"`, `at:canonical` (the document) and `at:alternate` (the publication, and the Bluesky post if there is one) | the Bluesky post, else the author |
+| A post not published there | nothing for atproto | nothing on atproto |
+| Front page | `link rel="site.standard.publication"` and `at:canonical` (the publication) | the publishing account |
+
+It also serves `/.well-known/atproto-did` and `/.well-known/site.standard.publication`. The document record's `site` is the publication, and `path` is the permalink's path. The Bluesky post is optional, site-wide or per post. A long post can become a thread; which post the tags name then was not confirmed. The plugin's document code sets no `bskyPostRef`, so readers need `at:alternate` to find the post.
+
+With the ActivityPub plugin on the same site, FediTap opens the ActivityPub post first.
+
+### Known issues
+
+- [ ] <a id="atmosphere-missing-publication"></a>[`atmosphere-missing-publication`](#atmosphere-missing-publication) **The site names a publication record that doesn't exist.** Seen on `kaspars.net` with ATmosphere 2.6.2: the front page and `.well-known` name it, the account's server answers `RecordNotFound`, and it holds no documents. The cause is unknown; check the plugin's connection and publish again.
+
+### Reproduce
+
+```sh
+curl -sS https://kaspars.net/.well-known/site.standard.publication
+did=did:plc:fd7xarjj37v5axbxczpgqj5c
+pds=$(curl -sS "https://plc.directory/$did" | jq -r '.service[0].serviceEndpoint')
+curl -sS "$pds/xrpc/com.atproto.repo.getRecord?repo=$did&collection=site.standard.publication&rkey=3mqvlvldcxas4"
+```
 
 ## Bluesky
 
@@ -188,4 +216,4 @@ curl -sS "https://cardyb.bsky.app/v1/extract?url=$u" | jq '{error, at_tags, asso
 
 ## Not tested
 
-WhiteWind, which has its own `com.whtwnd.blog.entry` records, and WordPress with the ATmosphere plugin.
+WhiteWind, which has its own `com.whtwnd.blog.entry` records, and a post published by ATmosphere.
