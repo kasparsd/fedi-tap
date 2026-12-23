@@ -1,8 +1,3 @@
----
-title: End-to-end suite checkpoint (2026-11-18)
-description: Evidence for the Playwright suite.
----
-
 # End-to-end suite checkpoint (2026-11-18)
 
 Evidence for the Playwright suite. How to run and extend it is in [`../development.md`](../development.md) (End-to-end tests); the setup is `playwright.config.js` and `e2e/`.

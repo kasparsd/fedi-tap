@@ -1,8 +1,3 @@
----
-title: Bluesky and other atproto servers
-description: Open a Bluesky post or profile and like, repost, reply, follow or write a post from your own atproto account, with the same buttons as on the Fediverse.
----
-
 # Bluesky and other atproto servers
 
 Goal: open a Bluesky post or profile and like, repost, reply, follow or write a post from your own atproto account, with the same buttons as on the Fediverse. A new backend beside `activitypub` and `mastodon`, reached through `backendFor(account)`.

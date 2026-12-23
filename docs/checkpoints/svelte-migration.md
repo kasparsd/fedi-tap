@@ -1,8 +1,3 @@
----
-title: Svelte migration checkpoint (2026-11-18)
-description: Evidence for the move from the single app.js to Svelte 5 + Vite.
----
-
 # Svelte migration checkpoint (2026-11-18)
 
 Evidence for the move from the single `app.js` to Svelte 5 + Vite. The decisions are in [`../development.md`](../development.md) (hosting, Content Security Policy, project layout, tooling) and [`../ux/components.md`](../ux/components.md) (view states).

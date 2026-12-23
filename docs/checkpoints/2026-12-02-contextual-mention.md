@@ -1,8 +1,3 @@
----
-title: Contextual mention verification (2026-12-02)
-description: Evidence for offering @ Mention only where it applies.
----
-
 # Contextual mention verification (2026-12-02)
 
 - The [interactive prototype](../research/mention-toggle-mock.html) shows **@ Mention** next to **Add images** in a reply or profile-origin post, and no mention control in a standalone post.

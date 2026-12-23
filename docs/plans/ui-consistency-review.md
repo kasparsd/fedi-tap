@@ -1,8 +1,3 @@
----
-title: UI consistency review and proposal
-description: Remove inconsistent elements and unclear grouping across the user-facing panels, and use the remaining room to make the main task (open a link, act on it) feel more finished.
----
-
 # UI consistency review and proposal
 
 Goal: remove inconsistent elements and unclear grouping across the user-facing panels, and use the remaining room to make the main task (open a link, act on it) feel more finished. Follows `docs/plans/ux-redesign.md`; canonical component rules live in `docs/ux/components.md`.

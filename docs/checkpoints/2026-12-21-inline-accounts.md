@@ -1,8 +1,3 @@
----
-title: Inline accounts checkpoint (2026-12-21)
-description: Evidence for removing the account switcher: every connected account shows its own actions under the loaded post or profile, and the Post tab composes once for all of them.
----
-
 # Inline accounts checkpoint (2026-12-21)
 
 Evidence for removing the account switcher: every connected account shows its own actions under the loaded post or profile, and the Post tab composes once for all of them.

@@ -1,8 +1,3 @@
----
-title: One-tap account switcher checkpoint (2026-11-28)
-description: Evidence for replacing the header's account dropdown.
----
-
 # One-tap account switcher checkpoint (2026-11-28)
 
 Evidence for replacing the header's account dropdown. The rules now live in [`../ux/components.md`](../ux/components.md#header-and-accounts) and [`../development.md`](../development.md#account-storage); the exploration is [`../research/account-switcher-mocks.html`](../research/account-switcher-mocks.html); open items are in [`../roadmap.md`](../roadmap.md).

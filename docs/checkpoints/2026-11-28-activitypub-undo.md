@@ -1,8 +1,3 @@
----
-title: ActivityPub undo, actor and OAuth endpoints (2026-11-28)
-description: Three fixes found by comparing with fedifox 1.0.1 and 1.1.0.
----
-
 # ActivityPub undo, actor and OAuth endpoints (2026-11-28)
 
 Three fixes found by comparing with [fedifox](https://github.com/pfefferle/fedifox) 1.0.1 and 1.1.0. The behaviour is described in [development.md](../development.md#activitypub-srclibactivitypub) and under Server compatibility.

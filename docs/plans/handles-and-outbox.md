@@ -1,8 +1,3 @@
----
-title: Handles in the link field, and a profile's recent posts
-description: The field that opens a post or profile also takes @user@example.com, and a resolved profile (or a post's author) can list their recent posts, each openable with the usual actions.
----
-
 # Handles in the link field, and a profile's recent posts
 
 Goal: the field that opens a post or profile also takes `@user@example.com`, and a resolved profile (or a post's author) can list their recent posts, each openable with the usual actions.

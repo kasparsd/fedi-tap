@@ -1,8 +1,3 @@
----
-title: Friendlier composer (2026-12-01)
-description: The composer for new posts and replies became one writing box (text, images, Add images and the length) with Visibility and Language rows under it, chosen and refined by the owner on mocks.
----
-
 # Friendlier composer (2026-12-01)
 
 The composer for new posts and replies became one writing box (text, images, Add images and the length) with Visibility and Language rows under it, chosen and refined by the owner on [mocks](../research/composer-mocks.html). The old text field was one line tall because `field-sizing: content` ignores `rows`. The behaviour is in [development.md](../development.md#tabs-and-composers) and the screen in [components.md](../ux/components.md).

@@ -1,8 +1,3 @@
----
-title: Signed-out preview of a shared link (2026-12-17)
-description: Unit tests (previewTarget) and the e2e suite for sign-in, accounts and Mastodon pass against the mock server, which now answers a public GET of a post or profile.
----
-
 # Signed-out preview of a shared link (2026-12-17)
 
 - Unit tests (`previewTarget`) and the e2e suite for sign-in, accounts and Mastodon pass against the mock server, which now answers a public `GET` of a post or profile.

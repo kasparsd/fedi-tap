@@ -1,8 +1,3 @@
----
-title: Action controls checkpoint
-description: Evidence for Like, Repost and Follow as in-place toggles.
----
-
 # Action controls checkpoint
 
 2026-11-18. Like, Repost and Follow became in-place toggles (`aria-pressed`, outline icon that fills, accent border) with a status line and press-again undo; Reply stays a plain button. Decisions are in `docs/ux/components.md`; screens B3, B4, B4a, B4b, E3 and F2 in `docs/ux/mocks.html`.

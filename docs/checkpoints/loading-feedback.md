@@ -1,8 +1,3 @@
----
-title: Loading feedback checkpoint (2026-11-18)
-description: Evidence for the single loading pattern.
----
-
 # Loading feedback checkpoint (2026-11-18)
 
 Evidence for the single loading pattern. The rules are in [`../ux/components.md`](../ux/components.md) (Loading); the code is `runTask` in `src/state.svelte.js`, `BusyLabel`, the header progress bar and `src/lib/signal.js`.

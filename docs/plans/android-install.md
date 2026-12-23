@@ -1,8 +1,3 @@
----
-title: Android install and shortcuts
-description: Make ⁂tap feel native on Android.
----
-
 # Android install and shortcuts
 
 Goal: make ⁂tap feel native on Android. The Web Share Target already puts the app in the share sheet; this plan adds the manifest metadata Chrome uses for icons, long-press shortcuts and the install prompt, and documents the flow. This file tracks progress across agent sessions.

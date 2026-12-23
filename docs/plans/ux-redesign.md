@@ -1,8 +1,3 @@
----
-title: UX redesign
-description: A neutral, task-first interface that follows Apple's interface guidelines and progressive disclosure, works in Safari and as a Home Screen web app, and makes connected-account management and URL actions simple.
----
-
 # UX redesign
 
 Goal: a neutral, task-first interface that follows Apple's interface guidelines and progressive disclosure, works in Safari and as a Home Screen web app, and makes connected-account management and URL actions simple. Findings, mocks and rationale live in `docs/ux/review.md` and `docs/ux/mocks.html`. This file tracks progress across agent sessions.

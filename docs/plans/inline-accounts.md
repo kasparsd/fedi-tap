@@ -1,8 +1,3 @@
----
-title: Every account's actions inline
-description: Show every connected account's actions inline, with no account switcher.
----
-
 # Every account's actions inline
 
 Goal: no account switcher. Opening a post or profile shows one row of actions per connected account under it, so a person can like from any account, or start a reply from a particular one, in one tap. The Post tab writes to all accounts at once, with the same words by default and an override for each account. The same model suits the iOS build, which keeps its own state: the account side (`src/lib/`) is unchanged by this and the page-level state is the only thing that moves.

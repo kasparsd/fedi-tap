@@ -1,8 +1,3 @@
----
-title: Tabs: React and Post (2026-11-29)
-description: Evidence for replacing the composer sheet with the React and Post tabs.
----
-
 # Tabs: React and Post (2026-11-29)
 
 The first composer (see [the earlier checkpoint](2026-11-29-bookmark-and-compose.md)) was a bottom sheet opened by a "New post" button. It is now two tabs, React and Post, with the composer inline. The behaviour is in [development.md](../development.md#tabs-and-composers) and the look in [components.md](../ux/components.md). The design was mocked first: [compose-action-mocks.html](../research/compose-action-mocks.html).

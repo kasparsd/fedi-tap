@@ -1,8 +1,3 @@
----
-title: Refreshing saved accounts (2026-11-28)
-description: Accounts connected before a release saved the profile photo showed initials until the person signed in again.
----
-
 # Refreshing saved accounts (2026-11-28)
 
 Accounts connected before a release saved the profile photo showed initials until the person signed in again. Saved accounts now refresh in the background, as described in [development.md](../development.md#refreshing-saved-accounts); [the research](../research/account-refresh.md) compares the options and other clients.

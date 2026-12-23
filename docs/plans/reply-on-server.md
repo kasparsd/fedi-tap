@@ -1,8 +1,3 @@
----
-title: Actions on the home server
-description: Besides the in-app actions, offer "Reply / Like / Repost / Follow / Open on {server}" links for each FEP-3b86 intent the person's own server advertises in WebFinger.
----
-
 # Actions on the home server
 
 Goal: besides the in-app actions, offer "Reply / Like / Repost / Follow / Open on {server}" links for each FEP-3b86 intent the person's own server advertises in WebFinger.
