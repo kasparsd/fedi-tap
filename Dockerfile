@@ -9,6 +9,8 @@ WORKDIR /app
 ENV NODE_ENV=development
 
 COPY package.json package-lock.json ./
+COPY apps/docs/package.json apps/docs/
+COPY apps/fedi-tap/package.json apps/fedi-tap/
 RUN npm ci
 
 # The repository is bind-mounted at /app by docker-compose.yml.

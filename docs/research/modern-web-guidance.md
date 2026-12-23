@@ -1,3 +1,8 @@
+---
+title: Modern Web Guidance review
+description: A review of the app against Modern Web Guidance.
+---
+
 # Modern Web Guidance review
 
 Planning input, 2026-11-25. Most of it is applied; see [the checkpoint](../checkpoints/2026-11-25-modern-web-guidance.md) and [the roadmap](../roadmap.md) for what is left. FediTap was checked against Google Chrome's [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) (v1.0.2, released 2026-11-23). The review read about 75 of the 197 guides in full: every guide that touches what the app does. The rest cover features FediTap doesn't have (carousels, tables, drag and drop, passkeys, WebGL, built-in AI, web components, Wasm). Baseline statuses are as the guides state them.
@@ -44,7 +49,7 @@ Platform features already in use, most of which the guides endorse as-is:
   - `history.replaceState`.
   - Feature detection, not UA sniffing.
 - **Security and privacy.**
-  - A strict meta CSP (`default-src 'none'`, `script-src 'self'`, no inline code, no `data:`), enforced by `tools/scripts/check.js`.
+  - A strict meta CSP (`default-src 'none'`, `script-src 'self'`, no inline code, no `data:`), enforced by `apps/fedi-tap/tools/scripts/check.js`.
   - A Biome rule that bans HTML sinks.
   - `referrer: no-referrer` and `rel="noopener noreferrer"` on outbound links.
   - Origin checks done by comparing `URL.origin`.
@@ -156,6 +161,6 @@ Platform features already in use, most of which the guides endorse as-is:
 
 The guides decide when to use fallbacks from a stated policy. A proposal for AGENTS.md, for the owner to confirm:
 
-> **Browser support:** current Safari on iOS and macOS, and current Chrome, Edge and Firefox. Baseline Widely available features need no fallback. Newly available and Limited features are used only as progressive enhancement, with a CSS fallback or a short feature check, never a polyfill or extra dependency. The support check in `src/lib/support.js` must turn away browsers below that line.
+> **Browser support:** current Safari on iOS and macOS, and current Chrome, Edge and Firefox. Baseline Widely available features need no fallback. Newly available and Limited features are used only as progressive enhancement, with a CSS fallback or a short feature check, never a polyfill or extra dependency. The support check in `apps/fedi-tap/src/lib/support.js` must turn away browsers below that line.
 
 Aligning `support.js` with the policy also settles the `light-dark()` bug above.

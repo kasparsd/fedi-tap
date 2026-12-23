@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Social Web</title>
+<link rel="stylesheet" href="./src/social-web/social-web.css">
+</head>
+<body>
+<main>
+  <header class="controls">
+    <h1>Social Web</h1>
+    <button type="button" class="about-open" id="about-open" aria-haspopup="dialog">About</button>
+    <button type="button" id="pause"></button>
+  </header>
+
+  <div class="strip">
+    <div class="row" id="from" role="group" aria-label="The form at the URL"></div>
+    <button type="button" class="side back" data-row="from" data-places="-1" aria-label="Previous form to link from"></button>
+    <button type="button" class="side on" data-row="from" data-places="1" aria-label="Next form to link from"></button>
+  </div>
+  <svg class="arrow" viewBox="0 0 16 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2V42M2 34L8 42L14 34"></path></svg>
+  <div class="middle">
+    <div class="kinds" id="kinds" role="group" aria-label="Kind of thing"></div>
+    <div class="thing">
+      <p class="address" id="address"></p>
+      <article class="object" id="object"></article>
+      <div class="linkwrap">
+        <div class="links" id="links">
+          <p class="prefix" id="prefix"></p>
+          <dl class="attrs">
+            <div><dt id="rel-name">rel</dt><dd id="rel"></dd></div>
+            <div><dt>type</dt><dd id="type"></dd></div>
+            <div><dt>href</dt><dd id="href"></dd></div>
+          </dl>
+        </div>
+        <button type="button" class="info" id="info" aria-label="How this link is published" aria-expanded="false" aria-controls="bubble">i</button>
+        <dialog class="bubble" id="bubble" aria-labelledby="bubble-title">
+          <div class="bubble-head">
+            <h2 id="bubble-title"></h2>
+            <button type="button" class="close" id="close" aria-label="Close">&times;</button>
+          </div>
+          <ul class="how" id="how" tabindex="0" aria-label="Ways to publish this link"></ul>
+          <p class="more"><a id="more" target="_blank" rel="noopener"></a></p>
+        </dialog>
+      </div>
+    </div>
+  </div>
+  <svg class="arrow" viewBox="0 0 16 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2V42M2 34L8 42L14 34"></path></svg>
+  <div class="strip">
+    <div class="row" id="to" role="group" aria-label="The form it links to"></div>
+    <button type="button" class="side back" data-row="to" data-places="-1" aria-label="Previous form to link to"></button>
+    <button type="button" class="side on" data-row="to" data-places="1" aria-label="Next form to link to"></button>
+  </div>
+
+  <p class="hidden" role="status" id="status"></p>
+
+  <dialog class="about" id="about" aria-labelledby="about-title">
+    <div class="about-body">
+      <div class="bubble-head">
+        <h2 id="about-title">Social Web</h2>
+        <button type="button" class="close" id="about-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="about-text">
+        <p>A post or a profile is one thing with many forms: a web page, an ActivityPub object, a record on ATproto, an entry in a feed. Links between them let you start from any one and reach the others.</p>
+        <p>The top row is the form you have, and the bottom row the one it links to. Swipe either row, or use the arrow keys. The <b>i</b> button shows how the link is published.</p>
+        <p>"Proposed" marks a link no specification defines. The person and addresses are made up.</p>
+        <p>FediTap opens a shared link in your own account, so you can reply, like and repost. It does not read all of the links shown here.</p>
+        <p><a href="https://kasparsd.github.io/fedi-tap/" target="_blank" rel="noopener">Open FediTap</a> · <a href="https://github.com/kasparsd/fedi-tap" target="_blank" rel="noopener">Source on GitHub</a></p>
+      </div>
+    </div>
+  </dialog>
+</main>
+
+<script type="module" src="./src/social-web/social-web.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # Bookmark and composer (2026-11-29)
 
-Bookmark on the Mastodon API, and one composer for replies and new posts, with images and a language. The behaviour is in [development.md](../development.md#composer) and under [Mastodon API](../development.md#mastodon-api-srclibmastodon); the screens are in [components.md](../ux/components.md).
+Bookmark on the Mastodon API, and one composer for replies and new posts, with images and a language. The behaviour is in [development.md](../development.md#tabs-and-composers) and under [Mastodon API](../development.md#mastodon-api-srclibmastodon); the screens are in [components.md](../ux/components.md).
 
 ## Validation
 

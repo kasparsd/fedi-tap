@@ -1,8 +1,19 @@
+---
+title: Integrations
+description: Test results and open issues for each publisher whose links people open in FediTap.
+---
+
 # Integrations
 
 Test results and open issues for each publisher whose links people open in FediTap. [How discovery should work](discovery.md) lists what a page should publish.
 
 Current results, signed out. [How they were tested](checkpoints/2026-12-23-integrations.md) has the date, builds and links. Sites change, so reproduce an issue before you report it.
+
+## How the forms link
+
+[![A post with its web address, and the link that leads from it to the same post on ActivityPub. Open the interactive illustration.](images/social-web.png)](../apps/docs/social-web.html)
+
+*Social Web. It includes mappings no specification defines, marked "Proposed", and FediTap does not read all of them. [Try the illustration](../apps/docs/social-web.html).*
 
 ## Summary
 

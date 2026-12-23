@@ -1,23 +1,28 @@
 {
-  "name": "fedi-tap",
+  "name": "fedi-tap-repo",
   "private": true,
   "type": "module",
   "engines": {
     "node": "24.x"
   },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "test": "vitest run",
-    "e2e": "playwright test",
+    "dev": "npm run dev -w fedi-tap",
+    "dev:docs": "npm run dev -w docs",
+    "build": "npm run build -w fedi-tap && npm run build -w docs",
+    "preview": "npm run preview -w fedi-tap",
+    "test": "npm run test -w fedi-tap",
+    "e2e": "npm run e2e -w fedi-tap --",
     "e2e:install": "playwright install chromium",
-    "svelte-check": "svelte-check --fail-on-warnings",
-    "try": "node tools/scripts/try.js",
-    "update:instances": "node tools/scripts/update-instances.js",
+    "svelte-check": "npm run svelte-check -w fedi-tap",
+    "try": "npm run try -w fedi-tap --",
+    "update:instances": "npm run update:instances -w fedi-tap",
     "certs": "mkdir -p .local/dev-certs && mkcert -cert-file .local/dev-certs/localhost.pem -key-file .local/dev-certs/localhost-key.pem localhost 127.0.0.1 ::1",
     "dev:docker": "docker compose up --build",
-    "check": "node tools/scripts/check.js",
+    "check": "npm run check -w fedi-tap && npm run check -w docs",
     "lint": "biome lint .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
@@ -26,14 +31,6 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
-    "@playwright/test": "^1.65.1",
-    "@sveltejs/vite-plugin-svelte": "^7.3.1",
-    "svelte": "^5.58.0",
-    "svelte-check": "^4.7.8",
-    "vite": "^8.3.8",
-    "vitest": "^5.1.1"
-  },
-  "dependencies": {
-    "@atproto/oauth-client-browser": "^0.6.1"
+    "@playwright/test": "^1.65.1"
   }
 }

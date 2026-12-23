@@ -59,6 +59,9 @@ export default defineConfig({
     // No data: URIs (img-src is 'self') and no inline polyfill.
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
+    // The published folder is at the root of the repository; the docs build adds docs/ to it.
+    outDir: "../../dist",
+    emptyOutDir: true,
   },
   server,
   preview: {

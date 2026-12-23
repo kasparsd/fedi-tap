@@ -1,3 +1,8 @@
+---
+title: Keeping saved accounts up to date (2026-11-28)
+description: Question: FediTap reads an account's details only at sign-in, so a release that saves something new (the profile photo) leaves connected accounts without it.
+---
+
 # Keeping saved accounts up to date (2026-11-28)
 
 Question: FediTap reads an account's details only at sign-in, so a release that saves something new (the profile photo) leaves connected accounts without it. Should the account list have a refetch button?

@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const root = new URL("../..", import.meta.url).pathname;
-const dist = join(root, "dist");
+const dist = join(root, "../../dist");
 const errors = [];
 
 if (!existsSync(join(dist, "index.html"))) {

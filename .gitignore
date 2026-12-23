@@ -9,9 +9,9 @@
 /fediverse.txt
 
 # Dependencies.
-/node_modules/
+node_modules/
 /dist/
 
 # End-to-end test output.
-/test-results/
-/playwright-report/
+test-results/
+playwright-report/

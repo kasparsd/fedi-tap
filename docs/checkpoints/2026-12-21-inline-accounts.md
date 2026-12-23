@@ -2,7 +2,7 @@
 
 Evidence for removing the account switcher: every connected account shows its own actions under the loaded post or profile, and the Post tab composes once for all of them.
 The rules now live in [`../ux/components.md`](../ux/components.md#header-and-accounts) and [`../development.md`](../development.md); the open work (per-account images, language and visibility, and threads) is in [`../plans/inline-accounts.md`](../plans/inline-accounts.md).
-The native apps follow the same model ([`../plans/native-apple-apps.md`](../plans/native-apple-apps.md) on its own branch).
+The native apps follow the same model (`docs/plans/native-apple-apps.md` on its own branch).
 
 ## Changed
 

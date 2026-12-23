@@ -223,7 +223,8 @@ textarea {
   max-block-size: 50dvh;
 }
 label + :is(input, textarea, select, .row),
-:is(input, textarea) + .quiet {
+:is(input, textarea) + .quiet,
+.row:has(> :is(input, .field)) + .quiet {
   margin-block-start: var(--space-1);
 }
 ::placeholder {
