@@ -2,6 +2,15 @@
 
 A shared link is usually a web page's address. To like, repost or reply, a reader has to get from that page to the object behind it: an ActivityPub object, or an atproto record. This is what a page has to publish for that. Which sites do it is in [integrations](integrations.md).
 
+```mermaid
+flowchart LR
+  link([Shared link: a web page]) --> fedi[ActivityPub object]
+  link --> doc[atproto document]
+  doc --> post[Bluesky post]
+  fedi --> act([Like, repost, reply])
+  post --> act
+```
+
 ## Fediverse (ActivityPub)
 
 [ActivityPub](https://www.w3.org/TR/activitypub/#retrieving-objects) (W3C Recommendation) is about the object's own address, its `id`: a server MUST present the object for `Accept: application/ld+json; profile="https://www.w3.org/ns/activitystreams"` and SHOULD also for `application/activity+json`. It does not say how to get from a web page to that object.
@@ -20,6 +29,18 @@ The object, in turn, SHOULD name the page in `url`, as a `Link` with `mediaType:
 
 For a browser app such as FediTap, the responses also need CORS: `Access-Control-Allow-Origin` on the page and on the object. No discovery document asks for this; it is how browsers work. A request with the `profile` form of `Accept` is preceded by an `OPTIONS` preflight, which must succeed too.
 
+```mermaid
+flowchart LR
+  page[HTML page]
+  object[ActivityPub object<br>its id]
+  actor[Author: actor]
+  page -- "SHOULD: same URL,<br>rel=alternate in head<br>and Link header" --> object
+  page -- "SHOULD: rel=author" --> actor
+  page -. "MAY: fediverse:creator" .-> actor
+  object -- "SHOULD: url" --> page
+  object -- attributedTo --> actor
+```
+
 ## atproto
 
 There is no W3C or IETF standard. [standard.site](https://standard.site/docs/verification/) is a community convention for long-form writing:
@@ -31,16 +52,63 @@ There is no W3C or IETF standard. [standard.site](https://standard.site/docs/ver
 
 `<meta name="at:canonical">` and `<meta name="at:alternate">` are also in use; I found no specification for them in the standard.site docs. FediTap reads `at:canonical` only when it names a `site.standard.document`, and `at:alternate` only when it names an `app.bsky.feed.post`, because sites differ. CORS matters here too.
 
+```mermaid
+flowchart LR
+  page[HTML page]
+  doc[site.standard.document]
+  pub[site.standard.publication]
+  post[app.bsky.feed.post]
+  known["/.well-known/site.standard.publication"]
+  page -- "link rel=site.standard.document" --> doc
+  doc -- site --> pub
+  doc -- "bskyPostRef (optional)" --> post
+  known -- at:// address --> pub
+  pub -. "url + document path = page address" .-> page
+```
+
+Solid lines are references to follow. The dotted line is the check: a record that doesn't lead back to the page proves nothing about it.
+
 ## How FediTap discovers
 
-Without an account, the browser reads the link itself:
+### Without an account
 
-1. A link claimed by its address (a `bsky.app` page, an `at://` address) is read from Bluesky's public API.
-2. Anything else is asked for with `Accept: application/activity+json`.
-3. If that gives a web page, FediTap follows its `rel="alternate"` head link. It does not read the `Link` header.
-4. Failing that, it reads the page's atproto head tags. When the browser isn't allowed to read the page, it asks Bluesky's card service what the head names (see "Privacy and security" in the [README](../README.md)).
+The browser reads the link itself.
 
-With a Fediverse account, the account's own server resolves the link, so the page's CORS doesn't matter but its server-to-server behaviour does.
+```mermaid
+flowchart TD
+  start([Link]) --> claimed{bsky.app or at:// address?}
+  claimed -- yes --> appview([Read from Bluesky's public API])
+  claimed -- no --> ap{ActivityPub at this address?}
+  ap -- yes --> fedi([Show the Fediverse post or profile])
+  ap -- no --> alt{rel=alternate head link<br>that can be read?}
+  alt -- yes --> fedi
+  alt -- no --> readable{May the browser<br>read the page?}
+  readable -- yes --> tags[atproto head tags]
+  readable -- no --> cardyb[Bluesky's card service,<br>then check the record names this address]
+  tags --> what{What is named?}
+  cardyb --> what
+  what -- "a Bluesky post, directly or by bskyPostRef" --> bpost([Show the post])
+  what -- a document with no post --> author([Show the author, with a notice])
+  what -- only a publication --> account([Show the publishing account])
+  what -- nothing --> none([Plain shared link])
+```
+
+FediTap does not read the `Link` header. Asking the card service is described under "Privacy and security" in the [README](../README.md).
+
+### With a Fediverse account
+
+The account's server resolves the link, so the page's CORS doesn't matter to it, but the site's server-to-server behaviour does.
+
+```mermaid
+flowchart TD
+  start([Link]) --> server{Account's server<br>resolves it?}
+  server -- yes --> show([Show it, with buttons])
+  server -- no --> ask{Does the browser find<br>another address for it?}
+  ask -- yes --> retry{Server resolves<br>that one?}
+  retry -- yes --> show
+  retry -- no --> fail([Report the first failure])
+  ask -- no --> fail
+```
 
 ## Check a link
 
