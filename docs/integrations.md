@@ -8,18 +8,18 @@ This is the canonical list of gaps, meant to be linked to. Every gap has a perma
 
 | Publisher | Link tested | Signed out | Gap |
 | --- | --- | --- | --- |
-| [WordPress](#wordpress-with-the-activitypub-plugin) with the ActivityPub plugin | post, front page | works | none for opening |
+| [WordPress](#wordpress) with the ActivityPub plugin | post, front page | works | none for opening |
 | [Bluesky](#bluesky) | post, profile | works | none for opening |
-| [Leaflet](#bluesky-atproto-publishing-tools) | post, front page | works | no CORS |
+| [Leaflet](#leaflet) | post, front page | works | no CORS |
 | [Micro.blog](#microblog) (`manton.org`) | post, front page | works | `id` redirects; no discovery link |
-| [pckt and Offprint](#bluesky-atproto-publishing-tools) | posts | author only | no `bskyPostRef`, no CORS |
+| [pckt](#pckt) and [Offprint](#offprint) | posts | author only | no `bskyPostRef`, no CORS |
 | [Mastodon](#mastodon) (`mastodon.social`) | post, profile | does not open | no CORS |
 | [Ghost](#ghost) | post, front page | does not open | no discovery link, no CORS |
 | [GreenGale](#greengale) | post, `hyl.st` front page | does not open | no CORS on the post, publication address mismatch |
 
 "Works" means the link opens the post or profile it stands for. The Follow and reaction buttons need an account.
 
-## WordPress with the ActivityPub plugin
+## WordPress
 
 Checked on `https://kaspars.net/blog/activitypub-and-webmentions` and `https://kaspars.net/`. This is what [discovery](discovery.md) asks for: the same address answers with ActivityPub, the head and the `Link` header both name the object, and both allow any origin.
 
@@ -112,46 +112,37 @@ curl -sSI -X OPTIONS -H 'Origin: https://kasparsd.github.io' -H 'Access-Control-
 
 FediTap sends the plain `Accept: application/activity+json`, which needs no preflight, and accepts the `manton.org` name for the `www` page because the object's `url` names it ([evidence](checkpoints/2026-12-17-signed-out-preview.md)). With an account, the account's server has to fetch the object itself, so the redirect above still matters.
 
-## Bluesky (atproto) publishing tools
+## Leaflet
 
-None of the post pages below offered an ActivityPub object. "Author" means FediTap opens the writer's profile with a notice, because there is no Bluesky post to act on.
+Checked on `https://lab.leaflet.pub/3n4nv7rfwbs2l`. It offered no ActivityPub object. The page sends no CORS header, so FediTap asks Bluesky's [card service](#card-service) what it names; its document has a `bskyPostRef`, so the Bluesky post opens. The front page opens the publishing account.
 
-| Tool | Tested post | Readable by a browser (CORS) | Document has `bskyPostRef` | In FediTap |
-| --- | --- | --- | --- | --- |
-| Leaflet | `https://lab.leaflet.pub/3n4nv7rfwbs2l` | no | yes | the Bluesky post |
-| pckt | `https://moon-and-baboon.pckt.blog/your-dawn-98gus7z` | no | no | author |
-| Offprint | `https://news.offprint.app/a/3mhwzjidibf23-offprint-the-open-beta` | no | no | author |
-| GreenGale | `https://greengale.app/greengale.app/3mhikwe7hyt2h` | no | no | does not open |
-
-The front pages of the Leaflet, pckt and Offprint sites open the publishing account. `https://greengale.app/hyl.st` does not open.
-
-Where the page can't be read, FediTap asks Bluesky's card service, which is undocumented and learns the whole link (see "Privacy and security" in the [README](../README.md)):
-
-```sh
-curl -sS "https://cardyb.bsky.app/v1/extract?url=$u" | jq '{error, at_tags, associated_refs}'
-```
-
-WhiteWind (which uses its own `com.whtwnd.blog.entry` records) and WordPress with the ATmosphere plugin were not tested against live sites.
-
-### Reproduce
-
-For a missing `bskyPostRef`, read the document record named by the page's `site.standard.document` link ([how](discovery.md#check-a-link)) and look for the field. Ten pckt, fifteen Offprint and six GreenGale documents were sampled on 2026-12-22 and none had it. `at:alternate` on Leaflet, pckt and Offprint names the publication, not a Bluesky post; that breaks nothing in FediTap, which checks the collection, so it is not listed as a gap.
-
-### Leaflet
+### Gaps
 
 - [ ] <a id="leaflet-cors"></a>[`leaflet-cors`](#leaflet-cors) **Post pages send no CORS header.** Send `Access-Control-Allow-Origin: *`, so no third party is needed to find out what a page is.
 
-### pckt
+## pckt
+
+Checked on `https://moon-and-baboon.pckt.blog/your-dawn-98gus7z`. It offered no ActivityPub object. Its document has no `bskyPostRef`, so FediTap opens the author with a notice; ten sampled documents (2026-12-22) had none. The front page opens the publishing account. To check `bskyPostRef`, read the document record named by the page's `site.standard.document` link ([how](discovery.md#check-a-link)).
+
+### Gaps
 
 - [ ] <a id="pckt-cors"></a>[`pckt-cors`](#pckt-cors) **Post pages send no CORS header.** Send `Access-Control-Allow-Origin: *`.
 - [ ] <a id="pckt-post-ref"></a>[`pckt-post-ref`](#pckt-post-ref) **Documents have no `bskyPostRef`.** Set it when the post is shared to Bluesky.
 
-### Offprint
+## Offprint
+
+Checked on `https://news.offprint.app/a/3mhwzjidibf23-offprint-the-open-beta`. It offered no ActivityPub object. Its document has no `bskyPostRef`, so FediTap opens the author with a notice; fifteen sampled documents (2026-12-22) had none. The front page opens the publishing account. To check `bskyPostRef`, read the document record named by the page's `site.standard.document` link ([how](discovery.md#check-a-link)).
+
+### Gaps
 
 - [ ] <a id="offprint-cors"></a>[`offprint-cors`](#offprint-cors) **Post pages send no CORS header.** Send `Access-Control-Allow-Origin: *`.
 - [ ] <a id="offprint-post-ref"></a>[`offprint-post-ref`](#offprint-post-ref) **Documents have no `bskyPostRef`.** Set it when the post is shared to Bluesky.
 
-### GreenGale
+## GreenGale
+
+Checked on `https://greengale.app/greengale.app/3mhikwe7hyt2h` and `https://greengale.app/hyl.st`. Neither opens. The post offered no ActivityPub object, and six sampled documents (2026-12-22) had no `bskyPostRef`.
+
+### Reproduce
 
 1. The post page sends no CORS header, although `https://greengale.app/hyl.st` does.
 2. The HTML served for `https://greengale.app/hyl.st` names no record.
@@ -163,7 +154,21 @@ pds=$(curl -sS "https://plc.directory/$did" | jq -r '.service[0].serviceEndpoint
 curl -sS "$pds/xrpc/com.atproto.repo.getRecord?repo=$did&collection=site.standard.publication&rkey=3mhi33vidg2sv" | jq .value.url
 ```
 
+### Gaps
+
 - [ ] <a id="greengale-cors"></a>[`greengale-cors`](#greengale-cors) **The tested post page sends no CORS header.** Send `Access-Control-Allow-Origin: *`.
 - [ ] <a id="greengale-publication-url"></a>[`greengale-publication-url`](#greengale-publication-url) **A publication's `url` is on another domain than its posts.** Make it match. Only this one publication was checked.
 - [ ] <a id="greengale-front-page"></a>[`greengale-front-page`](#greengale-front-page) **`hyl.st`'s served HTML names no record.** Name the publication in the head.
 - [ ] <a id="greengale-post-ref"></a>[`greengale-post-ref`](#greengale-post-ref) **Documents have no `bskyPostRef`.** Set it when the post is shared to Bluesky.
+
+## Card service
+
+Where the page can't be read, FediTap asks Bluesky's card service, which is undocumented and learns the whole link (see "Privacy and security" in the [README](../README.md)):
+
+```sh
+curl -sS "https://cardyb.bsky.app/v1/extract?url=$u" | jq '{error, at_tags, associated_refs}'
+```
+
+## Not tested
+
+WhiteWind (which uses its own `com.whtwnd.blog.entry` records) and WordPress with the ATmosphere plugin were not tested against live sites.
