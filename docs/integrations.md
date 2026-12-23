@@ -8,18 +8,18 @@ Tested on 2026-12-23 against live sites, signed out, in Chromium, with FediTap b
 
 | Publisher | Links tested | Result signed out | Open issues |
 | --- | --- | --- | --- |
-| [WordPress with ActivityPub](#wordpress-with-activitypub) | post, front page | opens | none |
+| [WordPress with ActivityPub](#wordpress-with-activitypub) | post, front page | resolves | none |
 | [WordPress with ATmosphere](#wordpress-with-atmosphere) | front page | no published post to test | [`atmosphere-missing-publication`](#atmosphere-missing-publication) |
-| [Bluesky](#bluesky) | post, profile | opens | none |
-| [Mastodon](#mastodon) (`mastodon.social`) | post, profile | does not open | [`mastodon-cors`](#mastodon-cors) |
-| [Ghost](#ghost) | post, front page | does not open | [`ghost-discovery-link`](#ghost-discovery-link), [`ghost-cors`](#ghost-cors), [`ghost-url-link`](#ghost-url-link), [`ghost-mastodon-search`](#ghost-mastodon-search) |
-| [Micro.blog](#microblog) (`manton.org`) | post, front page | opens | [`microblog-id-redirect`](#microblog-id-redirect), [`microblog-discovery-link`](#microblog-discovery-link), [`microblog-preflight`](#microblog-preflight), [`microblog-document-link`](#microblog-document-link) |
-| [Leaflet](#leaflet) | post, front page | opens | [`leaflet-cors`](#leaflet-cors) |
-| [pckt](#pckt) | post, front page | post opens its author, front page opens | [`pckt-cors`](#pckt-cors), [`pckt-post-ref`](#pckt-post-ref) |
-| [Offprint](#offprint) | post, front page | post opens its author, front page opens | [`offprint-cors`](#offprint-cors), [`offprint-post-ref`](#offprint-post-ref) |
-| [GreenGale](#greengale) | post, `hyl.st` front page | does not open | [`greengale-cors`](#greengale-cors), [`greengale-publication-url`](#greengale-publication-url), [`greengale-front-page`](#greengale-front-page), [`greengale-post-ref`](#greengale-post-ref) |
+| [Bluesky](#bluesky) | post, profile | resolves | none |
+| [Mastodon](#mastodon) (`mastodon.social`) | post, profile | does not resolve | [`mastodon-cors`](#mastodon-cors) |
+| [Ghost](#ghost) | post, front page | does not resolve | [`ghost-discovery-link`](#ghost-discovery-link), [`ghost-cors`](#ghost-cors), [`ghost-url-link`](#ghost-url-link), [`ghost-mastodon-search`](#ghost-mastodon-search) |
+| [Micro.blog](#microblog) (`manton.org`) | post, front page | resolves | [`microblog-id-redirect`](#microblog-id-redirect), [`microblog-discovery-link`](#microblog-discovery-link), [`microblog-preflight`](#microblog-preflight), [`microblog-document-link`](#microblog-document-link) |
+| [Leaflet](#leaflet) | post, front page | resolves | [`leaflet-cors`](#leaflet-cors) |
+| [pckt](#pckt) | post, front page | post resolves to its author, front page resolves | [`pckt-cors`](#pckt-cors), [`pckt-post-ref`](#pckt-post-ref) |
+| [Offprint](#offprint) | post, front page | post resolves to its author, front page resolves | [`offprint-cors`](#offprint-cors), [`offprint-post-ref`](#offprint-post-ref) |
+| [GreenGale](#greengale) | post, `hyl.st` front page | does not resolve | [`greengale-cors`](#greengale-cors), [`greengale-publication-url`](#greengale-publication-url), [`greengale-front-page`](#greengale-front-page), [`greengale-post-ref`](#greengale-post-ref) |
 
-"Opens" means FediTap shows the post, or the profile or account behind a front page. Following and reacting need an account.
+"Resolves" means FediTap finds and shows the post, or the profile or account behind a front page. Following and reacting need an account.
 
 Each publisher has the same **Works** checklist, for links opened signed out. A ticked item was seen working. Following and reacting with an account were not tested against live sites.
 
@@ -29,8 +29,8 @@ Tested on `https://kaspars.net/blog/activitypub-and-webmentions`. The address an
 
 ### Works
 
-- [x] A post link opens the post
-- [x] The front page or profile link opens the account
+- [x] A post link resolves to the post
+- [x] The front page or profile link resolves to the account
 - [x] Browsers can read the post page (CORS)
 - [x] The post page names its object or record
 
@@ -42,7 +42,7 @@ None found.
 
 [ATmosphere](https://wordpress.org/plugins/atmosphere/) publishes a WordPress site to atproto. This section comes from the plugin's source, read on 2026-12-23. It was not tested with a published post.
 
-| Page | Tags the plugin adds | FediTap opens |
+| Page | Tags the plugin adds | FediTap resolves it to |
 | --- | --- | --- |
 | Post published to atproto | `link rel="site.standard.document"`, `at:canonical` (the document), `at:alternate` (the publication, and the Bluesky post if there is one) | the Bluesky post, else the author |
 | Post not published to atproto | none for atproto | nothing on atproto |
@@ -51,12 +51,12 @@ None found.
 - The site also serves `/.well-known/atproto-did` and `/.well-known/site.standard.publication`.
 - In the document record, `site` is the publication and `path` is the permalink's path. The plugin's document code sets no `bskyPostRef`, so apps need `at:alternate` to find the Bluesky post.
 - The Bluesky post is optional, site-wide or per post. A long post can become a thread. Which post of a thread the tags name was not confirmed.
-- If the site also runs the ActivityPub plugin, FediTap opens the ActivityPub post first.
+- If the site also runs the ActivityPub plugin, FediTap resolves to the ActivityPub post first.
 
 ### Works
 
-- [ ] A post link opens the post (not tested)
-- [ ] The front page or profile link opens the account (not tested)
+- [ ] A post link resolves to the post (not tested)
+- [ ] The front page or profile link resolves to the account (not tested)
 - [ ] Browsers can read the post page (CORS) (not tested)
 - [ ] The post page names its object or record (expected from the plugin's source, not tested)
 
@@ -79,8 +79,8 @@ Tested on `https://bsky.app/profile/bsky.app` and its posts. FediTap reads them 
 
 ### Works
 
-- [x] A post link opens the post
-- [x] The front page or profile link opens the account
+- [x] A post link resolves to the post
+- [x] The front page or profile link resolves to the account
 - [x] Browsers can read the post page (CORS) (not needed: read from the public API)
 - [x] The post page names its object or record (not needed: the address names it)
 
@@ -94,8 +94,8 @@ Tested on `https://mastodon.social/@Gargron/117834334795873919`. The post names 
 
 ### Works
 
-- [ ] A post link opens the post
-- [ ] The front page or profile link opens the account
+- [ ] A post link resolves to the post
+- [ ] The front page or profile link resolves to the account
 - [ ] Browsers can read the post page (CORS)
 - [x] The post page names its object or record
 
@@ -113,14 +113,14 @@ done
 
 ## Ghost
 
-Tested on `joshuawold.com`, Ghost 6.84 with ActivityPub on. The post (`https://joshuawold.com/the-ui-problem/`) and the front page do not open. The post's ActivityPub article opens at its own address:
+Tested on `joshuawold.com`, Ghost 6.84 with ActivityPub on. The post (`https://joshuawold.com/the-ui-problem/`) and the front page do not resolve. The post's ActivityPub article resolves at its own address:
 
 `https://joshuawold.com/.ghost/activitypub/article/21235407-7047-46bf-b99d-4606d6b3de14`
 
 ### Works
 
-- [ ] A post link opens the post
-- [ ] The front page or profile link opens the account
+- [ ] A post link resolves to the post
+- [ ] The front page or profile link resolves to the account
 - [ ] Browsers can read the post page (CORS)
 - [ ] The post page names its object or record
 
@@ -148,14 +148,14 @@ curl -sS -H 'Accept: application/activity+json' "$first" | jq '.orderedItems[0].
 
 ## Micro.blog
 
-Tested on `www.manton.org`. Other Micro.blog sites may differ. Signed out, FediTap opens the post from ActivityPub and the front page from the site's Bluesky account. A WordPress server could not fetch the post by either host name (502).
+Tested on `www.manton.org`. Other Micro.blog sites may differ. Signed out, FediTap resolves the post through ActivityPub and the front page through the site's Bluesky account. A WordPress server could not fetch the post by either host name (502).
 
-The signed-out post opens despite the issues below because FediTap sends a plain `Accept`, which needs no preflight, and accepts the `manton.org` id for the `www` page ([evidence](checkpoints/2026-12-17-signed-out-preview.md)).
+The signed-out post resolves despite the issues below because FediTap sends a plain `Accept`, which needs no preflight, and accepts the `manton.org` id for the `www` page ([evidence](checkpoints/2026-12-17-signed-out-preview.md)).
 
 ### Works
 
-- [x] A post link opens the post
-- [x] The front page or profile link opens the account
+- [x] A post link resolves to the post
+- [x] The front page or profile link resolves to the account
 - [x] Browsers can read the post page (CORS)
 - [ ] The post page names its object or record
 
@@ -185,12 +185,12 @@ curl -sSI -X OPTIONS -H 'Origin: https://kasparsd.github.io' -H 'Access-Control-
 
 ## Leaflet
 
-The post opens its Bluesky post, and the front page opens the publishing account. FediTap finds both through the [card service](#card-service). The post offers no ActivityPub object.
+The post resolves to its Bluesky post, and the front page to the publishing account. FediTap finds both through the [card service](#card-service). The post offers no ActivityPub object.
 
 ### Works
 
-- [x] A post link opens the post (through the card service)
-- [x] The front page or profile link opens the account (through the card service)
+- [x] A post link resolves to the post (through the card service)
+- [x] The front page or profile link resolves to the account (through the card service)
 - [ ] Browsers can read the post page (CORS)
 - [x] The post page names its object or record
 
@@ -204,12 +204,12 @@ Run [Check a link](discovery.md#check-a-link) on `https://lab.leaflet.pub/3n4nv7
 
 ## pckt
 
-A post opens its author with a notice, and the front page opens the publishing account. No ActivityPub object was offered.
+A post resolves to its author with a notice, and the front page to the publishing account. No ActivityPub object was offered.
 
 ### Works
 
-- [ ] A post link opens the post (opens the author)
-- [x] The front page or profile link opens the account (through the card service)
+- [ ] A post link resolves to the post (resolves to the author)
+- [x] The front page or profile link resolves to the account (through the card service)
 - [ ] Browsers can read the post page (CORS)
 - [x] The post page names its object or record
 
@@ -225,12 +225,12 @@ A post opens its author with a notice, and the front page opens the publishing a
 
 ## Offprint
 
-A post opens its author with a notice, and the front page opens the publishing account. No ActivityPub object was offered.
+A post resolves to its author with a notice, and the front page to the publishing account. No ActivityPub object was offered.
 
 ### Works
 
-- [ ] A post link opens the post (opens the author)
-- [x] The front page or profile link opens the account (through the card service)
+- [ ] A post link resolves to the post (resolves to the author)
+- [x] The front page or profile link resolves to the account (through the card service)
 - [ ] Browsers can read the post page (CORS)
 - [x] The post page names its object or record
 
@@ -246,12 +246,12 @@ A post opens its author with a notice, and the front page opens the publishing a
 
 ## GreenGale
 
-Tested on the post `https://greengale.app/greengale.app/3mhikwe7hyt2h` and the front page `https://greengale.app/hyl.st`. Neither opens. No ActivityPub object was offered.
+Tested on the post `https://greengale.app/greengale.app/3mhikwe7hyt2h` and the front page `https://greengale.app/hyl.st`. Neither resolves. No ActivityPub object was offered.
 
 ### Works
 
-- [ ] A post link opens the post
-- [ ] The front page or profile link opens the account
+- [ ] A post link resolves to the post
+- [ ] The front page or profile link resolves to the account
 - [ ] Browsers can read the post page (CORS)
 - [x] The post page names its object or record
 
@@ -275,7 +275,7 @@ curl -sS "$pds/xrpc/com.atproto.repo.getRecord?repo=$did&collection=site.standar
 
 ## Card service
 
-When the browser can't read a page and nothing else opened the link, FediTap asks Bluesky's card service what the page names. The service is undocumented and receives the whole link ([privacy](../README.md#privacy-and-security)). To see its answer, set `u` to the page's address:
+When the browser can't read a page and nothing else resolved the link, FediTap asks Bluesky's card service what the page names. The service is undocumented and receives the whole link ([privacy](../README.md#privacy-and-security)). To see its answer, set `u` to the page's address:
 
 ```sh
 curl -sS "https://cardyb.bsky.app/v1/extract?url=$u" | jq '{error, at_tags, associated_refs}'

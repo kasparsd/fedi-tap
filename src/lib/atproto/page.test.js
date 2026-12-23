@@ -13,6 +13,8 @@ const head = `<!doctype html><html><head><title>x</title>
 <meta name="at:alternate" content='${post}'>
 </head><body>text</body></html>`;
 
+const publicationUri = `at://${did}/site.standard.publication/3kpublication`;
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("headTags and pageRecords", () => {
@@ -51,7 +53,7 @@ describe("headTags and pageRecords", () => {
 });
 
 /** A fetch that serves the page, the identity directory and the AppView. */
-function serve({ page = head, type = "text/html" } = {}) {
+function serve({ page = head, type = "text/html", site = "https://blog.example" } = {}) {
   const fetcher = vi.fn(async (input) => {
     const url = new URL(input instanceof URL ? input.href : input);
     if (url.hostname === "blog.example") {
@@ -84,7 +86,12 @@ function serve({ page = head, type = "text/html" } = {}) {
       });
     }
     if (url.hostname === "pds.example") {
-      return Response.json({ value: { bskyPostRef: { uri: post, cid: "bafy" } } });
+      return Response.json({
+        value:
+          url.searchParams.get("collection") === "site.standard.publication"
+            ? { url: site }
+            : { site: publicationUri, path: "/hello/", bskyPostRef: { uri: post, cid: "bafy" } },
+      });
     }
     return new Response("{}", { status: 404 });
   });
@@ -115,6 +122,10 @@ describe("previewPage", () => {
   /** A page that names only a document, whose record names no Bluesky post. */
   function unshared(profile) {
     const page = head.replace(/<meta name="at:alternate".*>\n/u, "");
+    const records = (url) =>
+      url.searchParams.get("collection") === "site.standard.publication"
+        ? { url: "https://blog.example" }
+        : { site: publicationUri, path: "/hello" };
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input) => {
@@ -123,6 +134,18 @@ describe("previewPage", () => {
           return new Response(page, { headers: { "Content-Type": "text/html" } });
         }
         if (url.pathname.endsWith("getProfile") && profile) return Response.json(profile);
+        if (url.pathname === `/${did}`) {
+          return Response.json({
+            service: [
+              {
+                id: "#atproto_pds",
+                type: "AtprotoPersonalDataServer",
+                serviceEndpoint: "https://pds.example",
+              },
+            ],
+          });
+        }
+        if (url.hostname === "pds.example") return Response.json({ value: records(url) });
         return new Response("{}", { status: 404 });
       }),
     );
@@ -156,6 +179,11 @@ describe("previewPage", () => {
     });
   });
 
+  it("ignores records published somewhere else, so a page can't borrow them", async () => {
+    serve({ site: "https://other.example" });
+    expect(await previewPage("https://blog.example/hello/")).toBeNull();
+  });
+
   it("returns null for a page that names nothing, isn't HTML, or can't be read", async () => {
     serve({ page: "<html><head></head></html>" });
     expect(await previewPage("https://blog.example/")).toBeNull();
@@ -171,7 +199,7 @@ describe("previewPage of a page the browser may not read", () => {
   const publication = `at://${did}/site.standard.publication/3kpublication`;
   const address = "https://blocked.example/hello/?utm_source=x";
 
-  function blocked(card, url = "https://blocked.example") {
+  function blocked(card, url = "https://blocked.example", link = address) {
     const fetcher = vi.fn(async (input) => {
       const at = new URL(input instanceof URL ? input.href : input);
       if (at.hostname === "blocked.example") throw new TypeError("blocked");
@@ -189,10 +217,14 @@ describe("previewPage of a page the browser may not read", () => {
       }
       if (at.hostname === "pds.example") {
         return Response.json({
-          value:
-            at.searchParams.get("collection") === "site.standard.publication"
-              ? { url }
-              : { site: publication, path: "/hello", bskyPostRef: { uri: post } },
+          value: {
+            "site.standard.publication": { url },
+            "app.bsky.feed.post": { embed: { external: { uri: link } } },
+          }[at.searchParams.get("collection")] ?? {
+            site: publication,
+            path: "/hello",
+            bskyPostRef: { uri: post },
+          },
         });
       }
       if (at.pathname.endsWith("getProfile")) return Response.json({ did, handle: "alice.test" });
@@ -216,6 +248,15 @@ describe("previewPage of a page the browser may not read", () => {
   it("opens the post the card service found in the head", async () => {
     blocked({ at_tags: [{ name: "at:alternate", uri: post }] });
     expect((await previewPage(address)).id).toBe(post);
+  });
+
+  it("ignores a post that doesn't link to the page and has no record vouching for it", async () => {
+    blocked(
+      { at_tags: [{ name: "at:alternate", uri: post }] },
+      undefined,
+      "https://other.example/",
+    );
+    expect(await previewPage(address)).toBeNull();
   });
 
   it("ignores a document published somewhere else", async () => {

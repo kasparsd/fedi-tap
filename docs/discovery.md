@@ -50,7 +50,7 @@ No W3C or IETF standard covers this step. [standard.site](https://standard.site/
 - The publication's `url` plus the document's `path` must equal the page's address. Readers use this to verify the record.
 - The document's optional `bskyPostRef` names the Bluesky post, which is what people like, repost and reply to.
 
-Sites also use `<meta name="at:canonical">` and `<meta name="at:alternate">`. No specification for these tags was found, and sites use them differently. FediTap accepts `at:canonical` only when it names a `site.standard.document`, and `at:alternate` only when it names an `app.bsky.feed.post`. If a page names a document, but no post through `at:alternate` or `bskyPostRef`, FediTap opens the author.
+Sites also use `<meta name="at:canonical">` and `<meta name="at:alternate">`. No specification for these tags was found, and sites use them differently. FediTap accepts `at:canonical` only when it names a `site.standard.document`, and `at:alternate` only when it names an `app.bsky.feed.post`. If a page names a document, but no post through `at:alternate` or `bskyPostRef`, FediTap resolves the link to the author.
 
 Browser apps need `Access-Control-Allow-Origin` on these pages too.
 
@@ -68,7 +68,15 @@ flowchart LR
   pub -. "url + document path = page address" .-> page
 ```
 
-Solid lines are references. The dotted line is the verification. FediTap verifies a document or publication found through Bluesky's card service, and rejects one that doesn't lead back to the page. It does not verify records named by a page it read itself.
+Solid lines are references. The dotted line is the verification.
+
+Any page can name anyone's record, so FediTap uses a record only when it leads back to the page:
+
+| Record the page names | Used when |
+| --- | --- |
+| `site.standard.document` | its publication's `url` plus its `path` is the page's address |
+| `site.standard.publication` (used when no document counts) | its `url` is the page's address or above it |
+| `app.bsky.feed.post` | the same account wrote the document or publication above, or the post links to the page |
 
 ## How FediTap discovers
 
@@ -81,17 +89,18 @@ flowchart TD
   start([Link]) --> claimed{bsky.app or at:// address?}
   claimed -- yes --> appview([Read from Bluesky's public API])
   claimed -- no --> ap{ActivityPub at this address?}
-  ap -- yes --> fedi([Show the Fediverse post or profile])
+  ap -- yes --> fedi([Resolve to the Fediverse post or profile])
   ap -- no --> alt{rel=alternate head link<br>that can be read?}
   alt -- yes --> fedi
   alt -- no --> readable{May the browser<br>read the page?}
   readable -- yes --> tags[atproto head tags]
-  readable -- no --> cardyb[Bluesky's card service,<br>then check the record names this address]
-  tags --> what{What is named?}
-  cardyb --> what
-  what -- "a Bluesky post, directly or by bskyPostRef" --> bpost([Show the post])
-  what -- a document with no post --> author([Show the author, with a notice])
-  what -- only a publication --> account([Show the publishing account])
+  readable -- no --> cardyb[Bluesky's card service]
+  tags --> check[Keep records that<br>lead back to the page]
+  check --> what{What is left?}
+  cardyb --> check
+  what -- "a Bluesky post, directly or by bskyPostRef" --> bpost([Resolve to the post])
+  what -- a document with no post --> author([Resolve to the author, with a notice])
+  what -- only a publication --> account([Resolve to the publishing account])
   what -- nothing --> none([Plain shared link])
 ```
 

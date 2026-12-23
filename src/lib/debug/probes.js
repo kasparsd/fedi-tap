@@ -34,14 +34,18 @@ async function headLink(href) {
 
 async function atprotoPage(href) {
   const lines = [];
-  const object = await previewPage(href, ({ blocked, records }) => {
+  const object = await previewPage(href, ({ blocked, named, records }) => {
     if (blocked)
       lines.push("The browser may not read the page, so Bluesky's card service was asked.");
-    for (const [name, address] of Object.entries(records)) {
-      if (address) lines.push(`${name}: ${address}`);
+    for (const [name, address] of Object.entries(named)) {
+      // A publication is only looked at when no document counts.
+      const unused = name === "publication" && records.document;
+      const counts =
+        records[name] === address ? "" : unused ? " (not needed)" : " (not used: not confirmed)";
+      if (address) lines.push(`${name}: ${address}${counts}`);
     }
   });
-  if (!object) return nothing(...lines, "No record that names this address was found.");
+  if (!object) return nothing(...lines, "No record that leads back to this address was found.");
   const read = target(object);
   return { ...read, lines: [...lines, ...read.lines] };
 }
@@ -110,6 +114,7 @@ const PURPOSES = [
   [/resolveHandle/u, "Find the account behind the handle"],
   [/getRecord\?.*site\.standard\.document/u, "Read the page’s document record"],
   [/getRecord\?.*site\.standard\.publication/u, "Read the site’s publication record"],
+  [/getRecord\?.*app\.bsky\.feed\.post/u, "Read the Bluesky post, to check it links the page"],
   [/app\.bsky\.actor\.getProfile/u, "Read the Bluesky profile"],
   [/app\.bsky\.feed\./u, "Read the Bluesky post"],
   [/\/did\.json$|\/did:(?:plc|web):[^/]*$/u, "Find the server that holds the author’s records"],
