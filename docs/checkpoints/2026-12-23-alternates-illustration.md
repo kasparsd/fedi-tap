@@ -1,6 +1,6 @@
 # Alternates illustration
 
-`fediverse.html`, with `src/fediverse/`, is a second page of the app, under the same content security policy and with no dependencies.
+`docs/social-web.html`, with `src/social-web/`, is a second page of the app, under the same content security policy and with no dependencies.
 
 Checked in Chromium on a production build served by `vite preview`, at 320 to 900 px wide, with a clean console:
 

@@ -60,7 +60,7 @@ export default defineConfig({
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
     // The app, and the illustration of how the forms of a post link to each other.
-    rollupOptions: { input: ["index.html", "fediverse.html"] },
+    rollupOptions: { input: ["index.html", "docs/social-web.html"] },
   },
   server,
   preview: {
