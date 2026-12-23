@@ -1437,3 +1437,42 @@ section:empty {
 .lane > legend.lane-name + * {
   margin-block-start: var(--space-1);
 }
+
+/* Debug discovery (Traces.svelte): one card for each route tried. Addresses are long, so they break anywhere. */
+.probe {
+  padding: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.exchange pre {
+  margin: 0;
+  padding: var(--space-1);
+  max-block-size: 12rem;
+  overflow: auto;
+  border-radius: var(--radius);
+  background: var(--fill);
+  font-size: var(--small);
+  /* Lines stay whole and scroll sideways, so a block stays short. */
+  white-space: pre;
+}
+/* Traces sit apart from the setup cards, and each part under them is set in. */
+#traces {
+  margin-block-start: var(--space-2);
+}
+#traces > details {
+  margin-inline-start: var(--space-1);
+}
+.action h4 {
+  margin: var(--space-2) 0 0;
+}
+.request {
+  margin-block-start: var(--space-1);
+  overflow-wrap: anywhere;
+}
+.exchange h4 {
+  margin: var(--space-2) 0 0;
+  font-size: var(--small);
+}
+.exchange .copy-curl {
+  margin-block-start: var(--space-1);
+  font-size: var(--small);
+}

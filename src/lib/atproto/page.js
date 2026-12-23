@@ -10,8 +10,9 @@ import { previewAtLink } from "./read.js";
 // A web page that is also an atproto post: a WordPress site with the ATmosphere plugin names its record in
 // the page's head, `<meta name="at:alternate">` for the Bluesky post that carries the conversation and
 // `<link rel="site.standard.document">` for the long-form record, the way an ActivityPub site names its own.
+// A named record counts only when it leads back to the page.
 
-const AT_URI = /^at:\/\/(did:[a-z0-9:]+)\/([A-Za-z0-9.]+)\/([A-Za-z0-9._:~-]+)$/u;
+const AT_URI = /^at:\/\/(did:[a-z0-9:.%-]+)\/([A-Za-z0-9.]+)\/([A-Za-z0-9._:~-]+)$/u;
 
 /**
  * The records a page names, as `at://` addresses (undefined for any it doesn't): `alternate`, the Bluesky
@@ -85,60 +86,96 @@ async function recordOf(address) {
   return record?.value;
 }
 
-/** The Bluesky post a long-form document links to (`bskyPostRef`). */
-async function companionOf(document) {
-  const uri = (await recordOf(document))?.bskyPostRef?.uri;
-  return AT_URI.test(uri ?? "") ? uri : undefined;
+const trim = (value) => value.replace(/\/+$/u, "");
+
+// Parameters a link picks up on its way, which don't change what page it names.
+const TRACKING = /^(?:utm_[a-z_]+|fbclid|gclid|mc_cid|mc_eid|ref_src)$/iu;
+
+/** The query of an address without tracking parameters, in a set order. */
+function query(url) {
+  const kept = [...url.searchParams].filter(([name]) => !TRACKING.test(name));
+  kept.sort(([a], [b]) => a.localeCompare(b));
+  return String(new URLSearchParams(kept));
 }
 
+/** Whether `url` is the address of `page`: its origin, path and query. */
+const sameAddress = (url, page) =>
+  url.origin === page.origin &&
+  trim(url.pathname) === trim(page.pathname) &&
+  query(url) === query(page);
+
 /**
- * Whether the record a card service named says it is published at `page`: a document by its publication's
- * `url` (or its own `site`) and its `path`, a publication by its `url`.
+ * The document record at `address`, when it says it is published at `page`: its publication's `url` (or
+ * its own `site`) and its `path` make the page's address.
  */
-async function publishedAt(address, page) {
+async function documentAt(address, page) {
   const record = await recordOf(address);
   const site = record?.site;
-  const base = httpsUrl(
-    AT_URI.test(site ?? "") ? (await recordOf(site))?.url : (site ?? record?.url),
-  );
-  if (!base) return false;
-  const trim = (value) => value.replace(/\/+$/u, "");
+  const base = httpsUrl(AT_URI.test(site ?? "") ? (await recordOf(site))?.url : site);
+  if (!base) return undefined;
   const path = typeof record.path === "string" ? record.path.replace(/^\/+/u, "") : "";
-  const named = new URL(`${trim(base.href)}/${path}`);
+  return sameAddress(new URL(`${trim(base.href)}/${path}`), page) ? record : undefined;
+}
+
+/** Whether `page` is the publication's front page or under it, by the record at `address`. */
+async function publicationCovers(address, page) {
+  const base = httpsUrl((await recordOf(address))?.url);
+  if (!base) return false;
+  const root = trim(base.pathname);
   return (
-    named.origin === page.origin &&
-    trim(named.pathname) === trim(page.pathname) &&
-    (!named.search || named.search === page.search)
+    page.origin === base.origin &&
+    (trim(page.pathname) === root || page.pathname.startsWith(`${root}/`))
   );
 }
 
 /**
- * The records of a page the browser may not read, as a card service found them. A document or
- * publication counts only if its own record names this address.
+ * The records a page names that lead back to it, since any page can name anyone's: a document published
+ * at its address, else a publication whose `url` covers it, and a Bluesky post by the same author as that
+ * record. `companion` is the post the document itself names.
  */
-async function blockedRecords(page) {
-  const records = pageRecords(await cardTags(page.href));
-  const named = records.document ?? records.publication;
-  return !named || (await publishedAt(named, page)) ? records : {};
+async function confirmed(named, page) {
+  const holds = (check) => check.catch(() => undefined);
+  const record = named.document ? await holds(documentAt(named.document, page)) : undefined;
+  const document = record ? named.document : undefined;
+  const publication =
+    !document && named.publication && (await holds(publicationCovers(named.publication, page)))
+      ? named.publication
+      : undefined;
+  const author = AT_URI.exec(document ?? publication ?? "")?.[1];
+  const alternate =
+    author && AT_URI.exec(named.alternate ?? "")?.[1] === author ? named.alternate : undefined;
+  const uri = record?.bskyPostRef?.uri;
+  return {
+    records: { alternate, document, publication },
+    companion: AT_URI.test(uri ?? "") ? uri : undefined,
+  };
 }
 
 /**
  * Reads a web page that names its atproto record and opens what it names, as a target whose `link` is the
  * page itself: the Bluesky post of an article (`at:alternate`, or the document's `bskyPostRef`), its author
- * when it has none, or, for a
- * front page that names only its publication, the account that publishes it. Returns null when the page
- * names nothing. A page the browser may not read is asked about through Bluesky's card service.
+ * when it has none, or, for a front page that names only its publication, the account that publishes it.
+ * Returns null when the page names nothing that leads back to it. A page the browser may not read is asked
+ * about through Bluesky's card service.
  */
-export async function previewPage(href) {
+export async function previewPage(href, seen) {
   const read = await readPage(href);
   if (!read) return null;
-  const { alternate, document, publication } = read.blocked
-    ? await blockedRecords(read.page).catch(() => ({}))
-    : pageRecords(read.tags);
-  const post =
-    alternate ?? (document ? await companionOf(document).catch(() => undefined) : undefined);
+  const tags = read.blocked ? await cardTags(read.page.href).catch(() => []) : read.tags;
+  const named = pageRecords(tags);
+  const { records, companion } = await confirmed(named, read.servedAt ?? read.page);
+  // For the debug page: whether the card service had to be asked, what was named and what counts.
+  seen?.({ blocked: Boolean(read.blocked), named, records });
+  const { alternate, document, publication } = records;
+  const post = alternate ?? companion;
   if (post) return { ...(await previewAtLink(post)), link: read.page.href };
   if (document) return authorOf(document, read.page.href);
-  const account = /^at:\/\/(did:[a-z0-9:]+)\//u.exec(publication ?? "");
-  return account ? { ...(await previewAtLink(`at://${account[1]}`)), link: read.page.href } : null;
+  const account = AT_URI.exec(publication ?? "")?.[1];
+  if (!account) return null;
+  const publisher = await previewAtLink(`at://${account}`);
+  // A page under the site whose own record didn't count: say that this is the site's account.
+  const notice =
+    named.document &&
+    "This page’s record couldn’t be confirmed, so this is the account that publishes the site.";
+  return { ...publisher, link: read.page.href, ...(notice ? { notice } : {}) };
 }

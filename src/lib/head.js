@@ -59,5 +59,10 @@ export async function readPage(href) {
   }).catch(() => null);
   if (!response) return { page, tags: [], blocked: true };
   if (!response.ok || !/html/iu.test(response.headers.get("Content-Type") ?? "")) return null;
-  return { page, tags: headTags(await readHead(response)) };
+  // `servedAt` is where the head came from, after any redirect.
+  return {
+    page,
+    servedAt: httpsUrl(response.url) ?? page,
+    tags: headTags(await readHead(response)),
+  };
 }

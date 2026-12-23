@@ -22,11 +22,14 @@
   import Tabs from "./components/Tabs.svelte";
   import TargetCard from "./components/TargetCard.svelte";
   import Unsupported from "./components/Unsupported.svelte";
+  import Traces from "./components/Traces.svelte";
 
   // Reads the accounts and the address before the first paint, then finishes any sign-in in flight.
   void start();
 
   const usable = $derived(app.view === "ready" || app.view === "loaded");
+  // The last link that finished loading, kept while the next one loads so nothing below it moves.
+  const traced = $derived(httpsUrl(app.looked.trim())?.href ?? "");
   const openingHost = $derived(httpsUrl(app.targetValue.trim())?.hostname ?? "");
   let aboutFooter = $state();
   const letters = $derived(initials(app.accounts.map((account) => account.handle)));
@@ -121,6 +124,7 @@
   {#if app.view !== "unsupported"}
     <ShortcutCard />
     <ProtocolLinksCard />
+    <Traces href={traced} />
   {/if}
 </main>
 

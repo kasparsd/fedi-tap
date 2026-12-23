@@ -40,11 +40,13 @@ A shared link is not always a post. It can be a post or profile of its own netwo
 | A page with `<link rel="alternate" type="application/activity+json">` | The same, through the object it names (`src/lib/activitypub/page.js`) | An ActivityPub account opens that object, found by asking the page what it is (`openLink`) |
 | A Bluesky post or profile (`bsky.app`, `at://`) | `atproto` claims it and reads the public AppView | An atproto account reads the same |
 | A page whose `at:alternate` is an `app.bsky.feed.post`, or a `site.standard.document` whose record has `bskyPostRef` | The Bluesky post it names, with the page as its link (`src/lib/atproto/page.js`), when no Fediverse object answers first | An atproto account opens that post |
-| A page the browser may not read (no CORS, or no answer) | The same, from what `cardyb.bsky.app/v1/extract` found in its head (`src/lib/atproto/card.js`). A document or publication counts only if its record names the address. The whole link goes to Bluesky (README, "Privacy and security") | The same |
+| A page the browser may not read (no CORS, or no answer) | The same, from what `cardyb.bsky.app/v1/extract` found in its head (`src/lib/atproto/card.js`). The whole link goes to Bluesky (README, "Privacy and security") | The same |
 | A page with only a `site.standard.document` that has no Bluesky post | Its author, with a notice that no post was found (a prototype); "No Bluesky post to act on" if the author has no profile | The same, to follow |
 | A front page with only `site.standard.publication` | The account that publishes it | An atproto account opens that account |
 | A page that names both | The Fediverse object (the backend that claims the address goes first) | The account's own network decides |
 | A page with neither, a page that is not HTML, or one that can't be read and that cardyb finds nothing on | The plain card, with "Write a post with this link" | The "not a Fediverse post" problem |
+
+An atproto record named by a page counts only when it [leads back to the page](discovery.md), whether the browser or the card service read it.
 
 `tools/mock-site.js` serves each of these as a page under `/site/` (listed in its header and at `/_dev/`), and `e2e/normal/links.spec.js` and `e2e/atproto/atproto.spec.js` keep the table honest: a new kind of address is a new row there and a new page in the mock.
 
