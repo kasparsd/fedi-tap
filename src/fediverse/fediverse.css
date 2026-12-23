@@ -269,7 +269,7 @@ svg {
   margin: 0 0 6px;
 }
 .controls h1 {
-  margin-right: 4px;
+  margin-right: auto;
 }
 /* About and the animation control look like links. */
 .controls button {
