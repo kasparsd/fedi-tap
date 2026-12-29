@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { atproto, resetAtproto } from "./mock-atproto.js";
+import { mockRelay, NOSTR_SAMPLES } from "./mock-nostr.js";
 import { SITE_LINKS, site } from "./mock-site.js";
 
 const ROOT = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
@@ -386,6 +387,11 @@ function devIndex() {
     ["Shared missing post (404)", share(`${ORIGIN}/notes/404`)],
     ["Shared Bluesky post (atproto)", share(`${ORIGIN}/profile/alice.test/post/3kpostaaaaaaa`)],
     ["Shared Bluesky profile (atproto)", share(`${ORIGIN}/profile/alice.test`)],
+    ["Shared Nostr post", share(`nostr:${NOSTR_SAMPLES.note}`)],
+    ["Shared Nostr long-form post", share(`nostr:${NOSTR_SAMPLES.article}`)],
+    ["Shared Nostr profile", share(`nostr:${NOSTR_SAMPLES.profile}`)],
+    ["Shared Nostr post, author with no profile", share(`nostr:${NOSTR_SAMPLES.unnamed}`)],
+    ["Shared missing Nostr post", share(`nostr:${NOSTR_SAMPLES.missing}`)],
     ...SITE_LINKS.map(([label, path]) => [`Web page: ${label}`, share(`${ORIGIN}${path}`)]),
     ["Opened from the Shortcut, no link", "/?via=shortcut"],
     ["No link", "/"],
@@ -994,9 +1000,11 @@ export function mockServer() {
     name: "feditap-mock-server",
     configureServer(server) {
       server.middlewares.use(middleware);
+      mockRelay(server.httpServer, DELAY_MS);
     },
     configurePreviewServer(server) {
       server.middlewares.use(middleware);
+      mockRelay(server.httpServer, DELAY_MS);
     },
   };
 }

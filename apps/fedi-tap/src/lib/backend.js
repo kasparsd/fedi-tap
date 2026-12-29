@@ -1,6 +1,7 @@
 import { activitypub } from "./activitypub/index.js";
 import { atproto } from "./atproto/index.js";
 import { mastodon } from "./mastodon/index.js";
+import { nostr } from "./nostr/index.js";
 import { linkNotFound } from "./problem.js";
 
 // A backend is one integration: everything FediTap knows about one kind of server lives in its own folder
@@ -44,6 +45,7 @@ import { linkNotFound } from "./problem.js";
 //                      `@name@server` handle needs no backend: WebFinger turns it into a link.)
 //   preview(href)   -> target; reads a claimed link with no account, for the preview before sign-in and
 //                      for asking a link what it is called
+//   viewOnly        -> true when it has no account side: its links are only previewed, signed in or not
 //   discover(href)  -> target or null; reads a page nobody claimed by address, for what it says about
 //                      itself (a blog post that names its record on this network)
 //
@@ -53,7 +55,7 @@ import { linkNotFound } from "./problem.js";
 // Order matters twice: an address is claimed by the first backend that claims it (ActivityPub claims any
 // HTTPS link, so it is last of those that do), and a server is detected by the first that detects it
 // (a WordPress site with a Mastodon API plugin answers both, and ActivityPub must win).
-const BACKENDS = [atproto, activitypub, mastodon];
+const BACKENDS = [atproto, nostr, activitypub, mastodon];
 
 /** The backend an account signed in with, or undefined when the saved account has no known type. */
 export const backendFor = (account) => BACKENDS.find((backend) => backend.type === account?.type);
@@ -64,6 +66,10 @@ export const networkOf = (account) => backendFor(account)?.network;
 /** The network an address belongs to by itself, or undefined when only the catch-all would take it. */
 export const addressNetwork = (href) =>
   BACKENDS.find((backend) => !backend.catchAll && backend.claims?.(href))?.network;
+
+/** True when a link can only be looked at, whichever accounts are connected. */
+export const viewOnlyLink = (href) =>
+  BACKENDS.some((backend) => backend.viewOnly && backend.claims(href));
 
 /** True when the account's API offers `feature` ("bookmark" or "images"). */
 export const can = (account, feature) => backendFor(account)?.can?.[feature] === true;

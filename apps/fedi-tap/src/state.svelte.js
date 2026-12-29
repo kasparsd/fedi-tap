@@ -11,6 +11,7 @@ import {
   handleLink,
   networkOf,
   previewLink,
+  viewOnlyLink,
 } from "./lib/backend.js";
 import {
   countCharacters,
@@ -842,6 +843,14 @@ async function openAsAccounts(href, signal) {
   });
 }
 
+/** Shows a link no account can act on, in place of what was open; its failure is the link's. */
+async function openViewOnly(href) {
+  opened += 1;
+  resetPreview(true);
+  const object = await previewLink(href);
+  if (app.targetValue === href) app.preview = object;
+}
+
 /** `keepNotice` leaves the actions' status line. */
 export async function findTarget({ keepNotice = false } = {}) {
   if (app.busy) return;
@@ -875,9 +884,9 @@ export async function findTarget({ keepNotice = false } = {}) {
     return;
   }
   if (target) setTarget(target);
-  // Signed out, a link only previews.
+  // Signed out, and for a network with no accounts here, a link only previews.
   const signedOut = !app.accounts.length;
-  if (signedOut) app.preview = null;
+  app.preview = null;
   const found = await runTask(
     "lookup",
     "",
@@ -888,7 +897,9 @@ export async function findTarget({ keepNotice = false } = {}) {
         target = profile;
         setTarget(target);
       }
-      await (signedOut ? loadPreview(target.href) : openAsAccounts(target.href, signal));
+      if (signedOut) await loadPreview(target.href);
+      else if (viewOnlyLink(target.href)) await openViewOnly(target.href);
+      else await openAsAccounts(target.href, signal);
     },
     {
       key: "open",
@@ -923,7 +934,10 @@ export async function pasteLink() {
   const previous = app.targetValue;
   const copied = await readClipboard();
   if (stuck() || app.targetValue !== previous) return;
-  const target = httpsUrl(copied ?? "")?.href ?? (parseHandle(copied ?? "") ? copied.trim() : null);
+  const target =
+    httpsUrl(copied ?? "")?.href ??
+    httpsUrl(handleLink(copied ?? ""))?.href ??
+    (parseHandle(copied ?? "") ? copied.trim() : null);
   if (!target) {
     if (copied) fail("lookup", "No link copied.", "Copy a post or profile link first.");
     else fail("lookup", "Can’t paste.", "Type the link instead.");
@@ -942,7 +956,9 @@ export function onTargetPaste(event) {
   const text = event.clipboardData?.getData("text").trim() ?? "";
   const target = /\s/u.test(text)
     ? null
-    : (httpsUrl(text)?.href ?? (parseHandle(text) ? text : null));
+    : (httpsUrl(text)?.href ??
+      httpsUrl(handleLink(text))?.href ??
+      (parseHandle(text) ? text : null));
   if (!target) return;
   event.preventDefault();
   onTargetInput(target);
@@ -2056,7 +2072,9 @@ async function run() {
 
   const callback = new URL(location.href);
   // The Shortcut sends `url`; the Android share target may send the link inside `text`.
-  const shared = sharedLink(callback.searchParams);
+  const shared =
+    sharedLink(callback.searchParams) ??
+    httpsUrl(handleLink(callback.searchParams.get("url") ?? callback.searchParams.get("text")));
   // Read before `setTarget` below rewrites the address to the plain HTTPS link.
   const wantsReply = protocolLink(callback.searchParams.get("url"))?.scheme === "web+reply";
   const pasteShortcut = callback.searchParams.get("via") === "shortcut-paste";

@@ -14,13 +14,15 @@
     "check": "node tools/scripts/check.js"
   },
   "dependencies": {
-    "@atproto/oauth-client-browser": "^0.6.1"
+    "@atproto/oauth-client-browser": "^0.6.1",
+    "nostr-tools": "^2.26.1"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "svelte": "^5.58.0",
     "svelte-check": "^4.7.8",
     "vite": "^8.3.8",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "ws": "^8.23.4"
   }
 }

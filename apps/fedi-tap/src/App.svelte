@@ -58,8 +58,8 @@
       <section id="preview">
         <h2 class="sr">Shared link</h2>
         {#if app.preview.notice}<p id="target-notice" class="notice" role="status">{app.preview.notice}</p>{/if}
-        <div class="card"><TargetCard object={app.preview} preview /></div>
-        <PreviewActions object={app.preview} />
+        <div class="card"><TargetCard object={app.preview} preview={!app.preview.viewOnly} /></div>
+        {#if !app.preview.viewOnly}<PreviewActions object={app.preview} />{/if}
       </section>
     {:else if app.targetValue && app.targetValue === app.previewFor}
       <section id="pending-card">
@@ -89,6 +89,13 @@
     <!-- React: the link field belongs here, because React is the tab that takes a reference. -->
     <div role="tabpanel" id="panel-react" aria-labelledby="tab-react" hidden={app.tab !== "react"}>
       <LookupForm />
+      {#if app.preview}
+        <section id="preview">
+          <h2 class="sr">Shared link</h2>
+          <p id="target-notice" class="notice" role="status">{app.preview.notice}</p>
+          <div class="card"><TargetCard object={app.preview} /></div>
+        </section>
+      {/if}
       <!-- What is on screen waits, dimmed and not clickable, while another link opens. -->
       {#if app.view === "loaded"}
         <section
