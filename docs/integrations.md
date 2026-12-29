@@ -24,7 +24,7 @@ Current results, signed out. [How they were tested](checkpoints/2026-12-23-integ
 | [Bluesky](#bluesky) | post, profile | resolves | none |
 | [Mastodon](#mastodon) (`mastodon.social`) | post, profile | does not resolve | [`mastodon-cors`](#mastodon-cors) |
 | [Ghost](#ghost) | post, front page | does not resolve | [`ghost-discovery-link`](#ghost-discovery-link), [`ghost-cors`](#ghost-cors), [`ghost-url-link`](#ghost-url-link), [`ghost-mastodon-search`](#ghost-mastodon-search) |
-| [Micro.blog](#microblog) (`manton.org`) | post, front page | resolves | [`microblog-id-redirect`](#microblog-id-redirect), [`microblog-discovery-link`](#microblog-discovery-link), [`microblog-preflight`](#microblog-preflight), [`microblog-document-link`](#microblog-document-link) |
+| [Micro.blog](#microblog) (`manton.org`) | post, front page | resolves | [`microblog-discovery-link`](#microblog-discovery-link), [`microblog-preflight`](#microblog-preflight) |
 | [Leaflet](#leaflet) | post, front page | resolves | [`leaflet-cors`](#leaflet-cors) |
 | [pckt](#pckt) | post, front page | post resolves to its author, front page resolves | [`pckt-cors`](#pckt-cors), [`pckt-post-ref`](#pckt-post-ref) |
 | [Offprint](#offprint) | post, front page | post resolves to its author, front page resolves | [`offprint-cors`](#offprint-cors), [`offprint-post-ref`](#offprint-post-ref) |
@@ -178,7 +178,11 @@ curl -sS -H 'Accept: application/activity+json' "$first" | jq '.orderedItems[0].
 
 ## Micro.blog
 
-Tested on `www.manton.org`. Other Micro.blog sites may differ. Signed out, FediTap resolves the post through ActivityPub and the front page through the site's Bluesky account. A WordPress server could not fetch the post by either host name (502).
+Tested on `www.manton.org`. Other Micro.blog sites may differ. Signed out, FediTap resolves the post through ActivityPub and the front page through the site's Bluesky account. A WordPress server could not fetch the post by either host name (502); this has not been retested since the fix below.
+
+An object's `id` on the bare domain used to redirect to `www` ([microdotblog/issues#270](https://github.com/microdotblog/issues/issues/270)). Fixed: on 2026-12-29 both `manton.org` and `timothychambers.net` served the object at its `id` when asked for `application/activity+json`, while browsers were still redirected.
+
+Titled posts name their `site.standard.document` in the head (checked on four `manton.org` posts, 2026-12-29). The tested post, a short untitled note, names none, and no document record was found for it.
 
 The signed-out post resolves despite the issues below because FediTap sends a plain `Accept`, which needs no preflight, and accepts the `manton.org` id for the `www` page ([evidence](checkpoints/2026-12-17-signed-out-preview.md)).
 
@@ -191,22 +195,18 @@ The signed-out post resolves despite the issues below because FediTap sends a pl
 
 ### Known issues
 
-- [ ] <a id="microblog-id-redirect"></a>[`microblog-id-redirect`](#microblog-id-redirect) **An object's `id` redirects to another host.** The `manton.org` id redirects to `www.manton.org`. Fix: serve the object at its `id`, or use the `www` address as the `id`. This probably explains the WordPress failure, because the plugin's code accepts a document only under its own `id`. The failure was not traced on the server. Reported: [microdotblog/issues#270](https://github.com/microdotblog/issues/issues/270).
-- [ ] <a id="microblog-discovery-link"></a>[`microblog-discovery-link`](#microblog-discovery-link) **Post pages name no ActivityPub object.** Fix: add `<link rel="alternate" type="application/activity+json" href="…object id…">` to the head.
+- [ ] <a id="microblog-discovery-link"></a>[`microblog-discovery-link`](#microblog-discovery-link) **Post pages name no ActivityPub object.** Fix: add `<link rel="alternate" type="application/activity+json" href="…object id…">` to the head. Reported: [microdotblog/issues#271](https://github.com/microdotblog/issues/issues/271).
 - [ ] <a id="microblog-preflight"></a>[`microblog-preflight`](#microblog-preflight) **`OPTIONS` preflights are refused.** They get a 404, so browser apps that send the `profile` form of `Accept` can't read the object. Fix: answer preflights with CORS headers.
-- [ ] <a id="microblog-document-link"></a>[`microblog-document-link`](#microblog-document-link) **Post pages name no `site.standard.document`.** The head names only the `site.standard.publication`. Fix: add `<link rel="site.standard.document" href="at://did/site.standard.document/rkey">`.
 
 ### Reproduce
 
-1. Request the post at its `manton.org` address. It redirects to `www.manton.org`, and the document there still has a `manton.org` id:
+1. Set the post address, without `www`:
 
 ```sh
 u=manton.org/2026/12/15/heres-how-i-think-about.html
-curl -sSI -H 'Accept: application/activity+json' "https://$u" | grep -iE '^(HTTP|location)'
-curl -sS -H 'Accept: application/activity+json' "https://www.$u" | jq '{id, url}'
 ```
 
-2. Run [Check a link](discovery.md#check-a-link) on the `www` address. The head names a `site.standard.publication` but no ActivityPub object and no document.
+2. Run [Check a link](discovery.md#check-a-link) on the `www` address. The head names a `site.standard.publication` but no ActivityPub object.
 3. Send a preflight, with `u` set as in step 1. It gets a 404:
 
 ```sh
